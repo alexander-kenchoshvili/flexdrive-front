@@ -1,5 +1,24 @@
 # Project Instructions
 
+## Credo No Data And Thirty Minute Monitoring Prepared - 2026-11-29
+
+- Owner approved paired backend strict documented JSON404/no-data classification
+  and30min automatic polling window only for submitted, never-observed handoffs.
+  API adds not_found stage and optional automatic_check_paused. No-data is not
+  cancellation or proof of link expiry; restart guard stays. Backend uses existing
+  fields, no migration/ENV/job change. Official GET docs reviewed in open Chrome.
+- Paused status stops timers, focus/visibility/reload and bank-click polling.
+  Existing secure link and manual button remain; copy explicitly says to refresh
+  after later completion. POST manual:true bypasses pause only, retaining backend
+  owner/CSRF/flags/shared30s cooldown/lease. Valid response resumes monitoring;
+  trusted signature still opens order success. No-data clears transient notices.
+-43 frontend checks pass incl waiting/paused timers, return/reload, manual recovery
+  and actual Vue SSR copy/link/button. Paired129 backend checks pass. Deploy BOTH
+  repositories then reload page. No bank/new checkout/provider/working DB action,
+  production config/job changes, migration, push/deploy. Bank TTL/restart remains
+  owner question;30min is local monitoring policy, not bank cancellation evidence.
+- Scoped ESLint, strict app vue-tsc and whitespace checks pass.
+
 ## First-Add Cart Creation Approved And Prepared - 2026-11-29
 
 - Owner approved cart work previously deferred. Paired backend GET returns normal

@@ -230,7 +230,7 @@ export interface CommerceCredoAvailability {
 export interface CommerceCredoApplication {
   application_token: string;
   stage: "identification" | "processing" | "approved" | "awaiting_signature"
-    | "ready_to_ship" | "funding_completed" | "rejected" | "cancelled" | "review" | "start_failed";
+    | "ready_to_ship" | "funding_completed" | "rejected" | "cancelled" | "review" | "start_failed" | "not_found";
   label: string;
   amount: string;
   currency: "GEL";
@@ -243,6 +243,7 @@ export interface CommerceCredoApplication {
   order_public_token: string | null;
   order_number: string | null;
   checked_at: string | null;
+  automatic_check_paused?: boolean;
   updated_at: string;
 }
 export type CredoCheckoutPayload = Omit<CheckoutPayload, "payment_method"> & {

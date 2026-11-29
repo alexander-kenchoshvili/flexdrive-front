@@ -291,6 +291,66 @@ test("pending Credo order is never labelled paid", () => {
 
 const bankLink = "https://ganvadeba.credo.ge/installment/example";
 const continueApplication = () => app("processing", { redirect_url: bankLink });
+
+test("documented no-data waiting is quiet and paused response stops timers, focus reads and reload polling", async () => {
+  storage.clear(); util.markCredoBankOpened(token);
+  const originalWindow = globalThis.window; const originalDocument = globalThis.document;
+  const focus = new Map(); const visibility = new Map(); let calls = 0; let page;
+  let response = app("not_found", { redirect_url: bankLink, automatic_check_paused: false });
+  globalThis.window = { addEventListener: (event, fn) => focus.set(event, fn), removeEventListener: (event) => focus.delete(event) };
+  globalThis.document = { hidden: false, addEventListener: (event, fn) => visibility.set(event, fn), removeEventListener: (event) => visibility.delete(event) };
+  try {
+    const api = async () => { calls++; return response; };
+    page = mountStatus(api, async () => response); await flush();
+    assert.equal(page.timers.size, 1); await tickStatus(page);
+    assert.equal(calls, 1); assert.equal(page.state.error.value, null); assert.equal(page.state.notice.value, null);
+    response = { ...response, automatic_check_paused: true };
+    await tickStatus(page); assert.equal(calls, 2); assert.equal(page.timers.size, 0);
+    focus.get("focus")(); visibility.get("visibilitychange")(); page.state.startMonitoring(); await flush();
+    assert.equal(calls, 2); assert.equal(page.timers.size, 0);
+    page.unmount(); page = mountStatus(api, async () => response); await flush();
+    assert.equal(calls, 2); assert.equal(page.timers.size, 0);
+    assert.equal(page.state.application.value.redirect_url, bankLink);
+  } finally {
+    page?.unmount(); storage.clear();
+    if (originalWindow === undefined) delete globalThis.window; else globalThis.window = originalWindow;
+    if (originalDocument === undefined) delete globalThis.document; else globalThis.document = originalDocument;
+  }
+});
+
+test("manual paused refresh is explicit and genuine bank status resumes monitoring", async () => {
+  storage.clear(); const calls = [];
+  const paused = app("not_found", { redirect_url: bankLink, automatic_check_paused: true });
+  const page = mountStatus(async (...args) => {
+    calls.push(args); return app("awaiting_signature", { redirect_url: bankLink, checked_at: "2026-11-29T12:00:00Z", automatic_check_paused: false });
+  }, async () => paused);
+  await flush(); assert.equal(page.timers.size, 0);
+  await page.state.refresh(); assert.deepEqual(calls, [[token, true]]);
+  assert.equal(page.state.application.value.stage, "awaiting_signature");
+  assert.equal(page.timers.size, 1); page.unmount(); storage.clear();
+});
+
+test("actual paused page keeps existing link and manual refresh with accurate non-cancellation copy", async () => {
+  const BaseButton = component("app/components/common/BaseButton.vue");
+  const Page = component("app/pages/checkout/credo/[token].vue", {
+    "~/components/common/BaseButton.vue": { default: BaseButton },
+    "~/composables/commerce/useCheckoutIdempotency": { useCheckoutIdempotency: () => ({ clearKey() {} }) },
+    "~/composables/commerce/useCredoApplicationStatus": { useCredoApplicationStatus: () => ({
+      application: vue.ref(app("not_found", { redirect_url: bankLink, automatic_check_paused: true, label: "კრედოში სტატუსი ჯერ არ დასტურდება." })),
+      pending: vue.ref(false), error: vue.ref(null), notice: vue.ref(null), refresh() {}, startMonitoring() {},
+    }) }, "~/utils/credoCheckout": util,
+  }, {
+    definePageMeta() {}, useSeoMeta() {}, useRoute: () => ({ params: { token }, path: `/checkout/credo/${token}`, query: {} }),
+    useGlobalStore: () => ({ currentUser: null }), navigateTo() {},
+  });
+  const mounted = vue.createSSRApp(Page);
+  mounted.component("NuxtLink", { props: ["to"], setup: (props, { slots }) => () => vue.h("a", { href: props.to }, slots.default?.()) });
+  const html = await renderToString(mounted);
+  assert.match(html, /ავტომატური შემოწმება შეჩერებულია/);
+  assert.match(html, /სტატუსის განახლება/); assert.ok(html.includes(bankLink));
+  assert.doesNotMatch(html, /role="alert"|ჩექაუთში დაბრუნება|დაბრუნებისას სტატუსს ავტომატურად/);
+});
+
 const tickStatus = async (page) => {
   const [id, callback] = [...page.timers][0];
   page.clock.now += page.delays.get(id); page.delays.delete(id);

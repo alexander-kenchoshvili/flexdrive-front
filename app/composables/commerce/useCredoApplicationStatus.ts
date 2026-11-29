@@ -41,7 +41,7 @@ export const useCredoApplicationStatus = (token: Ref<string>) => {
     }, delay);
   };
   const readStatus = async (localOnly: boolean, manual = false) => {
-    if (!mounted || pending.value) return;
+    if (!mounted || pending.value || (!localOnly && !manual && application.value?.automatic_check_paused)) return;
     if (!localOnly && !manual && failures && Date.now() < retryAt) {
       scheduleRefresh(retryAt - Date.now());
       return;
@@ -56,12 +56,13 @@ export const useCredoApplicationStatus = (token: Ref<string>) => {
     try {
       // First paint reads our saved state, never the bank. Only continuation,
       // return/manual refresh or uncertain no-link submissions arm monitoring.
-      const result = await (localOnly ? getCredoApplicationStatus(readToken) : refreshCredoApplication(readToken));
+      const result = await (localOnly ? getCredoApplicationStatus(readToken) : refreshCredoApplication(readToken, manual));
       if (!current()) return;
       const previousCheck = Date.parse(application.value?.checked_at || "") || 0;
       const confirmedCheck = Date.parse(result.checked_at || "") || 0;
       application.value = result;
       error.value = null;
+      if (result.stage === "not_found") resetFailures();
       if (settled.has(result.stage)) {
         monitoring = false;
         resetFailures();
@@ -93,7 +94,7 @@ export const useCredoApplicationStatus = (token: Ref<string>) => {
     } finally {
       if (current()) {
         pending.value = false;
-        if (retryAllowed && (!application.value || (monitoring && !settled.has(application.value.stage)))) {
+        if (retryAllowed && (!application.value || (monitoring && !application.value.automatic_check_paused && !settled.has(application.value.stage)))) {
           scheduleRefresh();
         }
       }
@@ -108,10 +109,10 @@ export const useCredoApplicationStatus = (token: Ref<string>) => {
     monitoring = true;
     markCredoBankOpened(token.value);
     // Leave the native link synchronous; no bank call delays opening its tab.
-    if (!pending.value) scheduleRefresh();
+    if (!pending.value && !application.value.automatic_check_paused) scheduleRefresh();
   };
   const refreshOnReturn = () => {
-    if (application.value && settled.has(application.value.stage)) return;
+    if (application.value && (application.value.automatic_check_paused || settled.has(application.value.stage))) return;
     if ((typeof document === "undefined" || !document.hidden) && (monitoring || !application.value)) {
       void readStatus(!application.value);
     }
