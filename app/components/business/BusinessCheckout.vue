@@ -13,14 +13,14 @@ const results = {
 type Result = keyof typeof results;
 type Product = { id: number; name: string; sku: string; started: number; unfinished: number; counts: Record<Result, number> };
 type Step = {
-  at: string; label: string; kind: "step" | "issue";
+  at: string; label: string; kind: "step" | "issue"; device_type?: string;
   delivery?: string | null; service?: string | null;
   checkout?: { subtotal: string; delivery: string; total: string; service_label: string } | null;
 };
 type CheckoutCase = {
   started_at: string; source: string; quantity: number; unit_price: string; basket_subtotal: string;
   payment_attempts: number; result: Result; label: string; reason: string | null; steps: Step[];
-  steps_limited: boolean; has_checkout_steps: boolean;
+  steps_limited: boolean; has_checkout_steps: boolean; devices?: string[];
 };
 type CheckoutReport = {
   period: { start: string; end: string }; products: Product[]; page: number; pages: number; limited: boolean;
@@ -97,9 +97,15 @@ const showPage = (page: number) => {
 };
 
 const formatTime = new Intl.DateTimeFormat("ka-GE", {
-  timeZone: "Asia/Tbilisi", dateStyle: "short", timeStyle: "short",
+  timeZone: "Asia/Tbilisi", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
 });
 const time = (value: string) => formatTime.format(new Date(value));
+const deviceLabels: Record<string, string> = {
+  mobile: "ტელეფონი", tablet: "ტაბლეტი", desktop: "კომპიუტერი (ლეპტოპი / დესკტოპი)", unknown: "უცნობია",
+};
+const deviceLabel = (value: string) => deviceLabels[value] || deviceLabels.unknown;
+const devices = (entry: CheckoutCase) => (entry.devices?.length ? entry.devices : ["unknown"]).map(deviceLabel).join(" · ");
 const badgeClass = (result: Result) => ({
   "border-error/30 text-error": result === "before_bank" || result === "bank_issue",
   "border-accent-primary/30 text-accent-primary": result === "paid" || result === "paid_later",
@@ -148,6 +154,7 @@ onBeforeUnmount(() => controller?.abort());
     <p v-if="loading && !report" class="py-10 text-text-muted" role="status">ანგარიში იტვირთება…</p>
     <template v-if="report">
       <p class="mt-5 text-xs text-text-muted">{{ reportDate(report.period.start) }} — {{ reportDate(report.period.end) }} · თბილისის დრო</p>
+      <p class="mt-2 max-w-3xl text-xs leading-6 text-text-muted">დროები აჩვენებს მოქმედებების აღრიცხვას. ბოლო ნაბიჯი არ ადგენს გვერდიდან გასვლის დროს ან შეწყვეტის მიზეზს. მოწყობილობის ტიპი მიახლოებითია; ძველ ან დაუდგენელ ჩანაწერებზე უცნობია.</p>
       <p v-if="report.limited" class="mt-3 text-error" role="status">ამ დიაპაზონში ჩანაწერების ნაწილი ჩანს. სრული სურათისთვის შეამცირე პერიოდი.</p>
       <p v-if="!report.products.length" class="mt-4 rounded-xl border border-border-default bg-surface p-5 text-text-secondary">ამ ფილტრებით დაწყებული ყიდვები ვერ მოიძებნა.</p>
 
@@ -177,7 +184,12 @@ onBeforeUnmount(() => controller?.abort());
           <template v-if="report.detail?.id === product.id">
             <article v-for="(entry, index) in report.detail.cases" :key="index" class="rounded-lg border border-border-default bg-surface p-4">
               <header class="flex flex-wrap items-start justify-between gap-2">
-                <div><h3 class="font-bold">{{ time(entry.started_at) }}</h3><p class="text-xs text-text-muted">{{ entry.source }} · {{ entry.quantity }} ცალი × {{ reportMoney(entry.unit_price) }}</p></div>
+                <div class="min-w-0">
+                  <h3 class="text-xs text-text-muted">დაწყება · პირველი აღრიცხული მოქმედება</h3>
+                  <time :datetime="entry.started_at" class="mt-1 block font-bold tabular-nums">{{ time(entry.started_at) }} · თბილისის დრო</time>
+                  <p class="mt-1 text-xs text-text-muted">{{ entry.source }} · {{ entry.quantity }} ცალი × {{ reportMoney(entry.unit_price) }}</p>
+                  <p class="mt-2 break-words text-xs text-text-secondary">აღრიცხული მოწყობილობა: {{ devices(entry) }}</p>
+                </div>
                 <span class="rounded-md border px-2 py-1 text-xs font-semibold" :class="badgeClass(entry.result)">{{ entry.label }}</span>
               </header>
               <div v-for="lastStep in entry.steps.slice(-1)" :key="lastStep.at" class="mt-3 rounded-lg border border-accent-primary/25 bg-accent-soft p-3">
@@ -191,6 +203,7 @@ onBeforeUnmount(() => controller?.abort());
                 <li v-for="(step, stepIndex) in entry.steps" :key="stepIndex">
                   <time :datetime="step.at" class="block text-xs text-text-muted">{{ time(step.at) }}</time>
                   <p class="font-semibold" :class="step.kind === 'issue' ? 'text-error' : ''">{{ step.label }}</p>
+                  <p v-if="step.device_type && step.device_type !== 'unknown'" class="text-xs text-text-muted">{{ deviceLabel(step.device_type) }}</p>
                   <p v-if="step.delivery != null" class="text-xs text-text-secondary">{{ step.service }} · {{ reportMoney(step.delivery) }}</p>
                   <p v-if="step.checkout" class="text-xs text-text-secondary">{{ step.checkout.service_label }} · მიტანა {{ reportMoney(step.checkout.delivery) }} · სულ {{ reportMoney(step.checkout.total) }}</p>
                 </li>

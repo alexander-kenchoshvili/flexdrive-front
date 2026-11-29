@@ -137,4 +137,31 @@ test("checkout highlights the final saved step and timestamp without inventing a
   assert.match(html, /ბოლო აღრიცხული ნაბიჯი<\/p><p[^>]*>მიტანის ფასი გამოჩნდა/);
   assert.ok(html.includes('datetime="2026-11-20T06:04:00Z"'));
   assert.ok(html.includes("მიზეზი დაუდგენელია")); assert.ok(!html.includes("ბანკმა გადახდა უარყო"));
+  assert.ok(html.includes("დაწყება · პირველი აღრიცხული მოქმედება"));
+  assert.ok(html.includes('datetime="2026-11-20T06:00:00Z"'));
+  assert.ok(html.includes("10:00:00")); assert.ok(html.includes("10:04:00"));
+  assert.ok(html.includes("აღრიცხული მოწყობილობა: უცნობია"));
+  assert.ok(html.includes("არ ადგენს გვერდიდან გასვლის დროს"));
+});
+
+
+test("checkout shows observed devices per step and uses 24-hour Tbilisi times across midnight", async () => {
+  const checkout = {
+    period, page: 1, pages: 1, limited: false,
+    products: [{ id: 1, name: "ფარი", started: 1, unfinished: 0, counts: { open: 1, before_bank: 0, bank_pending: 0, bank_issue: 0, paid: 0, paid_later: 0 } }],
+    detail: { id: 1, page: 1, pages: 1, cases: [{ started_at: "2026-11-28T20:52:07Z", source: "ახლავე ყიდვით", quantity: 1, unit_price: "60.00", basket_subtotal: "60.00", payment_attempts: 0, result: "open", label: "გაფორმება ჯერ მიმდინარეობს", reason: null, has_checkout_steps: true, steps_limited: false,
+      devices: ["mobile", "desktop"],
+      steps: [{ at: "2026-11-28T20:52:07Z", label: "გაფორმების გვერდი გაიხსნა", kind: "step", device_type: "mobile" }, { at: "2026-11-29T14:55:21Z", label: "მიტანის ფასი გამოჩნდა", kind: "step", device_type: "desktop" }] }] },
+  };
+  const html = await render("BusinessCheckout", {}, { checkout });
+  assert.ok(html.includes("00:52:07")); assert.ok(html.includes("18:55:21"));
+  assert.doesNotMatch(html, /[AP]M|24:52/);
+  assert.ok(html.includes("აღრიცხული მოწყობილობა: ტელეფონი · კომპიუტერი (ლეპტოპი / დესკტოპი)"));
+  assert.match(html, /<li[^>]*>[\s\S]*?ტელეფონი[\s\S]*?<\/li>/);
+  assert.match(html, /<li[^>]*>[\s\S]*?კომპიუტერი \(ლეპტოპი \/ დესკტოპი\)[\s\S]*?<\/li>/);
+  checkout.detail.cases[0].devices = ["unknown", "<script>unsafe</script>"];
+  checkout.detail.cases[0].steps[0].device_type = "<script>unsafe</script>";
+  const unknown = await render("BusinessCheckout", {}, { checkout });
+  assert.ok(unknown.includes("აღრიცხული მოწყობილობა: უცნობია · უცნობია"));
+  assert.doesNotMatch(unknown, /<script>|unsafe/);
 });
