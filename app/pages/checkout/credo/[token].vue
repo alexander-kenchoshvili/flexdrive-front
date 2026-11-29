@@ -11,7 +11,7 @@ const store = useGlobalStore();
 const cartKey = useCheckoutIdempotency("cart");
 const buyNowKey = useCheckoutIdempotency("buy-now");
 const token = computed(() => String(route.params.token || ""));
-const { application, pending, error, refresh } = useCredoApplicationStatus(token);
+const { application, pending, error, notice, refresh, startMonitoring } = useCredoApplicationStatus(token);
 const manualRefreshPending = ref(false);
 const refreshStatus = async () => {
   if (pending.value || manualRefreshPending.value) return;
@@ -52,6 +52,7 @@ watch(application, async (value) => {
       <h1 class="text-xl font-bold leading-8 sm:text-2xl">კრედოს განაცხადი</h1>
       <p v-if="!application && pending" class="mt-4 text-sm text-text-secondary" role="status">მდგომარეობა მოწმდება…</p>
       <p v-if="error" class="mt-4 text-sm text-error" role="alert">{{ error }}</p>
+      <p v-if="notice" class="mt-4 text-sm text-text-secondary" role="status" aria-live="polite">{{ notice }}</p>
       <template v-if="application">
         <p v-if="application.checked_at || application.stage !== 'processing'" class="mt-4 text-lg font-semibold" role="status" aria-live="polite">{{ application.label }}</p>
         <p class="mt-2 text-sm text-text-secondary">საერთო თანხა მიწოდებით: {{ application.amount }} ₾</p>
@@ -78,7 +79,7 @@ watch(application, async (value) => {
         </p>
       </template>
       <div class="mt-6 flex flex-wrap gap-3">
-        <BaseButton v-if="redirectUrl" as="a" :href="redirectUrl" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">გაგრძელება კრედოში — ახალი ჩანართი</BaseButton>
+        <BaseButton v-if="redirectUrl" as="a" :href="redirectUrl" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" @click="startMonitoring" @auxclick.middle="startMonitoring">გაგრძელება კრედოში — ახალი ჩანართი</BaseButton>
         <BaseButton variant="secondary" :loading="manualRefreshPending" @click="refreshStatus">სტატუსის განახლება</BaseButton>
         <BaseButton v-if="application?.order_public_token" as="nuxt-link" :to="`/checkout/success/${application.order_public_token}`" variant="secondary">შეკვეთის ნახვა</BaseButton>
         <BaseButton v-if="application?.can_restart_checkout" variant="secondary" @click="restartCheckout">ჩექაუთში დაბრუნება</BaseButton>

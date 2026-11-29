@@ -203,7 +203,7 @@ export const useCheckoutForm = (options?: {
     deliveryRegions.value.map((region) => ({
       label: region.name,
       value: region.id,
-    })),
+    })).sort((a, b) => Number(b.label === "თბილისი") - Number(a.label === "თბილისი")),
   );
   const deliveryCityOptions = computed(() =>
     deliveryCities.value.map((cityOption) => ({

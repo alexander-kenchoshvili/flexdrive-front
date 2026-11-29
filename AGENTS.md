@@ -1,5 +1,31 @@
 # Project Instructions
 
+## Checkout Region Tbilisi First - 2026-11-29
+
+- Shared useCheckoutForm puts exact თბილისი first in mapped region options for
+  cart/Buy Now. Other order/IDs, selection, localities and delivery prices unchanged.
+- Actual computed ordering/input preservation checked;23 existing checkout/draft
+  tests, scoped ESLint and strict app vue-tsc pass. No new tracked tests/browser/
+  server/DB/ENV/provider action or deploy. Frontend deploy only; Credo edits kept.
+
+## Credo Initial Status Error Fixed - 2026-11-29
+
+- Owner's fresh checkout showed transient504/error-only page before continuation.
+  First load now uses existing owner-bound local GET, never bank refresh. A normal
+  new application with a link has no polling/focus POST before bank continuation
+  click or explicit manual refresh. Uncertain no-link submissions still recover.
+- Native new-tab click/middle-click enables8s visible-tab polling; token-only
+  sessionStorage hint restores it after reload. Return focus refreshes. Existing
+  backend30s shared cooldown/lease, signature/order/accounting rules unchanged.
+- Transient refresh failure keeps saved state/link with neutral retry notice;
+  access errors clear the link/stop auto retries. Settled states stop polling and
+  clear the hint; stale route/unmount replies remain ignored. No create retry.
+-34 focused tests including actual Vue-rendered link click/middle-click, scoped
+  ESLint, strict app vue-tsc and whitespace pass. No browser/server/full build,
+  working DB/ENV/provider request, migration or commit/push/deploy. FRONTEND deploy
+  only. Upstream504 cause remains unverified; unnecessary initial bank dependency
+  and error-only presentation fixed. Canonical backend Credo plan updated.
+
 ## Page Visitors And Sources Prepared - 2026-11-27
 
 - Owner requested page visitors/source details in the EXISTING Google / Website

@@ -65,11 +65,11 @@ test("corrupt/unavailable storage never blocks financing", () => {
   finally { globalThis.sessionStorage = saved; }
 });
 
-function mountStatus(api) {
+function mountStatus(api, localApi = api) {
   const timers = new Map(); let next = 0; let state;
   const value = vue.ref(token);
   const module = evaluate(read("app/composables/commerce/useCredoApplicationStatus.ts"), {
-    "~/composables/commerce/useCommerceApi": { useCommerceApi: () => ({ refreshCredoApplication: api }) },
+    "~/composables/commerce/useCommerceApi": { useCommerceApi: () => ({ getCredoApplicationStatus: localApi, refreshCredoApplication: api }) },
     "~/utils/credoCheckout": util,
   }, { setTimeout: (fn) => { timers.set(++next, fn); return next; }, clearTimeout: (id) => timers.delete(id) });
   const mounted = renderer.createApp({ setup() { state = module.useCredoApplicationStatus(value); return () => null; } });
@@ -88,13 +88,13 @@ test("local status requests do not overlap; late response from old route cannot 
   assert.equal(page.state.application.value.stage, "ready_to_ship");
   assert.equal(page.timers.size, 0); page.unmount();
 });
-test("network failure preserves last evidence, shows a warning and never creates an application", async () => {
+test("network failure preserves last evidence, shows a neutral notice and never creates an application", async () => {
   let calls = 0;
   const page = mountStatus(async () => { if (++calls === 1) return app(); throw Error("private provider payload"); });
   await flush(); assert.equal(page.state.application.value.stage, "processing");
   await page.state.refresh();
   assert.equal(page.state.application.value.stage, "processing");
-  assert.ok(page.state.error.value); assert.doesNotMatch(page.state.error.value, /private provider/);
+  assert.equal(page.state.error.value, null); assert.ok(page.state.notice.value); assert.doesNotMatch(page.state.notice.value, /private provider/);
   assert.equal(page.timers.size, 1); page.unmount(); assert.equal(page.timers.size, 0);
 });
 for (const stage of ["ready_to_ship", "funding_completed", "rejected", "cancelled", "start_failed", "review"]) {
@@ -149,9 +149,9 @@ test("invalid token never calls the local API", async () => {
   assert.equal(calls, 1); assert.ok(page.state.error.value); page.unmount();
 });
 
-function component(path, mocks = {}) {
+function component(path, mocks = {}, globals = {}) {
   const script = compileScript(parse(read(path), { filename: path }).descriptor, { id: path, inlineTemplate: true }).content;
-  return evaluate(script, { vue, ...mocks }).default;
+  return evaluate(script, { vue, ...mocks }, globals).default;
 }
 test("both Georgian choices are native disabled until enabled; selection and busy state render correctly", async () => {
   const Choice = component("app/components/common/BaseChoiceCard.vue");
@@ -283,4 +283,177 @@ test("pending Credo order is never labelled paid", () => {
   assert.equal(ui.getPaymentStatusLabel("paid", "credo"), "განვადება გაფორმებულია");
   assert.equal(ui.getPaymentStatusLabel("paid", "card"), "გადახდილია");
   assert.equal(ui.getPaymentStatusLabel("cancelled", "credo"), "გადახდა გაუქმებულია");
+});
+
+const bankLink = "https://ganvadeba.credo.ge/installment/example";
+const continueApplication = () => app("processing", { redirect_url: bankLink });
+const tickStatus = async (page) => {
+  const [id, callback] = [...page.timers][0];
+  page.timers.delete(id); callback(); await flush();
+};
+
+test("new application loads its saved link without any bank refresh, timer or focus refresh", async () => {
+  storage.clear();
+  const originalWindow = globalThis.window; const listeners = new Map();
+  globalThis.window = { addEventListener: (event, fn) => listeners.set(event, fn), removeEventListener: (event) => listeners.delete(event) };
+  let bankCalls = 0; let localCalls = 0; let page;
+  try {
+    page = mountStatus(() => { bankCalls++; return new Promise(() => {}); }, async () => { localCalls++; return continueApplication(); });
+    await flush();
+    assert.equal(localCalls, 1); assert.equal(bankCalls, 0);
+    assert.equal(page.state.application.value.redirect_url, bankLink);
+    assert.equal(page.state.pending.value, false); assert.equal(page.state.error.value, null);
+    assert.equal(page.timers.size, 0);
+    listeners.get("focus")(); await flush();
+    assert.equal(localCalls, 1); assert.equal(bankCalls, 0);
+  } finally {
+    page?.unmount();
+    if (originalWindow === undefined) delete globalThis.window; else globalThis.window = originalWindow;
+  }
+});
+
+test("bank click starts monitoring without delaying navigation; 504 preserves link and recovery clears notice", async () => {
+  storage.clear(); let calls = 0;
+  const page = mountStatus(async () => {
+    if (++calls === 1) throw { response: { status: 504 }, message: "private provider data" };
+    return app("awaiting_signature", { redirect_url: bankLink });
+  }, async () => continueApplication());
+  await flush(); page.state.startMonitoring();
+  assert.equal(calls, 0); assert.equal(page.state.pending.value, false);
+  assert.equal(util.hasCredoBankOpened(token), true);
+  await tickStatus(page);
+  assert.equal(calls, 1); assert.equal(page.state.error.value, null);
+  assert.ok(page.state.notice.value); assert.doesNotMatch(page.state.notice.value, /private/);
+  assert.equal(page.state.application.value.redirect_url, bankLink);
+  await tickStatus(page);
+  assert.equal(calls, 2); assert.equal(page.state.notice.value, null);
+  assert.equal(page.state.application.value.stage, "awaiting_signature");
+  page.unmount(); storage.clear();
+});
+
+test("bank return refreshes only after click and coalesces focus with visibility events", async () => {
+  storage.clear();
+  const originalWindow = globalThis.window; const originalDocument = globalThis.document;
+  const focus = new Map(); const visibility = new Map(); let page; let calls = 0;
+  globalThis.window = { addEventListener: (event, fn) => focus.set(event, fn), removeEventListener: (event) => focus.delete(event) };
+  globalThis.document = { hidden: false, addEventListener: (event, fn) => visibility.set(event, fn), removeEventListener: (event) => visibility.delete(event) };
+  try {
+    page = mountStatus(async () => { calls++; return continueApplication(); }, async () => continueApplication());
+    await flush();
+    focus.get("focus")(); visibility.get("visibilitychange")(); await flush();
+    assert.equal(calls, 0);
+    page.state.startMonitoring(); globalThis.document.hidden = true;
+    visibility.get("visibilitychange")(); await tickStatus(page); assert.equal(calls, 0);
+    globalThis.document.hidden = false;
+    focus.get("focus")(); visibility.get("visibilitychange")(); await flush();
+    assert.equal(calls, 1); assert.equal(page.state.error.value, null);
+  } finally {
+    page?.unmount(); storage.clear();
+    if (originalWindow === undefined) delete globalThis.window; else globalThis.window = originalWindow;
+    if (originalDocument === undefined) delete globalThis.document; else globalThis.document = originalDocument;
+  }
+});
+
+test("reload restores monitoring for the same opened application and signature clears the hint", async () => {
+  storage.clear(); let calls = 0;
+  let page = mountStatus(async () => { calls++; return continueApplication(); }, async () => continueApplication());
+  await flush(); page.state.startMonitoring(); page.unmount();
+  page = mountStatus(async () => { calls++; return app("ready_to_ship", { ready_to_ship: true }); }, async () => continueApplication());
+  await flush(); assert.equal(calls, 0); assert.equal(page.timers.size, 1);
+  await tickStatus(page);
+  assert.equal(calls, 1); assert.equal(page.timers.size, 0);
+  assert.equal(util.hasCredoBankOpened(token), false); page.unmount();
+});
+
+test("monitoring hint cannot activate another application and unavailable storage does not block the current tab", async () => {
+  storage.clear(); util.markCredoBankOpened(other);
+  let calls = 0;
+  const page = mountStatus(async () => { calls++; return continueApplication(); }, async () => continueApplication());
+  await flush(); assert.equal(page.timers.size, 0); assert.equal(calls, 0);
+  const saved = globalThis.sessionStorage;
+  globalThis.sessionStorage = { getItem() { throw Error(); }, setItem() { throw Error(); }, removeItem() { throw Error(); } };
+  try {
+    assert.doesNotThrow(() => page.state.startMonitoring());
+    await tickStatus(page); assert.equal(calls, 1);
+  } finally { globalThis.sessionStorage = saved; page.unmount(); storage.clear(); }
+});
+
+test("failed initial local read retries only saved state and stops polling once the link loads", async () => {
+  storage.clear(); let bankCalls = 0; let localCalls = 0;
+  const page = mountStatus(async () => { bankCalls++; return continueApplication(); }, async () => {
+    if (++localCalls === 1) throw { statusCode: 504 };
+    return continueApplication();
+  });
+  await flush(); assert.ok(page.state.error.value); assert.equal(bankCalls, 0);
+  await tickStatus(page);
+  assert.equal(localCalls, 2); assert.equal(bankCalls, 0);
+  assert.equal(page.state.error.value, null); assert.equal(page.timers.size, 0); page.unmount();
+});
+
+test("lost access clears the cached bank link and stops automatic refresh; manual retry reads local first", async () => {
+  storage.clear(); let localCalls = 0; let bankCalls = 0;
+  const page = mountStatus(async () => { bankCalls++; throw { response: { status: 403 } }; }, async () => { localCalls++; return continueApplication(); });
+  await flush(); page.state.startMonitoring(); await tickStatus(page);
+  assert.equal(bankCalls, 1); assert.equal(page.state.application.value, null);
+  assert.ok(page.state.error.value); assert.equal(page.state.notice.value, null); assert.equal(page.timers.size, 0);
+  await page.state.refresh(); assert.equal(localCalls, 2); assert.equal(bankCalls, 1);
+  page.unmount(); storage.clear();
+});
+
+test("an uncertain submission without a continuation link still recovers through status monitoring", async () => {
+  storage.clear(); let calls = 0;
+  const page = mountStatus(async () => { calls++; return continueApplication(); }, async () => app());
+  await flush(); assert.equal(calls, 0); assert.equal(page.timers.size, 1);
+  await tickStatus(page); assert.equal(calls, 1);
+  assert.equal(page.state.application.value.redirect_url, bankLink); assert.equal(page.timers.size, 1); page.unmount();
+});
+
+test("a late bank refresh cannot overwrite another route or mutate state after unmount", async () => {
+  storage.clear(); const waiting = [];
+  const page = mountStatus(() => new Promise((resolve) => waiting.push(resolve)), async (id) => continueApplicationFor(id));
+  function continueApplicationFor(id) { return app("processing", { application_token: id, redirect_url: bankLink }); }
+  await flush(); page.state.startMonitoring();
+  const pending = page.state.refresh(); assert.equal(waiting.length, 1);
+  page.value.value = other; await flush();
+  waiting[0](app("rejected")); await pending;
+  assert.equal(page.state.application.value.application_token, other); assert.equal(page.state.application.value.stage, "processing");
+  page.state.startMonitoring(); const afterUnmount = page.state.refresh();
+  page.unmount(); waiting[1](app("ready_to_ship")); await afterUnmount;
+  assert.equal(page.state.application.value.stage, "processing"); assert.equal(page.timers.size, 0); storage.clear();
+});
+
+test("actual continuation link opens natively, starts monitoring on click and middle-click, and renders transient notice without alert", async () => {
+  let starts = 0; const nodes = [];
+  const BaseButton = component("app/components/common/BaseButton.vue");
+  const Page = component("app/pages/checkout/credo/[token].vue", {
+    "~/components/common/BaseButton.vue": { default: BaseButton },
+    "~/composables/commerce/useCheckoutIdempotency": { useCheckoutIdempotency: () => ({ clearKey() {} }) },
+    "~/composables/commerce/useCredoApplicationStatus": { useCredoApplicationStatus: () => ({
+      application: vue.ref(continueApplication()), pending: vue.ref(false), error: vue.ref(null),
+      notice: vue.ref("სტატუსის შემოწმება დროებით ფერხდება."), refresh() {}, startMonitoring() { starts++; },
+    }) },
+    "~/utils/credoCheckout": util,
+  }, {
+    definePageMeta() {}, useSeoMeta() {},
+    useRoute: () => ({ params: { token }, path: `/checkout/credo/${token}`, query: {} }),
+    useGlobalStore: () => ({ currentUser: null }), navigateTo() {},
+  });
+  const host = vue.createRenderer({
+    createComment: () => ({}), createText: (text) => ({ text }),
+    createElement: (type) => { const node = { type, props: {} }; nodes.push(node); return node; },
+    insert() {}, remove() {}, setText() {}, setElementText() {},
+    patchProp: (node, key, previous, value) => { node.props[key] = value; },
+    parentNode: () => null, nextSibling: () => null,
+  });
+  const mounted = host.createApp(Page);
+  mounted.component("NuxtLink", { props: ["to"], setup: (props, { slots }) => () => vue.h("a", { href: props.to }, slots.default?.()) });
+  mounted.mount({});
+  const link = nodes.find((node) => node.type === "a" && node.props.href === bankLink);
+  assert.ok(link); assert.equal(link.props.target, "_blank"); assert.equal(link.props.rel, "noopener noreferrer");
+  const event = { button: 0, preventDefault() { assert.fail("native bank link was blocked"); } };
+  link.props.onClick(event); assert.equal(starts, 1);
+  link.props.onAuxclick({ ...event, button: 2 }); assert.equal(starts, 1);
+  link.props.onAuxclick({ ...event, button: 1 }); assert.equal(starts, 2);
+  assert.ok(nodes.some((node) => node.props.role === "status"));
+  assert.equal(nodes.some((node) => node.props.role === "alert"), false); mounted.unmount();
 });

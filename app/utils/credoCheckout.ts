@@ -36,3 +36,18 @@ export const clearCredoApplication = (source: "cart" | "buy_now", owner: string,
     if (readCredoApplication(source, owner) === token) sessionStorage.removeItem(storageKey(source));
   } catch { /* optional recovery */ }
 };
+
+// Only a UI monitoring hint, never bank evidence or application access. One
+// token per browser tab survives reloads; no bank URL or buyer details persist.
+const bankOpenedKey = "flexdrive:credo-bank-opened";
+export const hasCredoBankOpened = (token: string): boolean => {
+  try { return isCredoToken(token) && sessionStorage.getItem(bankOpenedKey) === token; }
+  catch { return false; }
+};
+export const markCredoBankOpened = (token: string) => {
+  if (!isCredoToken(token)) return;
+  try { sessionStorage.setItem(bankOpenedKey, token); } catch { /* optional reload recovery */ }
+};
+export const clearCredoBankOpened = (token: string) => {
+  try { if (hasCredoBankOpened(token)) sessionStorage.removeItem(bankOpenedKey); } catch { /* optional recovery */ }
+};
