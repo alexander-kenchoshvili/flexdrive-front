@@ -65,16 +65,20 @@ test("corrupt/unavailable storage never blocks financing", () => {
   finally { globalThis.sessionStorage = saved; }
 });
 
-function mountStatus(api, localApi = api) {
-  const timers = new Map(); let next = 0; let state;
+function mountStatus(api, localApi = api, clock = { now: 0 }) {
+  const timers = new Map(); const delays = new Map(); let next = 0; let state;
   const value = vue.ref(token);
   const module = evaluate(read("app/composables/commerce/useCredoApplicationStatus.ts"), {
     "~/composables/commerce/useCommerceApi": { useCommerceApi: () => ({ getCredoApplicationStatus: localApi, refreshCredoApplication: api }) },
     "~/utils/credoCheckout": util,
-  }, { setTimeout: (fn) => { timers.set(++next, fn); return next; }, clearTimeout: (id) => timers.delete(id) });
+  }, {
+    setTimeout: (fn, delay) => { timers.set(++next, fn); delays.set(next, delay); return next; },
+    clearTimeout: (id) => { timers.delete(id); delays.delete(id); },
+    Date: { now: () => clock.now, parse: Date.parse },
+  });
   const mounted = renderer.createApp({ setup() { state = module.useCredoApplicationStatus(value); return () => null; } });
   mounted.mount({});
-  return { get state() { return state; }, value, timers, unmount: () => mounted.unmount() };
+  return { get state() { return state; }, value, timers, delays, clock, unmount: () => mounted.unmount() };
 }
 test("local status requests do not overlap; late response from old route cannot win", async () => {
   const waiting = [];
@@ -88,13 +92,13 @@ test("local status requests do not overlap; late response from old route cannot 
   assert.equal(page.state.application.value.stage, "ready_to_ship");
   assert.equal(page.timers.size, 0); page.unmount();
 });
-test("network failure preserves last evidence, shows a neutral notice and never creates an application", async () => {
+test("one network failure stays silent, preserves last evidence and never creates an application", async () => {
   let calls = 0;
   const page = mountStatus(async () => { if (++calls === 1) return app(); throw Error("private provider payload"); });
   await flush(); assert.equal(page.state.application.value.stage, "processing");
   await page.state.refresh();
   assert.equal(page.state.application.value.stage, "processing");
-  assert.equal(page.state.error.value, null); assert.ok(page.state.notice.value); assert.doesNotMatch(page.state.notice.value, /private provider/);
+  assert.equal(page.state.error.value, null); assert.equal(page.state.notice.value, null);
   assert.equal(page.timers.size, 1); page.unmount(); assert.equal(page.timers.size, 0);
 });
 for (const stage of ["ready_to_ship", "funding_completed", "rejected", "cancelled", "start_failed", "review"]) {
@@ -289,6 +293,7 @@ const bankLink = "https://ganvadeba.credo.ge/installment/example";
 const continueApplication = () => app("processing", { redirect_url: bankLink });
 const tickStatus = async (page) => {
   const [id, callback] = [...page.timers][0];
+  page.clock.now += page.delays.get(id); page.delays.delete(id);
   page.timers.delete(id); callback(); await flush();
 };
 
@@ -312,7 +317,7 @@ test("new application loads its saved link without any bank refresh, timer or fo
   }
 });
 
-test("bank click starts monitoring without delaying navigation; 504 preserves link and recovery clears notice", async () => {
+test("bank click starts monitoring without delaying navigation; one 504 stays silent and preserves link", async () => {
   storage.clear(); let calls = 0;
   const page = mountStatus(async () => {
     if (++calls === 1) throw { response: { status: 504 }, message: "private provider data" };
@@ -323,7 +328,7 @@ test("bank click starts monitoring without delaying navigation; 504 preserves li
   assert.equal(util.hasCredoBankOpened(token), true);
   await tickStatus(page);
   assert.equal(calls, 1); assert.equal(page.state.error.value, null);
-  assert.ok(page.state.notice.value); assert.doesNotMatch(page.state.notice.value, /private/);
+  assert.equal(page.state.notice.value, null);
   assert.equal(page.state.application.value.redirect_url, bankLink);
   await tickStatus(page);
   assert.equal(calls, 2); assert.equal(page.state.notice.value, null);
@@ -456,4 +461,104 @@ test("actual continuation link opens natively, starts monitoring on click and mi
   link.props.onAuxclick({ ...event, button: 1 }); assert.equal(starts, 2);
   assert.ok(nodes.some((node) => node.props.role === "status"));
   assert.equal(nodes.some((node) => node.props.role === "alert"), false); mounted.unmount();
+});
+
+test("prolonged failures show one stable notice; cached 200 replies cannot fake bank recovery", async () => {
+  storage.clear();
+  const checked = "2026-11-29T08:00:00.000Z";
+  const cached = () => app("processing", { redirect_url: bankLink, checked_at: checked });
+  const clock = { now: Date.parse(checked) }; let calls = 0;
+  const page = mountStatus(async () => {
+    calls++;
+    if ([1, 3, 5].includes(calls)) throw { response: { status: 504 }, message: "private query hash" };
+    return calls === 7 ? app("awaiting_signature", { redirect_url: bankLink, checked_at: new Date(clock.now).toISOString() }) : cached();
+  }, async () => cached(), clock);
+  await flush(); page.state.startMonitoring();
+  await tickStatus(page);
+  assert.equal(page.state.notice.value, null); assert.equal([...page.delays.values()][0], 30000);
+  await tickStatus(page); // An unchanged cooldown reply cannot reset failure #1.
+  await tickStatus(page);
+  assert.equal(page.state.notice.value, null); assert.equal([...page.delays.values()][0], 60000);
+  await tickStatus(page); // Another unchanged saved response.
+  await tickStatus(page);
+  const notice = page.state.notice.value;
+  assert.match(notice, /დადასტურების მიღება გვიანდება/); assert.doesNotMatch(notice, /private|hash/);
+  assert.equal(page.state.application.value.redirect_url, bankLink);
+  assert.equal(page.state.error.value, null); assert.equal([...page.delays.values()][0], 120000);
+  await tickStatus(page);
+  assert.equal(page.state.notice.value, notice); // No hide/show on cached success.
+  await tickStatus(page);
+  assert.equal(page.state.notice.value, null); assert.equal(page.state.application.value.stage, "awaiting_signature");
+  assert.equal([...page.delays.values()][0], 30000); page.unmount(); storage.clear();
+});
+
+test("several failures within a short interval stay silent and cached replies never claim denial", async () => {
+  storage.clear();
+  const page = mountStatus(async () => { throw { statusCode: 503 }; }, async () => continueApplication());
+  await flush();
+  for (let i = 0; i < 4; i++) await page.state.refresh();
+  assert.equal(page.state.notice.value, null); assert.equal(page.state.error.value, null);
+  assert.equal(page.state.application.value.stage, "processing");
+  assert.equal(page.state.application.value.redirect_url, bankLink);
+  assert.equal([...page.delays.values()][0], 120000); page.unmount(); storage.clear();
+});
+
+test("focus and visibility cannot bypass failure backoff; explicit manual refresh remains available", async () => {
+  storage.clear(); const originalWindow = globalThis.window; const originalDocument = globalThis.document;
+  const focus = new Map(); const visibility = new Map(); let page; let calls = 0;
+  globalThis.window = { addEventListener: (event, fn) => focus.set(event, fn), removeEventListener: (event) => focus.delete(event) };
+  globalThis.document = { hidden: false, addEventListener: (event, fn) => visibility.set(event, fn), removeEventListener: (event) => visibility.delete(event) };
+  try {
+    page = mountStatus(async () => { calls++; throw { statusCode: 504 }; }, async () => continueApplication());
+    await flush(); page.state.startMonitoring(); await tickStatus(page); assert.equal(calls, 1);
+    for (let i = 0; i < 3; i++) {
+      focus.get("focus")(); visibility.get("visibilitychange")(); await flush();
+    }
+    assert.equal(calls, 1); assert.equal(page.state.notice.value, null);
+    await page.state.refresh(); assert.equal(calls, 2);
+    assert.equal([...page.delays.values()][0], 60000);
+  } finally {
+    page?.unmount(); storage.clear();
+    if (originalWindow === undefined) delete globalThis.window; else globalThis.window = originalWindow;
+    if (originalDocument === undefined) delete globalThis.document; else globalThis.document = originalDocument;
+  }
+});
+
+test("known draft and identification are ordinary waiting states and never require a new application", async () => {
+  storage.clear(); let checks = 0;
+  const page = mountStatus(async () => app("identification", { redirect_url: bankLink, checked_at: new Date(++checks * 1000).toISOString() }), async () => continueApplication());
+  await flush(); page.state.startMonitoring();
+  for (let i = 0; i < 6; i++) {
+    await tickStatus(page);
+    assert.equal(page.state.notice.value, null); assert.equal(page.state.error.value, null);
+    assert.equal(page.state.application.value.stage, "identification");
+  }
+  assert.equal(checks, 6); page.unmount(); storage.clear();
+});
+
+test("trusted signature clears prolonged delay, stops polling and preserves the existing success flow", async () => {
+  storage.clear(); let signed = false;
+  const page = mountStatus(async () => {
+    if (!signed) throw { statusCode: 504 };
+    return app("ready_to_ship", { ready_to_ship: true, order_public_token: other, checked_at: new Date().toISOString() });
+  }, async () => continueApplication());
+  await flush(); page.state.startMonitoring();
+  for (let i = 0; i < 4; i++) await tickStatus(page);
+  assert.ok(page.state.notice.value);
+  signed = true; await tickStatus(page);
+  assert.equal(page.state.notice.value, null); assert.equal(page.state.application.value.ready_to_ship, true);
+  assert.equal(page.state.application.value.order_public_token, other); assert.equal(page.timers.size, 0);
+  assert.equal(util.hasCredoBankOpened(token), false); page.unmount();
+});
+
+test("route change resets prolonged delay and ignores another application's monitoring hint", async () => {
+  storage.clear();
+  const page = mountStatus(async () => { throw { statusCode: 504 }; }, async (id) => app("processing", { application_token: id, redirect_url: bankLink }));
+  await flush(); page.state.startMonitoring();
+  for (let i = 0; i < 4; i++) await tickStatus(page);
+  assert.ok(page.state.notice.value);
+  page.value.value = other; await flush();
+  assert.equal(page.state.application.value.application_token, other);
+  assert.equal(page.state.notice.value, null); assert.equal(page.timers.size, 0);
+  page.unmount(); storage.clear();
 });

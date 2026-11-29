@@ -72,15 +72,20 @@ watch(application, async (value) => {
           საჭიროების შემთხვევაში ჩვენი გუნდი დაგიკავშირდებათ.
         </p>
         <p v-else class="mt-4 text-sm leading-6 text-text-secondary">
-          კრედოს გვერდი გაიხსნება ახალ ჩანართში. იქ გაიარეთ მოთხოვნილი ნაბიჯები და მოაწერეთ ხელი ხელშეკრულებას.
-          ეს გვერდი ღია დატოვეთ და დასრულების შემდეგ დაბრუნდით ამ ჩანართზე —
-          სტატუსი ავტომატურად განახლდება და შეკვეთის შექმნის შემდეგ მის დეტალებს გაჩვენებთ.
+          კრედო გაიხსნება ახალ ჩანართში. იქ დაასრულეთ განაცხადის შევსება და ხელშეკრულების ხელმოწერა,
+          შემდეგ დაბრუნდით ამ გვერდზე. ეს გვერდი ღია დატოვეთ — დაბრუნებისას სტატუსს ავტომატურად
+          გადავამოწმებთ და დადასტურების შემდეგ შეკვეთის დეტალებს გაჩვენებთ.
           ახალი განაცხადის დაწყება საჭირო არ არის.
         </p>
       </template>
       <div class="mt-6 flex flex-wrap gap-3">
         <BaseButton v-if="redirectUrl" as="a" :href="redirectUrl" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" @click="startMonitoring" @auxclick.middle="startMonitoring">გაგრძელება კრედოში — ახალი ჩანართი</BaseButton>
-        <BaseButton variant="secondary" :loading="manualRefreshPending" @click="refreshStatus">სტატუსის განახლება</BaseButton>
+        <BaseButton variant="secondary" class="relative" :disabled="manualRefreshPending" :aria-busy="manualRefreshPending" @click="refreshStatus">
+          <span :class="{ 'opacity-0': manualRefreshPending }">სტატუსის განახლება</span>
+          <span v-if="manualRefreshPending" class="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+            <span class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+          </span>
+        </BaseButton>
         <BaseButton v-if="application?.order_public_token" as="nuxt-link" :to="`/checkout/success/${application.order_public_token}`" variant="secondary">შეკვეთის ნახვა</BaseButton>
         <BaseButton v-if="application?.can_restart_checkout" variant="secondary" @click="restartCheckout">ჩექაუთში დაბრუნება</BaseButton>
         <BaseButton as="nuxt-link" to="/" variant="ghost">მთავარი გვერდი</BaseButton>

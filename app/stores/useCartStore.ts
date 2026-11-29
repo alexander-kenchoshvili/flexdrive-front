@@ -81,6 +81,8 @@ export const useCartStore = defineStore("cart", () => {
     useCommerceApi();
 
   let pendingRequest: Promise<CommerceCart | null> | null = null;
+  let mutationQueue: Promise<void> = Promise.resolve();
+  let generation = 0;
 
   const items = computed(() => cart.value?.items || []);
   const itemCount = computed(() => cart.value?.item_count || 0);
@@ -144,41 +146,55 @@ export const useCartStore = defineStore("cart", () => {
   };
 
   const executeLoad = async (options: CartLoadOptions = {}) => {
+    const requestGeneration = generation;
     loading.value = true;
     error.value = null;
 
     try {
       const nextCart = await getCart({ headers: options.headers });
+      if (generation !== requestGeneration) return null;
       return applyCart(nextCart);
     } catch (loadError) {
-      error.value = normalizeApiErrorMessage(
-        loadError,
-        "კალათის ჩატვირთვა ვერ მოხერხდა.",
-      );
+      if (generation === requestGeneration) {
+        error.value = normalizeApiErrorMessage(loadError, "კალათის ჩატვირთვა ვერ მოხერხდა.");
+      }
       throw loadError;
     } finally {
-      loading.value = false;
-      pendingRequest = null;
+      if (generation === requestGeneration) {
+        loading.value = false;
+        pendingRequest = null;
+      }
     }
   };
 
-  const runMutation = async (
+  const runMutation = (
     mutation: () => Promise<CommerceCart>,
     fallbackMessage: string,
   ) => {
-    await waitForPendingRequest();
-    mutating.value = true;
-    error.value = null;
-
-    try {
-      const nextCart = await mutation();
-      return applyCart(nextCart);
-    } catch (mutationError) {
-      error.value = normalizeApiErrorMessage(mutationError, fallbackMessage);
-      throw mutationError;
-    } finally {
-      mutating.value = false;
-    }
+    const requestGeneration = generation;
+    // The first successful add establishes the guest cookie. Wait for it before
+    // sending another mutation from this tab, so both use the same saved cart.
+    const task = mutationQueue.then(async () => {
+      await waitForPendingRequest();
+      if (generation !== requestGeneration) throw new Error("კალათის მდგომარეობა შეიცვალა. სცადეთ ხელახლა.");
+      mutating.value = true;
+      error.value = null;
+      try {
+        const nextCart = await mutation();
+        if (generation !== requestGeneration) throw new Error("კალათის მდგომარეობა შეიცვალა. სცადეთ ხელახლა.");
+        return applyCart(nextCart);
+      } catch (mutationError) {
+        if (generation === requestGeneration) {
+          error.value = normalizeApiErrorMessage(mutationError, fallbackMessage);
+        }
+        throw mutationError;
+      } finally {
+        if (generation === requestGeneration) mutating.value = false;
+      }
+    });
+    // A failed add must not block subsequent valid additions.
+    mutationQueue = task.then(() => undefined, () => undefined);
+    return task;
   };
 
   const findItem = (itemId: number) =>
@@ -260,6 +276,7 @@ export const useCartStore = defineStore("cart", () => {
   };
 
   const reset = () => {
+    generation++;
     cart.value = null;
     loading.value = false;
     mutating.value = false;

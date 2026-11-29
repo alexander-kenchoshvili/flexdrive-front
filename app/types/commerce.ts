@@ -63,7 +63,7 @@ export interface CommerceCheckoutSummaryItem {
 }
 
 export interface CommerceCart {
-  id: number;
+  id: number | null;
   item_count: number;
   subtotal: string;
   total: string;

@@ -1,5 +1,53 @@
 # Project Instructions
 
+## First-Add Cart Creation Approved And Prepared - 2026-11-29
+
+- Owner approved cart work previously deferred. Paired backend GET returns normal
+  empty counts/items/zero totals with id:null and no DB cart/new cookie if absent.
+  Existing cart IDs persist. Only successful validated first-add creates a cart,
+  atomically with its item; stock/write failure rolls back creation/guest merge.
+- Frontend CommerceCart.id nullable; existing badge/empty UI reads counts/items.
+  Same-tab mutations queue so the first add's guest cookie is established before
+  the next request. Reset cancels old queued actions/ignores old responses. Login
+  merge, delivery quotes and COD/BOG/Credo owner-bound replay preserved.
+- Admin defaults With products; explicit All/Empty retain counts/search/access.
+  No existing carts deleted or retention/cleanup/job changed. Deploy BOTH repos;
+  no migration/new ENV. Backend docs/ADMIN_CART_CONTENTS.md records API/rollout.
+-64 scoped frontend +95 isolated backend tests, scoped ESLint, strict app vue-tsc
+  and whitespace pass. Additional unchanged business report tests have4 historical
+  date-window failures; direct cart addition/storage/access tests pass. No full
+  suite/PostgreSQL concurrency/browser claim. No working DB/ENV/provider request,
+  server/full build/commit/push/deploy. Prior Credo and Tbilisi changes preserved.
+
+## Credo Quiet Monitoring Approved And Prepared - 2026-11-29
+
+- Owner approved silent transient status failures and one stable prolonged-delay
+  message. Normal visible polling30s, failure backoff30/60/120s; focus respects it,
+  manual refresh remains. Hidden tabs send no new polling. Local GET first and
+  bank-open marker/reload recovery remain. No duplicate application creation.
+- Preserve saved state/link. >=3 failures over >=2min show one neutral Georgian
+  confirmation-delay notice. Cached200 with same checked_at cannot clear it;
+  genuinely newer bank checked_at or settled/review state resets it/backoff.
+  Token changes reset; late/unmounted replies ignored. Return/signature auto-open,
+  native new-tab link, stable refresh-button width and Tbilisi ordering preserved.
+- Paired backend caps interactive status connect/read at2s/5s without increasing
+  shorter limits. Create/cron timeouts unchanged. Safe failure issue/timing logs
+  added; network limits are not a hard total deadline or verified504 root fix.
+-40 frontend and78 isolated backend tests, scoped ESLint/strict app vue-tsc and
+  whitespace pass. No browser/server/full build, working DB/ENV/provider request,
+  migration/job/commit/push/deploy. Deploy BOTH repos; no new ENV/migration/job.
+  Production504 source remains unverified. Cart lazy creation/cleanup deferred.
+
+## Credo Refresh Button Width Fixed - 2026-11-29
+
+- Only Credo status page: manual refresh label stays in layout at opacity0;
+  absolute centered spinner overlays it without adding width/height or wrapping.
+  Native disabled/aria-busy and manual-only busy state preserved. BaseButton and
+  other pages unchanged.34 existing Credo tests, actual page+BaseButton idle/busy
+  SSR, scoped ESLint, strict app vue-tsc and whitespace pass. No new tracked tests,
+  browser/server/provider/DB/ENV/deploy. Frontend deploy only. Cart lazy creation/
+  cleanup was discussed only; owner explicitly deferred that work.
+
 ## Checkout Region Tbilisi First - 2026-11-29
 
 - Shared useCheckoutForm puts exact თბილისი first in mapped region options for
