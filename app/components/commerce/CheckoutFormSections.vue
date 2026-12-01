@@ -22,6 +22,11 @@ defineProps<{
   cardPaymentEnabled?: boolean;
   credoPaymentEnabled?: boolean;
   credoPaymentLoading?: boolean;
+  credoAmountEligible?: boolean;
+  credoMinimumLabel?: string;
+  credoShortfallLabel?: string | null;
+  credoQuoteReady?: boolean;
+  credoSelectionReset?: boolean;
   cardPaymentLoading?: boolean;
   errors: CheckoutFieldErrors;
   personalNumberAttrs?: Record<string, unknown>;
@@ -463,12 +468,23 @@ v-if="deliveryOptions?.length" v-model="deliveryServiceSlug"
       <CheckoutCredoPaymentMethods
         :model-value="paymentMethod" :enabled="credoPaymentEnabled"
         :loading="credoPaymentLoading" :disabled="disabled"
+        :amount-eligible="credoAmountEligible" :minimum-label="credoMinimumLabel"
+        :quote-ready="credoQuoteReady"
         @select="emit('selectPaymentMethod', $event)"
       />
     </div>
 
     <p
-      v-if="credoPaymentEnabled && !credoPaymentLoading"
+      v-if="credoPaymentEnabled && !credoPaymentLoading && credoQuoteReady && !credoAmountEligible && credoShortfallLabel"
+      class="checkout-copy mt-3 break-words text-xs leading-[18px] text-text-secondary"
+      role="status"
+    >
+      <template v-if="credoSelectionReset">თანხა მინიმუმზე ნაკლებია. განვადების არჩევანი გაუქმდა. </template>
+      განვადებით ან დაყავით სარგებლობისთვის დაამატე კიდევ {{ credoShortfallLabel }} ₾.
+    </p>
+
+    <p
+      v-if="credoPaymentEnabled && !credoPaymentLoading && credoQuoteReady && credoAmountEligible"
       class="checkout-credo-desktop-note"
       aria-hidden="true"
     >

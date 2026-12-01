@@ -166,7 +166,7 @@ test("both Georgian choices are native disabled until enabled; selection and bus
   const disabled = await render({ modelValue: "card" });
   assert.equal((disabled.match(/disabled/g) || []).length, 2);
   assert.match(disabled, /credo-ge.svg/); assert.match(disabled, /dayavi.svg/);
-  const enabled = await render({ enabled: true, modelValue: "credo_dayavi" });
+  const enabled = await render({ enabled: true, quoteReady: true, amountEligible: true, modelValue: "credo_dayavi" });
   assert.doesNotMatch(enabled, /disabled/); assert.match(enabled, /value="credo_dayavi" checked/);
   assert.match(enabled, /კრედოს გვერდზე/);
   const busy = await render({ enabled: true, disabled: true });
@@ -183,6 +183,7 @@ for (const [source, path] of [["cart", "app/pages/checkout/index.vue"], ["buy_no
     const mocks = {
       validateSubmit: (fn) => fn, submitPending: refs, cartStore: { initialized: true, isEmpty: false, hasPriceChanges: false },
       buyNowStore: { hasSession: true, requiresConfirmation: false, isCheckoutAvailable: true, initialized: true },
+      credoAmount: { value: { eligible: true, minimumLabel: "150" } },
       recordCheckoutProgress() {}, deliveryQuoteReady: { value: true }, deliveryQuoteError: { value: null },
       formError: { value: null }, setErrors() {}, trackAddPaymentInfo() {}, checkoutAnalyticsItems: { value: [] },
       buyNowCheckoutAnalyticsItems: { value: [] }, executeRecaptcha: async () => "captcha",
@@ -197,6 +198,13 @@ for (const [source, path] of [["cart", "app/pages/checkout/index.vue"], ["buy_no
     assert.equal(calls.length, 1); assert.equal(calls[0][0], source); assert.equal(calls[0][2], key);
     assert.equal(calls[0][1].payment_method, "credo"); assert.equal(calls[0][1].requested_offer, "dayavi");
     assert.equal(calls[0][1].delivery_quote_token, "signed-quote"); assert.equal(events[0][1], true);
+    mocks.credoAmount.value.eligible = false;
+    for (const method of ["credo_dayavi", "credo_installment"]) {
+      await fn({ payment_method: method });
+      assert.equal(calls.length, 1);
+      assert.match(mocks.formError.value, /150 ₾-დან/);
+      assert.equal(refs.value, false);
+    }
   });
 }
 
@@ -622,3 +630,62 @@ test("route change resets prolonged delay and ignores another application's moni
   assert.equal(page.state.notice.value, null); assert.equal(page.timers.size, 0);
   page.unmount(); storage.clear();
 });
+
+test("minimum compares exact final GEL totals and fails closed for invalid amounts", () => {
+  for (const [total, eligible, shortfall] of [
+    ["0.00", false, "150"], ["149.99", false, "0.01"], ["150.00", true, "0"],
+    ["150.01", true, "0"], ["126.00", false, "24"], ["149.90", false, "0.10"],
+  ]) {
+    const value = util.credoAmountEligibility(total);
+    assert.equal(value.eligible, eligible, total);
+    assert.equal(value.shortfallLabel, shortfall, total);
+  }
+  for (const total of ["NaN", "", "-1", "149.999", "Infinity"]) {
+    assert.equal(util.credoAmountEligibility(total).eligible, false);
+  }
+  assert.equal(util.credoAmountEligibility("149.99", "0").eligible, false);
+  assert.equal(util.credoAmountEligibility("150.00", "bad").eligible, true);
+});
+
+test("both actual financing radios show compact minimum copy and stay disabled below the threshold", async () => {
+  const Choice = component("app/components/common/BaseChoiceCard.vue");
+  const Methods = component("app/components/commerce/CheckoutCredoPaymentMethods.vue", {
+    "~/components/common/BaseChoiceCard.vue": { default: Choice },
+  });
+  const render = (props) => renderToString(vue.createSSRApp(Methods, { enabled: true, ...props }));
+  const below = await render({ quoteReady: true, amountEligible: false, minimumLabel: "150" });
+  assert.equal((below.match(/disabled/g) || []).length, 2);
+  assert.equal((below.match(/ხელმისაწვდომია 150 ₾-დან/g) || []).length, 2);
+  assert.doesNotMatch(below, /checkout-payment-option--credo-enabled/);
+  const waiting = await render({ quoteReady: false, amountEligible: true });
+  assert.equal((waiting.match(/disabled/g) || []).length, 2);
+  assert.match(waiting, /ჯერ გამოთვალე მიწოდების ფასი/);
+  const ready = await render({ quoteReady: true, amountEligible: true });
+  assert.doesNotMatch(ready, /disabled/);
+});
+
+for (const path of ["app/pages/checkout/index.vue", "app/pages/buy-now/checkout.vue"]) {
+  test(`${path} actual amount watcher clears a financing selection only after the final quote`, async () => {
+    const ast = ts.createSourceFile("page.ts", parse(read(path)).descriptor.scriptSetup.content, ts.ScriptTarget.ES2022, true);
+    const watcher = ast.statements.find((s) => ts.isExpressionStatement(s) && s.getText(ast).startsWith("watch([deliveryQuoteReady, credoAmount, paymentMethod]"));
+    assert.ok(watcher);
+    const amount = vue.ref(util.credoAmountEligibility("150.00"));
+    const ready = vue.ref(true); const method = vue.ref("credo_dayavi"); const reset = vue.ref(false);
+    let clears = 0;
+    const { stop } = evaluate("exports.stop = " + watcher.expression.getText(ast), {}, {
+      credoAmount: amount, deliveryQuoteReady: ready, paymentMethod: method, credoSelectionReset: reset,
+      clearKey() { clears++; }, setFieldValue(name, value) { assert.equal(name, "payment_method"); method.value = value; },
+      isCredoMethod: util.isCredoMethod,
+    });
+    ready.value = false; amount.value = util.credoAmountEligibility("140.00"); await flush();
+    assert.equal(method.value, "credo_dayavi"); assert.equal(clears, 0);
+    ready.value = true; await flush();
+    assert.equal(method.value, "card"); assert.equal(clears, 1); assert.equal(reset.value, true);
+    amount.value = util.credoAmountEligibility("160.00"); await flush();
+    assert.equal(method.value, "card"); assert.equal(reset.value, false);
+    method.value = "credo_installment"; await flush();
+    amount.value = util.credoAmountEligibility("149.99"); await flush();
+    assert.equal(method.value, "card"); assert.equal(clears, 2);
+    stop();
+  });
+}

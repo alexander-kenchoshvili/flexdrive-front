@@ -221,6 +221,7 @@ export type CheckoutPaymentMethod = "cash_on_delivery" | "card" | "credo_install
 export type CommerceStoredPaymentMethod = "cash_on_delivery" | "card" | "credo";
 export type CredoOffer = "installment" | "dayavi";
 export interface CommerceCredoAvailability {
+  minimum_amount?: string;
   enabled: boolean;
   provider: "credo";
   currency: "GEL";

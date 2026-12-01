@@ -43,13 +43,13 @@ const regions = [
 const localities = [
   { value: 301, label: "ბათუმი" }, { value: 302, label: "ქობულეთი" },
 ];
-const render = async ({ region = 1, city = 301, pending = false, buyerType = "individual" } = {}) => {
+const render = async ({ region = 1, city = 301, pending = false, buyerType = "individual", financing = {} } = {}) => {
   const app = vue.createSSRApp({ render: () => vue.h(exports.default, {
     buyerType, personalNumber: "", companyName: "", companyIsVatRegistered: null,
     companyIdentificationCode: "", firstName: "Test", lastName: "Buyer", email: "", phone: "555000001",
     deliveryRegionId: region, deliveryCityId: city, addressLine: "Test address", note: "",
     termsAccepted: false, paymentMethod: "card", deliveryRegionOptions: regions,
-    deliveryCityOptions: localities, deliveryCitiesPending: pending, errors: {},
+    deliveryCityOptions: localities, deliveryCitiesPending: pending, errors: {}, ...financing,
   }) });
   app.component("NuxtLink", vue.defineComponent({ setup: (_, { slots }) => () => vue.h("a", slots.default?.()) }));
   return renderToString(app);
@@ -123,3 +123,18 @@ for (const page of ["checkout/index.vue", "buy-now/checkout.vue"]) {
     }
   });
 }
+
+test("financing shortfall appears once with existing compact checkout typography and reset explanation", async () => {
+  const financing = { credoPaymentEnabled: true, credoQuoteReady: true, credoAmountEligible: false,
+    credoShortfallLabel: "24", credoMinimumLabel: "150" };
+  const html = await render({ financing });
+  assert.equal((html.match(/დაამატე კიდევ 24 ₾/g) || []).length, 1);
+  assert.match(html, /checkout-copy mt-3 break-words text-xs leading-\[18px\] text-text-secondary/);
+  assert.match(html, /role="status"/);
+  const reset = await render({ financing: { ...financing, credoSelectionReset: true } });
+  assert.match(reset, /განვადების არჩევანი გაუქმდა/);
+  for (const state of [{ credoAmountEligible: true }, { credoQuoteReady: false }, { credoPaymentEnabled: false }]) {
+    const hidden = await render({ financing: { ...financing, ...state } });
+    assert.doesNotMatch(hidden, /დაამატე კიდევ/);
+  }
+});

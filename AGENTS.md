@@ -1,5 +1,26 @@
 # Project Instructions
 
+## Credo Minimum Final Total Prepared - 2026-12-01
+
+- Both Credo installment/Dayavi require final total >=150 GEL including delivery.
+  Paired backend enforces the authoritative snapshot atomically and blocks bank
+  creates below150; availability adds minimum_amount. Frontend compares integer
+  tetri, uses a conservative150 fallback, and waits for the current delivery quote.
+- Both choices stay visible/native disabled below minimum with compact Georgian
+  copy; one shared shortfall hint explains the missing amount. A new ready quote
+  below150 resets selected financing to default card with an explanation and
+  clears the checkout key. Temporary quote reloads alone preserve selection.
+  Both actual submit handlers also guard the minimum before a financing start.
+- Existing card layout/CSS/fonts are unchanged. New hint reuses checkout-copy,
+  text-xs/18px and the existing mobile12px/18px rule, theme tokens and wrapping.
+-71 frontend tests pass including actual Vue SSR, both submit handlers, exact
+  149.99/150 boundaries and reactive selection reset; paired178 backend tests
+  cover both offers/sources/guest/account owners, forged totals and hold rollback.
+  Scoped ESLint and strict app vue-tsc pass. No browser/server/full build, working
+  DB/ENV/provider requests/migration/push/deploy. Deploy BOTH repos, backend first;
+  no new ENV/job/schema. Backend docs/CREDO_INTEGRATION_PLAN.md records policy.
+
+
 ## Credo No Data And Thirty Minute Monitoring Prepared - 2026-11-29
 
 - Owner approved paired backend strict documented JSON404/no-data classification

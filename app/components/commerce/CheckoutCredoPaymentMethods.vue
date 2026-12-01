@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import BaseChoiceCard from "~/components/common/BaseChoiceCard.vue";
 import type { CheckoutPaymentMethod } from "~/types/commerce";
-defineProps<{ enabled?: boolean; loading?: boolean; disabled?: boolean; modelValue?: CheckoutPaymentMethod }>();
+defineProps<{
+  enabled?: boolean;
+  loading?: boolean;
+  disabled?: boolean;
+  modelValue?: CheckoutPaymentMethod;
+  amountEligible?: boolean;
+  minimumLabel?: string;
+  quoteReady?: boolean;
+}>();
 const emit = defineEmits<{ select: [method: CheckoutPaymentMethod] }>();
 
 // The server controls availability; unavailable choices remain native disabled radios.
@@ -30,13 +38,13 @@ const options: Array<{ value: CheckoutPaymentMethod; title: string; logo: string
     v-for="option in options"
     :key="option.value"
     class="checkout-payment-option checkout-payment-option--credo"
-    :class="{ 'checkout-payment-option--credo-enabled': enabled && !loading }"
+    :class="{ 'checkout-payment-option--credo-enabled': enabled && !loading && quoteReady && amountEligible }"
     name="payment_method"
     :value="option.value"
     :model-value="modelValue || ''"
     :title="option.title"
-    :description="loading ? 'ხელმისაწვდომობა მოწმდება.' : enabled ? 'საბოლოო პირობებს ირჩევთ კრედოს გვერდზე. დამტკიცებას წყვეტს კრედო.' : 'ამჟამად მიუწვდომელია.'"
-    :disabled="disabled || loading || !enabled"
+    :description="loading ? 'ხელმისაწვდომობა მოწმდება.' : !enabled ? 'ამჟამად მიუწვდომელია.' : !quoteReady ? 'ჯერ გამოთვალე მიწოდების ფასი.' : !amountEligible ? `ხელმისაწვდომია ${minimumLabel || '150'} ₾-დან` : 'საბოლოო პირობებს ირჩევთ კრედოს გვერდზე. დამტკიცებას წყვეტს კრედო.'"
+    :disabled="disabled || loading || !enabled || !quoteReady || !amountEligible"
     @update:model-value="emit('select', option.value)"
   >
     <span class="checkout-credo-logo-wrap mt-3 flex min-h-10 min-w-0 items-center">

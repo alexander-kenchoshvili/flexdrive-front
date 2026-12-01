@@ -25,6 +25,7 @@ export const useCredoPaymentFlow = (source: "cart" | "buy_now") => {
     });
   };
   return {
+    credoMinimumAmount: computed(() => availability.data.value?.minimum_amount ?? "150.00"),
     credoPaymentEnabled: computed(() => availability.data.value?.enabled === true),
     credoPaymentLoading: availability.pending,
     activeCredoApplicationPath: computed(() => activeToken.value ? credoApplicationPath(activeToken.value) : null),

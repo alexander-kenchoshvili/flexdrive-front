@@ -1,5 +1,25 @@
 import type { CheckoutPaymentMethod, CredoOffer } from "~/types/commerce";
 
+// API amounts are decimal GEL strings. Compare integer tetri, including delivery.
+// Keep a conservative fallback while the paired backend deployment rolls out.
+export const credoAmountEligibility = (total: string, minimum = "150.00") => {
+  const tetri = (value: string): number | null => {
+    if (!/^\d+(?:\.\d{1,2})?$/.test(value)) return null;
+    const [whole = "0", fraction = ""] = value.split(".");
+    const amount = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+    return Number.isSafeInteger(amount) ? amount : null;
+  };
+  const minimumTetri = tetri(minimum);
+  const threshold = minimumTetri !== null && minimumTetri >= 15000 ? minimumTetri : 15000;
+  const totalTetri = tetri(total);
+  const format = (value: number) => (value / 100).toFixed(2).replace(/\.00$/, "");
+  return {
+    eligible: totalTetri !== null && totalTetri >= threshold,
+    minimumLabel: format(threshold),
+    shortfallLabel: totalTetri !== null ? format(Math.max(0, threshold - totalTetri)) : null,
+  };
+};
+
 export const isCredoMethod = (method: CheckoutPaymentMethod): method is "credo_dayavi" | "credo_installment" =>
   method === "credo_dayavi" || method === "credo_installment";
 export const credoOfferForMethod = (method: "credo_dayavi" | "credo_installment"): CredoOffer =>

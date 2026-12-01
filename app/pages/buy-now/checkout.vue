@@ -18,7 +18,7 @@ import { useCommerceApi } from "~/composables/commerce/useCommerceApi";
 import { useCheckoutIdempotency } from "~/composables/commerce/useCheckoutIdempotency";
 import { useCheckoutProgress } from "~/composables/commerce/useCheckoutProgress";
 import { useCredoPaymentFlow } from "~/composables/commerce/useCredoPaymentFlow";
-import { isCredoMethod, credoOfferForMethod } from "~/utils/credoCheckout";
+import { isCredoMethod, credoOfferForMethod, credoAmountEligibility } from "~/utils/credoCheckout";
 import { useCardPaymentFlow } from "~/composables/commerce/useCardPaymentFlow";
 import { useBuyNowStore } from "~/stores/useBuyNowStore";
 import type {
@@ -51,7 +51,7 @@ const {
   redirectToProvider,
   storeReturnContext,
 } = useCardPaymentFlow();
-const { credoPaymentEnabled, credoPaymentLoading, activeCredoApplicationPath, openCredoApplication } = useCredoPaymentFlow("buy_now");
+const { credoMinimumAmount, credoPaymentEnabled, credoPaymentLoading, activeCredoApplicationPath, openCredoApplication } = useCredoPaymentFlow("buy_now");
 const { executeRecaptcha } = useRecaptcha();
 const { trackAddPaymentInfo, trackBeginCheckout } = useEcommerceAnalytics();
 
@@ -141,6 +141,21 @@ const checkoutTotal = computed(() =>
 const deliveryQuoteReady = computed(
   () => Boolean(deliveryQuote.value) && !deliveryQuotePending.value,
 );
+
+const credoAmount = computed(() => credoAmountEligibility(checkoutTotal.value, credoMinimumAmount.value));
+const credoAmountReady = computed(() => deliveryQuoteReady.value && credoAmount.value.eligible);
+const credoSelectionReset = ref(false);
+
+// Ignore temporary quote reloads. Reset only once a new final total is known.
+watch([deliveryQuoteReady, credoAmount, paymentMethod], ([ready, amount, method]) => {
+  if (ready && !amount.eligible && isCredoMethod(method)) {
+    clearKey();
+    setFieldValue("payment_method", "card");
+    credoSelectionReset.value = true;
+  } else if (ready && amount.eligible) {
+    credoSelectionReset.value = false;
+  }
+});
 
 const toBuyNowCheckoutAnalyticsItem = (
   item: CommerceCheckoutSummaryItem,
@@ -366,6 +381,8 @@ const confirmUpdates = async () => {
 };
 
 const selectPaymentMethod = (method: CheckoutPaymentMethod) => {
+  if (isCredoMethod(method) && !credoAmountReady.value) return;
+  credoSelectionReset.value = false;
   if (paymentMethod.value !== method) {
     clearKey();
   }
@@ -413,6 +430,10 @@ const submitForm = validateSubmit(
     }
 
     recordCheckoutProgress("submitted");
+    if (isCredoMethod(submittedValues.payment_method) && deliveryQuoteReady.value && !credoAmount.value.eligible) {
+      formError.value = `განვადება და დაყავი ხელმისაწვდომია ${credoAmount.value.minimumLabel} ₾-დან, მიწოდების ჩათვლით.`;
+      return;
+    }
     if (!deliveryQuoteReady.value) {
       if (deliveryQuoteError.value) recordCheckoutProgress("quote_error");
       formError.value =
@@ -847,6 +868,11 @@ useNoindexPage({
                 :note-attrs="noteAttrs"
                 :credo-payment-enabled="credoPaymentEnabled"
                 :credo-payment-loading="credoPaymentLoading"
+                :credo-amount-eligible="credoAmount.eligible"
+                :credo-minimum-label="credoAmount.minimumLabel"
+                :credo-shortfall-label="credoAmount.shortfallLabel"
+                :credo-quote-ready="deliveryQuoteReady"
+                :credo-selection-reset="credoSelectionReset"
                 :card-payment-enabled="cardPaymentEnabled"
                 :card-payment-loading="cardPaymentAvailabilityPending"
                 @select-payment-method="selectPaymentMethod"
