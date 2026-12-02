@@ -17,6 +17,7 @@ import {
 import { useCommerceApi } from "~/composables/commerce/useCommerceApi";
 import { useCheckoutIdempotency } from "~/composables/commerce/useCheckoutIdempotency";
 import { useCheckoutProgress } from "~/composables/commerce/useCheckoutProgress";
+import { resolveHttpStatusCode } from "~/utils/httpError";
 import { useCredoPaymentFlow } from "~/composables/commerce/useCredoPaymentFlow";
 import { isCredoMethod, credoOfferForMethod, credoAmountEligibility } from "~/utils/credoCheckout";
 import { useCardPaymentFlow } from "~/composables/commerce/useCardPaymentFlow";
@@ -62,6 +63,7 @@ const formError = ref<string | null>(null);
 const desktopSubmitFeedbackSelector = '[data-checkout-submit-feedback="desktop"]';
 
 const {
+  values: checkoutValues,
   errors,
   validateSubmit,
   setErrors,
@@ -167,13 +169,20 @@ const checkoutAnalyticsItems = computed(() =>
   cartStore.items.map((item) => toCheckoutAnalyticsItem(item)),
 );
 
-const { record: recordCheckoutProgress } = useCheckoutProgress(
+const { record: recordCheckoutProgress, recordFormInvalid } = useCheckoutProgress(
   "cart",
   computed(() => isClientReady.value && globalStore.authResolved && cartStore.initialized
     && !checkoutCompleted.value && checkoutAnalyticsItems.value.length > 0),
   computed(() => JSON.stringify(checkoutAnalyticsItems.value.map(({ id, price, quantity }) => [id, price, quantity]))),
   deliveryQuote,
   deliveryQuoteError,
+  {
+    values: () => ({ ...checkoutValues,
+      delivery_region_name: deliveryRegionOptions.value.find((option) => option.value === deliveryRegionId.value)?.label || "",
+      delivery_city_name: city.value,
+    }),
+    owner: () => String(globalStore.currentUser?.id ?? "guest"),
+  },
 );
 
 const isInitialLoading = computed(
@@ -561,7 +570,11 @@ const submitForm = validateSubmit(
 
       const nextFieldErrors = extractFieldErrors(submitError);
       setErrors(nextFieldErrors);
-      recordCheckoutProgress(Object.keys(nextFieldErrors).length ? "form_invalid" : "submit_unconfirmed");
+      if (Object.keys(nextFieldErrors).length) {
+        recordFormInvalid(nextFieldErrors, "server", submittedValues.payment_method, resolveHttpStatusCode(submitError));
+      } else {
+        recordCheckoutProgress("submit_unconfirmed");
+      }
 
       if (Object.keys(nextFieldErrors).length) {
         await scrollToFirstInvalidField(nextFieldErrors);
@@ -578,7 +591,7 @@ const submitForm = validateSubmit(
   },
   async ({ errors: invalidErrors }) => {
     recordCheckoutProgress("submitted");
-    recordCheckoutProgress("form_invalid");
+    recordFormInvalid(invalidErrors, "browser", paymentMethod.value);
     formError.value = null;
     await scrollToFirstInvalidField(invalidErrors as CheckoutFieldErrors);
   },

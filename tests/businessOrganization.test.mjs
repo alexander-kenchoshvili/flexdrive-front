@@ -27,6 +27,62 @@ const render = async (name, props, resources = {}) => {
   return renderToString(app);
 };
 
+test("checkout renders concrete field reasons, origin, payment and unknown legacy errors", async () => {
+  const checkout = {
+    period, products: [{ id: 1, name: "Part", sku: "FD-TEST-1", started: 1, unfinished: 1,
+      counts: { open: 0, before_bank: 1, bank_pending: 0, bank_issue: 0, paid: 0, paid_later: 0 } }], page: 1, pages: 1,
+    detail: { id: 1, page: 1, pages: 1, cases: [{ started_at: "2026-12-02T06:00:00Z", source: "კალათით", quantity: 1,
+      unit_price: "550.00", basket_subtotal: "550.00", payment_attempts: 0, result: "before_bank", label: "ბანკამდე შეჩერდა",
+      reason: null, has_checkout_steps: true, steps_limited: false,
+      form_snapshot: { at: "2026-12-02T06:03:00Z", fields: [
+        { field: "first_name", label: "სახელი", value: "ანა", truncated: false },
+        { field: "phone", label: "ტელეფონის ნომერი", value: "+995 555 12 34 56", truncated: false },
+        { field: "personal_number", label: "პირადი ნომერი", value: "", truncated: false },
+        { field: "note", label: "შენიშვნა", value: "<img src=x onerror=alert(1)>", truncated: true },
+      ] }, steps: [
+        { at: "2026-12-02T06:01:00Z", label: "ფორმა შევსებას ან შესწორებას ითხოვდა", kind: "issue", stage: "form_invalid", form_diagnostics: null },
+        { at: "2026-12-02T06:02:00Z", label: "ფორმა შევსებას ან შესწორებას ითხოვდა", kind: "issue", stage: "form_invalid",
+          form_snapshot: { at: "2026-12-02T06:02:00Z", fields: [{ field: "phone", label: "ტელეფონის ნომერი", value: "555123457", truncated: false }] }, form_diagnostics: {
+          origin: "browser", origin_label: "ბრაუზერში ველების შემოწმება", payment_label: "ბარათით გადახდა", http_status: null,
+          fields: [{ field: "personal_number", label: "პირადი ნომერი", reason: "საჭიროა 11-ნიშნა პირადი ნომერი" }] } },
+        { at: "2026-12-02T06:03:00Z", label: "ფორმა შევსებას ან შესწორებას ითხოვდა", kind: "issue", stage: "form_invalid", form_diagnostics: {
+          origin: "server", origin_label: "სერვერის პასუხში დაბრუნებული ველის შეცდომა", payment_label: "კრედოს დაყავი", http_status: 400,
+          fields: [{ field: "email", label: "ელფოსტა", reason: "ელფოსტის ფორმატი არასწორია" },
+            { field: "phone", label: "ტელეფონის ნომერი", reason: "<script>unsafe</script>" }] } },
+      ] }] },
+  };
+  const html = await render("BusinessCheckout", {}, { checkout });
+  for (const text of ["საჭიროა 11-ნიშნა პირადი ნომერი", "ბრაუზერში ველების შემოწმება", "ბარათით გადახდა", "კრედოს დაყავი", "HTTP 400",
+    "სერვერის პასუხში დაბრუნებული ველის შეცდომა", "ამ შეცდომაზე ველისა და მიზეზის დეტალები არ აღრიცხულა", "გადახდის მოთხოვნის გაგზავნა შეაჩერა"])
+    assert.ok(html.includes(text), text);
+  assert.ok(html.includes("&lt;script&gt;unsafe&lt;/script&gt;"));
+  assert.ok(!html.includes("<script>unsafe"));
+  for (const text of ["შევსებული მონაცემები", "+995 555 12 34 56", "არ არის შევსებული", "მონაცემები შეცდომის დროს", "555123457", "ნაჩვენებია ტექსტის ნაწილი"]) assert.ok(html.includes(text), text);
+  assert.ok(html.includes("&lt;img src=x onerror=alert(1)&gt;"));
+  assert.ok(!html.includes("<img src=x"));
+  assert.ok(!html.includes("ანალიტიკაზე თანხმობის შემდეგ"));
+});
+
+test("recovered purchases keep error history but never render completed customer snapshots", async () => {
+  const snapshot = { at: "2026-12-02T06:00:00Z", fields: [{ field: "phone", label: "ტელეფონი", value: "PRIVATE-PHONE", truncated: false }] };
+  const checkout = { period, page: 1, pages: 1, products: [{ id: 1, name: "Part", sku: "FD-1", started: 1, unfinished: 0,
+    counts: { open: 0, before_bank: 0, bank_pending: 0, bank_issue: 0, paid: 0, paid_later: 1 } }],
+    detail: { id: 1, page: 1, pages: 1, cases: [{ started_at: snapshot.at, source: "კალათით", quantity: 1, unit_price: "150.00", basket_subtotal: "150.00",
+      payment_attempts: 1, result: "paid_later", label: "შეფერხების შემდეგ წარმატებით დასრულდა", reason: null,
+      has_checkout_steps: true, steps_limited: false, form_snapshot: snapshot,
+      steps: [{ at: snapshot.at, label: "ფორმა შევსებას ან შესწორებას ითხოვდა", kind: "issue", stage: "form_invalid", form_snapshot: snapshot,
+        form_diagnostics: { origin: "browser", origin_label: "ბრაუზერში ველების შემოწმება", payment_label: "ბარათით გადახდა", http_status: null,
+          fields: [{ field: "personal_number", label: "პირადი ნომერი", reason: "საჭიროა 11-ნიშნა პირადი ნომერი" }] } },
+        { at: "2026-12-02T06:05:00Z", label: "გაფორმება წარმატებით დასრულდა", kind: "step" }] }] } };
+  const html = await render("BusinessCheckout", {}, { checkout });
+  assert.ok(html.includes("შეფერხების შემდეგ წარმატებით დასრულდა"));
+  assert.ok(html.includes("საჭიროა 11-ნიშნა პირადი ნომერი"));
+  assert.ok(html.includes("გაფორმება წარმატებით დასრულდა"));
+  assert.ok(!html.includes("PRIVATE-PHONE"));
+  assert.ok(!html.includes("მონაცემები შეცდომის დროს"));
+  assert.ok(!html.includes('<option value="paid">'));
+});
+
 test("navigation preserves legacy URLs, safe returns and explicit source groups", () => {
   const routing = utils["~/utils/businessRouting"];
   assert.equal(routing.BUSINESS_SECTIONS[0].key, "overview");
