@@ -12,7 +12,7 @@ const results = {
 } as const;
 type Result = keyof typeof results;
 const visibleResults = Object.fromEntries(Object.entries(results).filter(([value]) => value !== "paid"));
-type Product = { id: number; name: string; sku: string; started: number; unfinished: number; counts: Record<Result, number> };
+type Product = { id: number; name: string; sku: string; last_activity_at?: string; started: number; unfinished: number; counts: Record<Result, number> };
 type FormSnapshot = {
   at: string; fields: Array<{ field: string; label: string; value: string; truncated: boolean }>;
 };
@@ -28,7 +28,7 @@ type Step = {
   checkout?: { subtotal: string; delivery: string; total: string; service_label: string } | null;
 };
 type CheckoutCase = {
-  started_at: string; source: string; quantity: number; unit_price: string; basket_subtotal: string;
+  started_at: string; last_activity_at?: string; source: string; quantity: number; unit_price: string; basket_subtotal: string;
   payment_attempts: number; result: Result; label: string; reason: string | null; steps: Step[];
   steps_limited: boolean; has_checkout_steps: boolean; devices?: string[]; form_snapshot?: FormSnapshot | null;
 };
@@ -36,6 +36,8 @@ type CheckoutReport = {
   period: { start: string; end: string }; products: Product[]; page: number; pages: number; limited: boolean;
   detail: { id: number; page: number; pages: number; cases: CheckoutCase[] } | null;
 };
+
+const lastActivity = (entry: CheckoutCase) => entry.last_activity_at ?? entry.steps.at(-1)?.at ?? entry.started_at;
 
 const route = useRoute();
 const { user } = useBusinessAuth();
@@ -180,6 +182,7 @@ onBeforeUnmount(() => controller?.abort());
           <span class="min-w-0 [overflow-wrap:anywhere]">
             <span class="block text-base font-bold">{{ product.name }}</span>
             <span v-if="product.sku" class="text-xs text-text-muted">{{ product.sku }}</span>
+            <span v-if="product.last_activity_at" class="mt-1 block text-xs text-text-muted">ბოლო აქტივობა: {{ time(product.last_activity_at) }} · თბილისის დრო</span>
           </span>
           <span class="min-h-[24px] font-semibold text-accent-primary">{{ selectedProduct === product.id ? "დახურვა" : "ნაბიჯების ნახვა" }}</span>
         </button>
@@ -196,8 +199,9 @@ onBeforeUnmount(() => controller?.abort());
             <article v-for="(entry, index) in report.detail.cases" :key="index" class="rounded-lg border border-border-default bg-surface p-4">
               <header class="flex flex-wrap items-start justify-between gap-2">
                 <div class="min-w-0">
-                  <h3 class="text-xs text-text-muted">დაწყება · პირველი აღრიცხული მოქმედება</h3>
-                  <time :datetime="entry.started_at" class="mt-1 block font-bold tabular-nums">{{ time(entry.started_at) }} · თბილისის დრო</time>
+                  <h3 class="text-xs text-text-muted">ბოლო აღრიცხული აქტივობა</h3>
+                  <time :datetime="lastActivity(entry)" class="mt-1 block font-bold tabular-nums">{{ time(lastActivity(entry)) }} · თბილისის დრო</time>
+                  <p class="mt-2 text-xs text-text-muted">დაწყება · პირველი აღრიცხული მოქმედება: <time :datetime="entry.started_at">{{ time(entry.started_at) }}</time></p>
                   <p class="mt-1 text-xs text-text-muted">{{ entry.source }} · {{ entry.quantity }} ცალი × {{ reportMoney(entry.unit_price) }}</p>
                   <p class="mt-2 break-words text-xs text-text-secondary">აღრიცხული მოწყობილობა: {{ devices(entry) }}</p>
                 </div>

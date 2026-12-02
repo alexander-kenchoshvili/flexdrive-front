@@ -1,5 +1,27 @@
 # Project Instructions
 
+## Checkout Latest Activity And Fast Shipping Pause Prepared - 2026-12-02
+
+- Owner requested newest checkout activity first and a manual fast-delivery pause.
+  Business Started purchases now sorts product groups and cases by last recorded
+  activity BEFORE pagination, respecting outcome filters and deterministic ties.
+  Added last_activity_at; UI emphasizes it, retains start and ascending timeline,
+  formats 24-hour Tbilisi times with seconds. Period still selects start dates.
+- WINGO_FAST_CHECKOUT_ENABLED=False in settings (no ENV/date/automatic expiry).
+  Standard quote exposes fast as natively disabled with Georgian temporary-pause
+  reason; both checkouts use it. New fast quotes and stale signed fast quote
+  validation fail with delivery_service_paused before new financial preparation.
+  Restored fast drafts reset only for explicit pause to freshly quoted standard;
+  transient tariff/network failures retain the existing conservative behavior.
+- Previously prepared/submitted payments, frozen order values/completion/courier
+  bookings stay unchanged. Re-enable only on owner request via True + backend
+  deploy. Deploy BOTH repos backend first; no migration/new ENV/job. No working/
+  production DB, provider HTTP, actual purchase, server/browser, push or deploy.
+-96 backend checks in isolated memory SQLite with Requests HTTP blocked and109
+  frontend checks pass; scoped ESLint/strict app vue-tsc and whitespace pass.
+  Existing CKEditor/staticfiles warnings only. Not full-suite/live PG/browser.
+  docs/CHECKOUT_ORDERING_AND_FAST_DELIVERY_PAUSE.md records scope and rollout.
+
 ## Checkout Support Success Retention Corrected - 2026-12-02
 
 - Owner clarified clean successes must disappear from support report, while an

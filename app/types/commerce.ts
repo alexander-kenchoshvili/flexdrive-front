@@ -183,6 +183,7 @@ export interface CommerceDeliveryOption extends CommerceDeliverySummary {
   delivery_type_id: number;
   available: boolean;
   unavailable_reason: string;
+  unavailable_code?: string;
   price: string | null;
   booking_deadline_at: string | null;
   checkout_deadline_at: string | null;

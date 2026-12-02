@@ -120,3 +120,13 @@ test("after-cutoff fast remains selectable and shows next working day", async ()
   assert.match(html, /12:30-მდე გაფორმებულ შეკვეთას იმავე დღეს მოგაწვდით, ხოლო 12:30-დან — მომდევნო სამუშაო დღეს/);
   assert.doesNotMatch(html, /83.00 ₾/);
 });
+
+test("paused fast service is visible disabled while standard remains selected", async () => {
+  const html = await render("components/commerce/CheckoutDeliveryOptions.vue", { modelValue: "standard", options: [options[0],
+    { ...options[1], available: false, unavailable_reason: "სწრაფი მიწოდება დროებით მიუწვდომელია.", unavailable_code: "delivery_service_paused" }] });
+  assert.match(html, /value="fast"[^>]*disabled/);
+  assert.match(html, /value="standard" checked/);
+  assert.doesNotMatch(html, /value="standard"[^>]*disabled/);
+  assert.match(html, /სწრაფი მიწოდება დროებით მიუწვდომელია/);
+  assert.doesNotMatch(html, /იმავე დღეს მოგაწვდით/);
+});

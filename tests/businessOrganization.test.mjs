@@ -221,3 +221,19 @@ test("checkout shows observed devices per step and uses 24-hour Tbilisi times ac
   assert.ok(unknown.includes("აღრიცხული მოწყობილობა: უცნობია · უცნობია"));
   assert.doesNotMatch(unknown, /<script>|unsafe/);
 });
+
+test("checkout header prioritizes authoritative latest activity over its start time", async () => {
+  const last = "2026-11-21T06:07:08Z";
+  const html = await render("BusinessCheckout", {}, { checkout: {
+    period, page: 1, pages: 1, limited: false,
+    products: [{ id: 1, name: "ფარი", started: 1, unfinished: 1, last_activity_at: last,
+      counts: { open: 0, before_bank: 1, bank_pending: 0, bank_issue: 0, paid: 0, paid_later: 0 } }],
+    detail: { id: 1, page: 1, pages: 1, cases: [{ started_at: "2026-11-20T06:00:00Z", last_activity_at: last,
+      source: "კალათით", quantity: 1, unit_price: "60.00", basket_subtotal: "60.00", payment_attempts: 0,
+      result: "before_bank", label: "ბანკამდე შეჩერდა", reason: null, has_checkout_steps: true, steps_limited: false, steps: [] }] },
+  } });
+  assert.match(html, /ბოლო აღრიცხული აქტივობა<\/h3><time[^>]*datetime="2026-11-21T06:07:08Z"/);
+  assert.ok(html.includes("10:07:08"));
+  assert.ok(html.includes("ბოლო აქტივობა:"));
+  assert.ok(html.includes('datetime="2026-11-20T06:00:00Z"'));
+});

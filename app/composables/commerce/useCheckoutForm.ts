@@ -308,12 +308,17 @@ export const useCheckoutForm = (options?: {
       if (isCurrent()) {
         deliveryQuoteError.value = normalizeApiErrorMessage(error, "მიწოდების ფასი ვერ დაითვალა. სცადეთ ხელახლა.");
         if (service === "fast") {
-          // Refresh alternatives after cutoff; the selected paid service is never silently changed.
+          // Refresh alternatives; only the explicit owner pause resets a restored fast choice.
           try {
             const standard = await getDeliveryQuote({ ...payload, delivery_service_slug: "standard" });
             if (isCurrent() && standard.provider === "wingo" && standard.delivery_type_id === 1 &&
                 standard.region_id === regionId && standard.city_id === cityId) {
               deliveryOptions.value = optionsFromQuote(standard);
+              if (deliveryOptions.value.some((option) => option.service_slug === "fast" &&
+                  !option.available && option.unavailable_code === "delivery_service_paused")) {
+                setFieldValue("delivery_service_slug", "standard", false);
+                setFieldError("delivery_service_slug", undefined);
+              }
             }
           } catch { /* The original error remains visible; no stale quote becomes payable. */ }
         }

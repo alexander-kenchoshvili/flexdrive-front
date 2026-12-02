@@ -480,3 +480,36 @@ test("individual personal number is required, preserves zeroes and is never save
   assert.equal(current.form.personalNumber.value, "");
   current.app.unmount();
 });
+
+test("owner pause resets restored fast drafts to a fresh standard quote in both checkouts", async () => {
+  for (const source of ["cart", "buy_now"]) {
+    storage.clear();
+    let paused = false;
+    const quoteFor = (payload) => {
+      if (paused && payload.delivery_service_slug === "fast") throw new Error("paused");
+      const quote = serviceQuote(payload);
+      if (paused) quote.options[1] = { ...quote.options[1], available: false,
+        unavailable_reason: "სწრაფი მიწოდება დროებით მიუწვდომელია.", unavailable_code: "delivery_service_paused" };
+      return quote;
+    };
+    let current = mountForm({ source, regions: twoRegions, quoteFor });
+    await flush();
+    current.form.setFieldValue("delivery_region_id", 11, false);
+    await flush();
+    current.form.setFieldValue("delivery_city_id", 4, false);
+    await flush();
+    current.form.setFieldValue("delivery_service_slug", "fast", false);
+    await flush();
+    assert.equal(current.form.deliveryServiceSlug.value, "fast");
+    current.app.unmount();
+    paused = true;
+    current = mountForm({ source, regions: twoRegions, quoteFor });
+    await flush(); await flush();
+    assert.equal(current.form.deliveryServiceSlug.value, "standard");
+    assert.equal(current.form.deliveryQuote.value.service_slug, "standard");
+    assert.equal(current.form.deliveryQuotePending.value, false);
+    assert.equal(current.form.deliveryQuoteError.value, null);
+    assert.equal(current.form.deliveryOptions.value[1].available, false);
+    current.app.unmount();
+  }
+});
