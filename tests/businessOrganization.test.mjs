@@ -63,7 +63,7 @@ test("checkout renders concrete field reasons, origin, payment and unknown legac
   assert.ok(!html.includes("ანალიტიკაზე თანხმობის შემდეგ"));
 });
 
-test("recovered purchases keep error history but never render completed customer snapshots", async () => {
+test("recovered purchases and their steps are excluded even from an older API response", async () => {
   const snapshot = { at: "2026-12-02T06:00:00Z", fields: [{ field: "phone", label: "ტელეფონი", value: "PRIVATE-PHONE", truncated: false }] };
   const checkout = { period, page: 1, pages: 1, products: [{ id: 1, name: "Part", sku: "FD-1", started: 1, unfinished: 0,
     counts: { open: 0, before_bank: 0, bank_pending: 0, bank_issue: 0, paid: 0, paid_later: 1 } }],
@@ -76,12 +76,13 @@ test("recovered purchases keep error history but never render completed customer
           fields: [{ field: "personal_number", label: "პირადი ნომერი", reason: "საჭიროა 11-ნიშნა პირადი ნომერი" }] } },
         { at: "2026-12-02T06:05:00Z", label: "გაფორმება წარმატებით დასრულდა", kind: "step" }] }] } };
   const html = await render("BusinessCheckout", {}, { checkout });
-  assert.ok(html.includes("შეფერხების შემდეგ წარმატებით დასრულდა"));
-  assert.ok(html.includes("საჭიროა 11-ნიშნა პირადი ნომერი"));
-  assert.ok(html.includes("გაფორმება წარმატებით დასრულდა"));
+  assert.ok(!html.includes("შეფერხების შემდეგ წარმატებით დასრულდა"));
+  assert.ok(!html.includes("საჭიროა 11-ნიშნა პირადი ნომერი"));
+  assert.ok(!html.includes("გაფორმება წარმატებით დასრულდა"));
   assert.ok(!html.includes("PRIVATE-PHONE"));
   assert.ok(!html.includes("მონაცემები შეცდომის დროს"));
   assert.ok(!html.includes('<option value="paid">'));
+  assert.ok(!html.includes('<option value="paid_later">'));
 });
 
 test("navigation preserves legacy URLs, safe returns and explicit source groups", () => {
@@ -292,4 +293,22 @@ test("typed contact is escaped and arbitrary phone text cannot become a link", a
   assert.ok(html.includes('javascript:alert(1)'));
   assert.ok(html.includes('&lt;script&gt;unsafe&lt;/script&gt;'));
   assert.doesNotMatch(html, /href="(?:javascript|tel):|<script>unsafe/);
+});
+
+test("mixed legacy response shows only unfinished cases and their contact, steps and counts", async () => {
+  const unfinished = supportCase({ contact: [{ field: "phone", label: "ტელეფონი", value: "555123456", at: "2026-12-02T06:00:00Z", previous: false }],
+    steps: [{ at: "2026-12-02T06:00:00Z", label: "UNFINISHED STEP", kind: "step" }] });
+  const report = supportReport(unfinished);
+  report.products[0].started = 3;
+  report.products[0].counts.paid = 1;
+  report.products[0].counts.paid_later = 1;
+  report.detail.cases.push(supportCase({ result: "paid", label: "PAID LABEL", contact: [{ field: "phone", label: "ტელეფონი", value: "PRIVATE-PAID", previous: false }],
+    steps: [{ at: unfinished.started_at, label: "PAID STEP", kind: "step" }] }),
+    supportCase({ result: "paid_later", label: "RECOVERED LABEL", steps: [{ at: unfinished.started_at, label: "RECOVERED STEP", kind: "issue" }] }));
+  const html = await render("BusinessCheckout", {}, { checkout: report });
+  assert.ok(html.includes("555123456"));
+  assert.ok(html.includes("UNFINISHED STEP"));
+  assert.equal((html.match(/<article /g) || []).length, 1);
+  assert.ok(html.includes("1 დაუმთავრებელი შეძენა"));
+  assert.doesNotMatch(html, /PRIVATE-PAID|PAID LABEL|PAID STEP|RECOVERED LABEL|RECOVERED STEP/);
 });

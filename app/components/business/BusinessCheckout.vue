@@ -11,7 +11,7 @@ const results = {
   paid_later: "შეფერხების შემდეგ წარმატებით დასრულდა",
 } as const;
 type Result = keyof typeof results;
-const visibleResults = Object.fromEntries(Object.entries(results).filter(([value]) => value !== "paid"));
+const visibleResults = Object.fromEntries(Object.entries(results).filter(([value]) => value !== "paid" && value !== "paid_later"));
 type Product = { id: number; name: string; sku: string; last_activity_at?: string; started: number; unfinished: number; counts: Record<Result, number> };
 type FormSnapshot = {
   at: string; fields: Array<{ field: string; label: string; value: string; truncated: boolean }>;
@@ -122,6 +122,9 @@ const deviceLabels: Record<string, string> = {
 const deviceLabel = (value: string) => deviceLabels[value] || deviceLabels.unknown;
 const isCompleted = (entry: CheckoutCase) => entry.result === "paid" || entry.result === "paid_later";
 const devices = (entry: CheckoutCase) => (entry.devices?.length ? entry.devices : ["unknown"]).map(deviceLabel).join(" · ");
+const unfinishedCount = (product: Product) => product.started - product.counts.paid - product.counts.paid_later;
+const visibleProducts = computed(() => report.value?.products.filter((product) => unfinishedCount(product) > 0) ?? []);
+const unfinishedCases = (entries: CheckoutCase[]) => entries.filter((entry) => !isCompleted(entry));
 const contactKeys = ["phone", "first_name", "last_name"];
 const contactFields = (entry: CheckoutCase): ContactField[] => {
   if (isCompleted(entry)) return [];
@@ -189,9 +192,9 @@ onBeforeUnmount(() => controller?.abort());
       <p class="mt-5 text-xs text-text-muted">{{ reportDate(report.period.start) }} — {{ reportDate(report.period.end) }} · თბილისის დრო</p>
       <p class="mt-2 text-xs text-text-muted">უახლესი აქტივობა ზემოთაა. ბოლო ჩანაწერის დრო არ ადასტურებს, რომ მომხმარებელი ისევ გვერდზეა.</p>
       <p v-if="report.limited" class="mt-3 text-error" role="status">ამ დიაპაზონში ჩანაწერების ნაწილი ჩანს. სრული სურათისთვის შეამცირე პერიოდი.</p>
-      <p v-if="!report.products.length" class="mt-4 rounded-xl border border-border-default bg-surface p-5 text-text-secondary">ამ ფილტრებით დაწყებული ყიდვები ვერ მოიძებნა.</p>
+      <p v-if="!visibleProducts.length" class="mt-4 rounded-xl border border-border-default bg-surface p-5 text-text-secondary">ამ ფილტრებით დაწყებული ყიდვები ვერ მოიძებნა.</p>
 
-      <section v-for="product in report.products" :key="product.id" class="mt-4 overflow-hidden rounded-xl border border-border-default bg-surface">
+      <section v-for="product in visibleProducts" :key="product.id" class="mt-4 overflow-hidden rounded-xl border border-border-default bg-surface">
         <button
           type="button"
           class="flex w-full flex-wrap items-start justify-between gap-3 p-4 text-left hover:bg-surface-2 md:p-5"
@@ -207,13 +210,13 @@ onBeforeUnmount(() => controller?.abort());
           <span class="min-h-[24px] font-semibold text-accent-primary">{{ selectedProduct === product.id ? "დახურვა" : "ნაბიჯების ნახვა" }}</span>
         </button>
         <p class="border-t border-border-default px-4 py-3 text-xs text-text-muted md:px-5">
-          {{ reportNumber(product.started) }} შემთხვევა · {{ reportNumber(product.started - product.counts.paid - product.counts.paid_later) }} დაუმთავრებელი<span v-if="product.counts.paid_later"> · {{ reportNumber(product.counts.paid_later) }} შეფერხების შემდეგ დასრულებული</span>
+          {{ reportNumber(unfinishedCount(product)) }} დაუმთავრებელი შეძენა
         </p>
 
         <div v-if="selectedProduct === product.id" class="space-y-4 border-t border-border-default bg-bg-primary p-4 md:p-5">
           <p v-if="loading" role="status" class="text-text-muted">ყიდვის ნაბიჯები იტვირთება…</p>
           <template v-if="report.detail?.id === product.id">
-            <article v-for="(entry, index) in report.detail.cases" :key="index" class="rounded-lg border border-border-default bg-surface p-4">
+            <article v-for="(entry, index) in unfinishedCases(report.detail.cases)" :key="index" class="rounded-lg border border-border-default bg-surface p-4">
               <header class="flex flex-wrap items-start justify-between gap-2">
                 <div class="min-w-0">
                   <h3 class="text-xs text-text-muted">ბოლო აღრიცხული აქტივობა</h3>
@@ -315,7 +318,7 @@ onBeforeUnmount(() => controller?.abort());
         <span>პროდუქტები · {{ report.page }} / {{ report.pages }}</span>
         <button type="button" class="min-h-[44px] rounded-lg border border-border-default px-4 disabled:opacity-50" :disabled="loading || report.page === report.pages" @click="showPage(report.page + 1)">შემდეგი</button>
       </nav>
-      <p class="mt-5 max-w-3xl text-xs leading-6 text-text-muted">აქ ჩანს დაუმთავრებელი შეძენები და შეფერხების შემდეგ დასრულებული შემთხვევები. წარმატების შემდეგ შევსებული მონაცემების დამატებითი ასლები იშლება. 24 საათის განმავლობაში იმავე კალათისა და პროდუქტების მცდელობები ერთად ჩანს. ერთ ყიდვაში რამდენიმე პროდუქტია შესაძლებელი, ამიტომ ის თითოეული მათგანის ქვეშ გამოჩნდება.</p>
+      <p class="mt-5 max-w-3xl text-xs leading-6 text-text-muted">აქ ჩანს მხოლოდ დაუმთავრებელი შეძენები. წარმატებით დასრულებული შეძენა სიიდან ქრება, მაშინაც, თუ მანამდე შეფერხება ჰქონდა. 24 საათის განმავლობაში იმავე კალათისა და პროდუქტების მცდელობები ერთად ჩანს. ერთ ყიდვაში რამდენიმე პროდუქტია შესაძლებელი, ამიტომ ის თითოეული მათგანის ქვეშ გამოჩნდება.</p>
     </template>
   </div>
 </template>
