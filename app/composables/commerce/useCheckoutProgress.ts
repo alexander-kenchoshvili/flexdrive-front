@@ -112,6 +112,8 @@ export const useCheckoutProgress = (
     document.addEventListener("visibilitychange", hidden);
     window.addEventListener("pagehide", flushForm);
   });
+  // Capture before child form fields are torn down on a route change.
+  onBeforeUnmount(flushForm);
   onScopeDispose(() => {
     if (!import.meta.client || !formState) return;
     flushForm(); cancelSave();

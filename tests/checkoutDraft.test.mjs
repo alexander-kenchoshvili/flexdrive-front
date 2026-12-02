@@ -38,7 +38,7 @@ const flush = async () => {
 };
 
 function mountForm({ source = "cart", owner = null, ready = vue.ref(true),
-  regions = [{ id: 4, name: "აჭარა" }], citiesFor, quoteFor } = {}) {
+  regions = [{ id: 4, name: "აჭარა" }], citiesFor, quoteFor, capture = false } = {}) {
   const store = vue.reactive({ currentUser: owner, authResolved: true });
   const quotes = [];
   const profile = vue.ref(null);
@@ -67,15 +67,30 @@ function mountForm({ source = "cart", owner = null, ready = vue.ref(true),
       pending: vue.ref(false), error: vue.ref(null), refresh: async () => {},
     }),
   });
-  let form;
+  const captureRequests = [], captureListeners = new Map();
+  const { useCheckoutProgress } = capture ? loadTs("../app/composables/commerce/useCheckoutProgress.ts", {
+    "~/utils/checkoutSnapshot": loadTs("../app/utils/checkoutSnapshot.ts"),
+    "~/utils/checkoutFormDiagnostics": loadTs("../app/utils/checkoutFormDiagnostics.ts"),
+    "~/utils/trackingHost": { isProductionTrackingHost: () => true },
+  }, {
+    ...vue, useCookieConsent: () => ({ analyticsConsentGranted: vue.ref(false) }),
+    useBusinessAuth: () => ({ user: vue.ref(null) }), useApiBaseUrl: () => "/api",
+    localStorage: { getItem: () => null },
+    window: { location: { hostname: "flexdrive.ge" }, addEventListener: (name, cb) => captureListeners.set(name, cb), removeEventListener: (name) => captureListeners.delete(name) },
+    document: { cookie: "csrftoken=test-csrf", visibilityState: "hidden", addEventListener: (name, cb) => captureListeners.set(name, cb), removeEventListener: (name) => captureListeners.delete(name) },
+    $fetch: { create: () => async (path, request) => { captureRequests.push({ path, ...request }); } },
+  }) : {};
+  let form, progress;
   const app = renderer.createApp({
     setup() {
       form = useCheckoutForm({ source, deliveryReady: () => ready.value });
+      if (capture) progress = useCheckoutProgress(source, ready, vue.ref('[[1,1,"130.00"]]'),
+        form.deliveryQuote, form.deliveryQuoteError, { values: () => ({ ...form.values }), owner: () => String(owner?.id ?? "guest") });
       return () => null;
     },
   });
   app.mount({});
-  return { form, app, quotes, profile, store };
+  return { form, app, quotes, profile, store, progress, captureRequests, captureListeners };
 }
 
 test("refresh restores legal/individual drafts and recalculates delivery after cart loads", async () => {
@@ -511,5 +526,67 @@ test("owner pause resets restored fast drafts to a fresh standard quote in both 
     assert.equal(current.form.deliveryQuoteError.value, null);
     assert.equal(current.form.deliveryOptions.value[1].available, false);
     current.app.unmount();
+  }
+});
+
+test("real checkout form and collector retain typed contact on immediate departure without submit or consent", async () => {
+  for (const source of ["cart", "buy_now"]) {
+    for (const owner of [null, { id: 42 }]) {
+      storage.clear();
+      const current = mountForm({ source, owner, capture: true });
+      await flush();
+      current.form.setFieldValue("first_name", "ანა", false);
+      current.form.setFieldValue("last_name", "ტესტი", false);
+      current.form.setFieldValue("phone", "+995 555 12 34 56", false);
+      // No timer, blur, submit or next tick before departure.
+      current.captureListeners.get("pagehide")();
+      current.app.unmount();
+      await flush();
+      const saves = current.captureRequests.filter((request) => request.body?.stage === "form_updated");
+      assert.ok(saves.length);
+      const values = saves.at(-1).body.form_snapshot.values;
+      assert.equal(values.first_name, "ანა");
+      assert.equal(values.last_name, "ტესტი");
+      assert.equal(values.phone, "+995 555 12 34 56");
+      assert.ok(saves.every((request) => request.body.source === source && request.body.analytics_consent === false && request.keepalive));
+      assert.ok(current.captureRequests.every((request) => !request.path.includes("payment")));
+      assert.equal(current.captureListeners.size, 0);
+    }
+  }
+});
+
+test("real form errors capture the exact contact and field reason before navigation teardown", async () => {
+  storage.clear();
+  const current = mountForm({ capture: true });
+  await flush();
+  current.form.setFieldValue("first_name", "ანა", false);
+  current.form.setFieldValue("phone", "555123456", false);
+  current.progress.recordFormInvalid({ personal_number: "შეიყვანე 11-ნიშნა პირადი ნომერი." }, "browser", "card");
+  current.app.unmount();
+  await flush();
+  const error = current.captureRequests.find((request) => request.body?.stage === "form_invalid");
+  assert.equal(error.body.form_snapshot.values.phone, "555123456");
+  assert.equal(error.body.form_snapshot.values.first_name, "ანა");
+  assert.equal(error.body.form_diagnostics.fields[0].field, "personal_number");
+  assert.equal(error.body.form_diagnostics.fields[0].code, "invalid_format");
+  const save = current.captureRequests.filter((request) => request.body?.form_snapshot).at(-1);
+  assert.equal(save.body.form_snapshot.values.phone, "555123456");
+});
+
+test("route unmount alone flushes the real form before fields are disposed", async () => {
+  for (const source of ["cart", "buy_now"]) {
+    storage.clear();
+    const current = mountForm({ source, capture: true });
+    await flush();
+    current.form.setFieldValue("first_name", "ანა", false);
+    current.form.setFieldValue("last_name", "ტესტი", false);
+    current.form.setFieldValue("phone", "555123456", false);
+    current.app.unmount();
+    await flush();
+    const save = current.captureRequests.filter((request) => request.body?.stage === "form_updated").at(-1);
+    assert.ok(save);
+    assert.equal(save.body.form_snapshot.values.phone, "555123456");
+    assert.equal(save.body.form_snapshot.values.first_name, "ანა");
+    assert.equal(save.body.form_snapshot.values.last_name, "ტესტი");
   }
 });

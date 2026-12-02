@@ -3,7 +3,7 @@ import { businessPreset, businessToday, reportDate, reportMoney, reportNumber } 
 import { resolveHttpStatusCode } from "~/utils/httpError";
 
 const results = {
-  open: "გაფორმება მიმდინარეობს",
+  open: "გადახდის დაწყება არ დაფიქსირებულა",
   before_bank: "ბანკამდე შეჩერდა",
   bank_pending: "ბანკის პასუხის მოლოდინშია",
   bank_issue: "გადახდა ვერ დასრულდა",
@@ -27,9 +27,12 @@ type Step = {
   delivery?: string | null; service?: string | null;
   checkout?: { subtotal: string; delivery: string; total: string; service_label: string } | null;
 };
+type ContactField = FormSnapshot["fields"][number] & { at: string; previous: boolean };
+type Issue = Pick<Step, "at" | "stage" | "label" | "form_diagnostics">;
 type CheckoutCase = {
   started_at: string; last_activity_at?: string; source: string; quantity: number; unit_price: string; basket_subtotal: string;
   payment_attempts: number; result: Result; label: string; reason: string | null; steps: Step[];
+  contact?: ContactField[]; last_issue?: Issue | null; saved_updates?: number;
   steps_limited: boolean; has_checkout_steps: boolean; devices?: string[]; form_snapshot?: FormSnapshot | null;
 };
 type CheckoutReport = {
@@ -119,6 +122,23 @@ const deviceLabels: Record<string, string> = {
 const deviceLabel = (value: string) => deviceLabels[value] || deviceLabels.unknown;
 const isCompleted = (entry: CheckoutCase) => entry.result === "paid" || entry.result === "paid_later";
 const devices = (entry: CheckoutCase) => (entry.devices?.length ? entry.devices : ["unknown"]).map(deviceLabel).join(" · ");
+const contactKeys = ["phone", "first_name", "last_name"];
+const contactFields = (entry: CheckoutCase): ContactField[] => {
+  if (isCompleted(entry)) return [];
+  if (entry.contact) return entry.contact;
+  return (entry.form_snapshot?.fields ?? []).filter((field) => contactKeys.includes(field.field) && field.value.trim())
+    .map((field) => ({ ...field, at: entry.form_snapshot!.at, previous: false }));
+};
+const phoneLink = (value: string) => {
+  const number = value.replace(/[\s()-]/g, "");
+  return /^\+?\d{9,15}$/.test(number) ? `tel:${number}` : undefined;
+};
+const lastIssue = (entry: CheckoutCase): Issue | null => entry.last_issue ??
+  [...entry.steps].reverse().find((step) => step.kind === "issue" || step.stage === "form_invalid") ?? null;
+const history = (entry: CheckoutCase) => entry.steps.filter((step) => step.stage !== "form_updated");
+const otherFields = (entry: CheckoutCase) => isCompleted(entry) ? [] : (entry.form_snapshot?.fields ?? [])
+  .filter((field) => !contactKeys.includes(field.field) && field.value.trim());
+const caseLabel = (entry: CheckoutCase) => entry.result === "open" ? results.open : entry.label;
 const badgeClass = (result: Result) => ({
   "border-error/30 text-error": result === "before_bank" || result === "bank_issue",
   "border-accent-primary/30 text-accent-primary": result === "paid" || result === "paid_later",
@@ -135,7 +155,7 @@ onBeforeUnmount(() => controller?.abort());
       <div>
         <NuxtLink :to="{ path: '/business/carts', query: route.query }" class="mb-3 inline-flex min-h-[44px] items-center text-xs font-semibold underline">კალათები და დამატებების ისტორია →</NuxtLink>
         <h1 class="text-2xl font-bold md:text-3xl">დაწყებული ყიდვები</h1>
-        <p class="mt-2 max-w-2xl text-sm leading-7 text-text-secondary">ნახე, რომელი პროდუქტის გაფორმება დაიწყეს, რომელ ნაბიჯამდე მივიდნენ და რა შედეგი მოჰყვა გადახდას.</p>
+        <p class="mt-2 max-w-2xl text-sm leading-7 text-text-secondary">იპოვე მომხმარებლის საკონტაქტო მონაცემები და ნახე, რა შეფერხება დაფიქსირდა შეძენისას.</p>
       </div>
       <button type="button" class="min-h-[44px] rounded-lg border border-border-default px-4 font-semibold disabled:opacity-50" :disabled="loading" @click="load(report?.page, selectedProduct, report?.detail?.page)">განახლება</button>
     </header>
@@ -167,7 +187,7 @@ onBeforeUnmount(() => controller?.abort());
     <p v-if="loading && !report" class="py-10 text-text-muted" role="status">ანგარიში იტვირთება…</p>
     <template v-if="report">
       <p class="mt-5 text-xs text-text-muted">{{ reportDate(report.period.start) }} — {{ reportDate(report.period.end) }} · თბილისის დრო</p>
-      <p class="mt-2 max-w-3xl text-xs leading-6 text-text-muted">დროები აჩვენებს მოქმედებების აღრიცხვას. ბოლო ნაბიჯი არ ადგენს გვერდიდან გასვლის დროს ან შეწყვეტის მიზეზს. მოწყობილობის ტიპი მიახლოებითია; ძველ ან დაუდგენელ ჩანაწერებზე უცნობია.</p>
+      <p class="mt-2 text-xs text-text-muted">უახლესი აქტივობა ზემოთაა. ბოლო ჩანაწერის დრო არ ადასტურებს, რომ მომხმარებელი ისევ გვერდზეა.</p>
       <p v-if="report.limited" class="mt-3 text-error" role="status">ამ დიაპაზონში ჩანაწერების ნაწილი ჩანს. სრული სურათისთვის შეამცირე პერიოდი.</p>
       <p v-if="!report.products.length" class="mt-4 rounded-xl border border-border-default bg-surface p-5 text-text-secondary">ამ ფილტრებით დაწყებული ყიდვები ვერ მოიძებნა.</p>
 
@@ -186,12 +206,9 @@ onBeforeUnmount(() => controller?.abort());
           </span>
           <span class="min-h-[24px] font-semibold text-accent-primary">{{ selectedProduct === product.id ? "დახურვა" : "ნაბიჯების ნახვა" }}</span>
         </button>
-        <dl class="grid grid-cols-2 gap-4 border-t border-border-default px-4 py-4 sm:grid-cols-4 md:px-5">
-          <div><dt class="text-xs text-text-muted">დაწყებული</dt><dd class="mt-1 text-lg font-bold">{{ reportNumber(product.started) }}</dd></div>
-          <div><dt class="text-xs text-text-muted">დაუმთავრებელი</dt><dd class="mt-1 text-lg font-bold">{{ reportNumber(product.unfinished) }}</dd></div>
-          <div><dt class="text-xs text-text-muted">მიმდინარე ან მოლოდინში</dt><dd class="mt-1 text-lg font-bold">{{ reportNumber(product.counts.open + product.counts.bank_pending) }}</dd></div>
-          <div><dt class="text-xs text-text-muted">შეფერხების შემდეგ დასრულებული</dt><dd class="mt-1 text-lg font-bold">{{ reportNumber(product.counts.paid + product.counts.paid_later) }}</dd><dd v-if="product.counts.paid_later" class="text-xs text-text-muted">{{ reportNumber(product.counts.paid_later) }} მოგვიანებით</dd></div>
-        </dl>
+        <p class="border-t border-border-default px-4 py-3 text-xs text-text-muted md:px-5">
+          {{ reportNumber(product.started) }} შემთხვევა · {{ reportNumber(product.started - product.counts.paid - product.counts.paid_later) }} დაუმთავრებელი<span v-if="product.counts.paid_later"> · {{ reportNumber(product.counts.paid_later) }} შეფერხების შემდეგ დასრულებული</span>
+        </p>
 
         <div v-if="selectedProduct === product.id" class="space-y-4 border-t border-border-default bg-bg-primary p-4 md:p-5">
           <p v-if="loading" role="status" class="text-text-muted">ყიდვის ნაბიჯები იტვირთება…</p>
@@ -201,31 +218,61 @@ onBeforeUnmount(() => controller?.abort());
                 <div class="min-w-0">
                   <h3 class="text-xs text-text-muted">ბოლო აღრიცხული აქტივობა</h3>
                   <time :datetime="lastActivity(entry)" class="mt-1 block font-bold tabular-nums">{{ time(lastActivity(entry)) }} · თბილისის დრო</time>
-                  <p class="mt-2 text-xs text-text-muted">დაწყება · პირველი აღრიცხული მოქმედება: <time :datetime="entry.started_at">{{ time(entry.started_at) }}</time></p>
                   <p class="mt-1 text-xs text-text-muted">{{ entry.source }} · {{ entry.quantity }} ცალი × {{ reportMoney(entry.unit_price) }}</p>
-                  <p class="mt-2 break-words text-xs text-text-secondary">აღრიცხული მოწყობილობა: {{ devices(entry) }}</p>
                 </div>
-                <span class="rounded-md border px-2 py-1 text-xs font-semibold" :class="badgeClass(entry.result)">{{ entry.label }}</span>
+                <span class="rounded-md border px-2 py-1 text-xs font-semibold" :class="badgeClass(entry.result)">{{ caseLabel(entry) }}</span>
               </header>
-              <div v-for="lastStep in entry.steps.slice(-1)" :key="lastStep.at" class="mt-3 rounded-lg border border-accent-primary/25 bg-accent-soft p-3">
-                <p class="text-xs text-text-muted">ბოლო აღრიცხული ნაბიჯი</p><p class="mt-1 font-semibold">{{ lastStep.label }}</p><time :datetime="lastStep.at" class="mt-1 block text-xs text-text-muted">{{ time(lastStep.at) }}</time>
+
+              <div class="mt-4 grid min-w-0 gap-3 lg:grid-cols-2">
+                <section v-if="!isCompleted(entry)" class="min-w-0 rounded-lg border border-border-default p-4" aria-label="საკონტაქტო მონაცემები">
+                  <h4 class="text-sm font-bold">საკონტაქტო მონაცემები</h4>
+                  <dl v-if="contactFields(entry).length" class="mt-3 space-y-3">
+                    <div v-for="field in contactFields(entry)" :key="field.field" class="min-w-0">
+                      <dt class="text-xs text-text-muted">{{ field.label }}</dt>
+                      <dd class="mt-1 whitespace-pre-wrap font-semibold [overflow-wrap:anywhere]">
+                        <a v-if="field.field === 'phone' && phoneLink(field.value)" :href="phoneLink(field.value)" class="inline-flex min-h-[44px] items-center text-lg text-accent-primary underline">{{ field.value }}</a>
+                        <span v-else>{{ field.value }}</span>
+                      </dd>
+                      <dd v-if="field.previous" class="mt-1 text-xs text-text-muted">ადრე შეყვანილი · ბოლო ჩანაწერში ველი ცარიელია · {{ time(field.at) }}</dd>
+                      <dd v-if="field.truncated" class="mt-1 text-xs text-text-muted">ნაჩვენებია ტექსტის ნაწილი</dd>
+                    </div>
+                  </dl>
+                  <p v-else class="mt-3 text-sm text-text-secondary">საკონტაქტო მონაცემები არ არის აღრიცხული.</p>
+                  <p v-if="contactFields(entry).length && !contactFields(entry).some((field) => field.field === 'phone')" class="mt-3 text-xs text-text-muted">ტელეფონის ნომერი არ არის აღრიცხული.</p>
+                </section>
+
+                <section class="min-w-0 rounded-lg border border-border-default p-4" :class="{ 'lg:col-span-2': isCompleted(entry) }" aria-label="დაფიქსირებული შეფერხება">
+                  <h4 class="text-sm font-bold">{{ isCompleted(entry) ? 'შეფერხება დასრულებამდე' : 'ბოლო დაფიქსირებული შეფერხება' }}</h4>
+                  <template v-for="issue in lastIssue(entry) ? [lastIssue(entry)!] : []" :key="issue.at">
+                    <ul v-if="issue.form_diagnostics?.fields.length" class="mt-3 space-y-2 text-sm [overflow-wrap:anywhere]">
+                      <li v-for="field in issue.form_diagnostics.fields" :key="field.field"><span class="font-semibold">{{ field.label }}</span> — {{ field.reason }}</li>
+                    </ul>
+                    <p v-else class="mt-3 text-sm text-text-secondary">{{ issue.label }}<span v-if="issue.stage === 'form_invalid'"> · ველი და მიზეზი უცნობია.</span></p>
+                    <time :datetime="issue.at" class="mt-3 block text-xs text-text-muted">{{ time(issue.at) }}</time>
+                    <p v-if="!isCompleted(entry)" class="mt-2 text-xs text-text-muted">ეს ბოლო აღრიცხული შეფერხებაა; შესაძლოა მომხმარებელმა შემდეგ ველები შეცვალა.</p>
+                  </template>
+                  <p v-if="!lastIssue(entry)" class="mt-3 text-sm text-text-secondary">{{ entry.reason || 'კონკრეტული შეცდომა არ არის აღრიცხული.' }}</p>
+                </section>
               </div>
-              <section v-if="entry.form_snapshot && !isCompleted(entry)" class="mt-3 min-w-0 rounded-lg border border-border-default p-3">
-                <h4 class="text-sm font-semibold">შევსებული მონაცემები</h4>
-                <time :datetime="entry.form_snapshot.at" class="mt-1 block text-xs text-text-muted">{{ time(entry.form_snapshot.at) }}</time>
-                <dl class="mt-3 grid min-w-0 gap-3 text-xs sm:grid-cols-2">
-                  <div v-for="field in entry.form_snapshot.fields" :key="field.field" class="min-w-0">
-                    <dt class="text-text-muted">{{ field.label }}</dt>
-                    <dd class="mt-1 whitespace-pre-wrap font-semibold [overflow-wrap:anywhere]">{{ field.value || 'არ არის შევსებული' }}<span v-if="field.truncated" class="font-normal text-text-muted"> · ნაჩვენებია ტექსტის ნაწილი</span></dd>
-                  </div>
-                </dl>
-              </section>
-              <p v-if="entry.reason" class="mt-3 font-semibold text-error">{{ entry.reason }}</p>
-              <p v-else-if="entry.result === 'before_bank'" class="mt-3 text-text-secondary">დაფიქსირებულია ბოლო ნაბიჯი. მიზეზი დაუდგენელია.</p>
-              <p class="mt-3 text-xs text-text-muted">პროდუქტების ჯამი {{ reportMoney(entry.basket_subtotal) }} · შენახული გადახდის მცდელობები {{ entry.payment_attempts }}</p>
-              <p v-if="!entry.has_checkout_steps" class="mt-2 text-xs text-text-muted">ბანკამდე გავლილი ნაბიჯები ამ ყიდვაზე არ არის აღრიცხული.</p>
+
+              <details class="mt-4 min-w-0 border-t border-border-default pt-2" data-checkout-history>
+                <summary class="flex min-h-[44px] cursor-pointer items-center text-sm font-semibold text-text-secondary">დეტალები და მოკლე ისტორია</summary>
+                <p class="mt-2 text-xs text-text-muted">დაწყება · პირველი აღრიცხული მოქმედება: <time :datetime="entry.started_at">{{ time(entry.started_at) }}</time></p>
+                <p class="mt-2 break-words text-xs text-text-muted">აღრიცხული მოწყობილობა: {{ devices(entry) }}</p>
+                <p class="mt-2 text-xs text-text-muted">პროდუქტების ჯამი {{ reportMoney(entry.basket_subtotal) }} · შენახული გადახდის მცდელობები {{ entry.payment_attempts }}</p>
+                <p v-if="entry.saved_updates" class="mt-2 text-xs text-text-muted">ფორმის მონაცემები ავტომატურად შეინახა {{ entry.saved_updates }}-ჯერ.</p>
+                <p class="mt-2 text-xs text-text-muted">ბოლო ნაბიჯი არ ადგენს გვერდიდან გასვლის დროს ან შეწყვეტის მიზეზს. მოწყობილობის ტიპი მიახლოებითია.</p>
+                <details v-if="otherFields(entry).length" class="mt-3 min-w-0 rounded-lg border border-border-default p-3 text-xs">
+                  <summary class="cursor-pointer font-semibold">სხვა შევსებული მონაცემები</summary>
+                  <dl class="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">
+                    <div v-for="field in otherFields(entry)" :key="field.field" class="min-w-0">
+                      <dt class="text-text-muted">{{ field.label }}</dt>
+                      <dd class="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{{ field.value }}<span v-if="field.truncated"> · ნაჩვენებია ტექსტის ნაწილი</span></dd>
+                    </div>
+                  </dl>
+                </details>
               <ol class="mt-4 space-y-3 border-l border-border-default pl-4">
-                <li v-for="(step, stepIndex) in entry.steps" :key="stepIndex">
+                <li v-for="(step, stepIndex) in history(entry)" :key="stepIndex">
                   <time :datetime="step.at" class="block text-xs text-text-muted">{{ time(step.at) }}</time>
                   <p class="font-semibold" :class="step.kind === 'issue' ? 'text-error' : ''">{{ step.label }}</p>
                   <p v-if="step.device_type && step.device_type !== 'unknown'" class="text-xs text-text-muted">{{ deviceLabel(step.device_type) }}</p>
@@ -252,7 +299,8 @@ onBeforeUnmount(() => controller?.abort());
                   <p v-if="step.checkout" class="text-xs text-text-secondary">{{ step.checkout.service_label }} · მიტანა {{ reportMoney(step.checkout.delivery) }} · სულ {{ reportMoney(step.checkout.total) }}</p>
                 </li>
               </ol>
-              <p v-if="entry.steps_limited" class="mt-3 text-xs text-text-muted">ნაჩვენებია ბოლო 40 ნაბიჯი.</p>
+                <p v-if="entry.steps_limited" class="mt-3 text-xs text-text-muted">ნაჩვენებია ბოლო 40 ნაბიჯი.</p>
+              </details>
             </article>
             <div v-if="report.detail.pages > 1" class="flex flex-wrap items-center gap-3 text-xs">
               <button type="button" class="min-h-[44px] rounded-lg border border-border-default px-3 disabled:opacity-50" :disabled="loading || report.detail.page === 1" @click="load(report.page, product.id, report.detail.page - 1)">წინა</button>

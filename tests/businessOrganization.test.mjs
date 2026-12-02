@@ -57,7 +57,7 @@ test("checkout renders concrete field reasons, origin, payment and unknown legac
     assert.ok(html.includes(text), text);
   assert.ok(html.includes("&lt;script&gt;unsafe&lt;/script&gt;"));
   assert.ok(!html.includes("<script>unsafe"));
-  for (const text of ["შევსებული მონაცემები", "+995 555 12 34 56", "არ არის შევსებული", "მონაცემები შეცდომის დროს", "555123457", "ნაჩვენებია ტექსტის ნაწილი"]) assert.ok(html.includes(text), text);
+  for (const text of ["საკონტაქტო მონაცემები", "+995 555 12 34 56", "მონაცემები შეცდომის დროს", "555123457", "ნაჩვენებია ტექსტის ნაწილი"]) assert.ok(html.includes(text), text);
   assert.ok(html.includes("&lt;img src=x onerror=alert(1)&gt;"));
   assert.ok(!html.includes("<img src=x"));
   assert.ok(!html.includes("ანალიტიკაზე თანხმობის შემდეგ"));
@@ -70,6 +70,7 @@ test("recovered purchases keep error history but never render completed customer
     detail: { id: 1, page: 1, pages: 1, cases: [{ started_at: snapshot.at, source: "კალათით", quantity: 1, unit_price: "150.00", basket_subtotal: "150.00",
       payment_attempts: 1, result: "paid_later", label: "შეფერხების შემდეგ წარმატებით დასრულდა", reason: null,
       has_checkout_steps: true, steps_limited: false, form_snapshot: snapshot,
+      contact: [{ field: "phone", label: "ტელეფონი", value: "PRIVATE-PHONE", at: snapshot.at, previous: true }],
       steps: [{ at: snapshot.at, label: "ფორმა შევსებას ან შესწორებას ითხოვდა", kind: "issue", stage: "form_invalid", form_snapshot: snapshot,
         form_diagnostics: { origin: "browser", origin_label: "ბრაუზერში ველების შემოწმება", payment_label: "ბარათით გადახდა", http_status: null,
           fields: [{ field: "personal_number", label: "პირადი ნომერი", reason: "საჭიროა 11-ნიშნა პირადი ნომერი" }] } },
@@ -190,9 +191,10 @@ test("checkout highlights the final saved step and timestamp without inventing a
     detail: { id: 1, page: 1, pages: 1, cases: [{ started_at: "2026-11-20T06:00:00Z", source: "კალათით", quantity: 1, unit_price: "60.00", basket_subtotal: "60.00", payment_attempts: 0, result: "before_bank", label: "ბანკამდე შეჩერდა", reason: null, has_checkout_steps: true, steps_limited: false,
       steps: [{ at: "2026-11-20T06:00:00Z", label: "გაფორმების გვერდი გაიხსნა", kind: "step" }, { at: "2026-11-20T06:04:00Z", label: "მიტანის ფასი გამოჩნდა", kind: "step" }] }] },
   } });
-  assert.match(html, /ბოლო აღრიცხული ნაბიჯი<\/p><p[^>]*>მიტანის ფასი გამოჩნდა/);
+  assert.ok(html.includes("მიტანის ფასი გამოჩნდა"));
+  assert.ok(!html.includes("ბოლო აღრიცხული ნაბიჯი"));
   assert.ok(html.includes('datetime="2026-11-20T06:04:00Z"'));
-  assert.ok(html.includes("მიზეზი დაუდგენელია")); assert.ok(!html.includes("ბანკმა გადახდა უარყო"));
+  assert.ok(html.includes("კონკრეტული შეცდომა არ არის აღრიცხული")); assert.ok(!html.includes("ბანკმა გადახდა უარყო"));
   assert.ok(html.includes("დაწყება · პირველი აღრიცხული მოქმედება"));
   assert.ok(html.includes('datetime="2026-11-20T06:00:00Z"'));
   assert.ok(html.includes("10:00:00")); assert.ok(html.includes("10:04:00"));
@@ -236,4 +238,58 @@ test("checkout header prioritizes authoritative latest activity over its start t
   assert.ok(html.includes("10:07:08"));
   assert.ok(html.includes("ბოლო აქტივობა:"));
   assert.ok(html.includes('datetime="2026-11-20T06:00:00Z"'));
+});
+
+const supportCase = (change = {}) => ({
+  started_at: "2026-12-02T06:00:00Z", last_activity_at: "2026-12-02T06:01:00Z", source: "ახლავე ყიდვით",
+  quantity: 1, unit_price: "130.00", basket_subtotal: "130.00", payment_attempts: 0, result: "open",
+  label: "გაფორმება ჯერ მიმდინარეობს", reason: null, steps: [], steps_limited: false, has_checkout_steps: true,
+  ...change,
+});
+const supportReport = (entry) => ({ period, page: 1, pages: 1, products: [{ id: 1, name: "ფარი", started: 1, unfinished: 1,
+  counts: { open: 1, before_bank: 0, bank_pending: 0, bank_issue: 0, paid: 0, paid_later: 0 } }],
+  detail: { id: 1, page: 1, pages: 1, cases: [entry] } });
+
+test("contact and exact field reason are visible before the collapsed history without autosave noise", async () => {
+  const at = "2026-12-02T06:00:01Z";
+  const entry = supportCase({ contact: [
+    { field: "phone", label: "ტელეფონის ნომერი", value: "+995 555 12 34 56", at, previous: false },
+    { field: "first_name", label: "სახელი", value: "ანა", at, previous: false },
+    { field: "last_name", label: "გვარი", value: "ტესტი", at, previous: false },
+  ], last_issue: { at, label: "ფორმა შევსებას ითხოვდა", stage: "form_invalid", form_diagnostics: {
+    origin: "browser", origin_label: "ბრაუზერში", payment_label: "ბარათით", http_status: null,
+    fields: [{ field: "personal_number", label: "პირადი ნომერი", reason: "საჭიროა 11-ნიშნა პირადი ნომერი" }],
+  } }, saved_updates: 45, steps: Array.from({ length: 45 }, () => ({ at, stage: "form_updated", kind: "step", label: "შეკვეთის მონაცემები შეივსო ან შეიცვალა" })) });
+  const html = await render("BusinessCheckout", {}, { checkout: supportReport(entry) });
+  const main = html.split('<details')[0];
+  for (const value of ["+995 555 12 34 56", "ანა", "ტესტი", "პირადი ნომერი", "საჭიროა 11-ნიშნა პირადი ნომერი"]) assert.ok(main.includes(value), value);
+  assert.ok(main.includes('href="tel:+995555123456"'));
+  assert.ok(main.includes("გადახდის დაწყება არ დაფიქსირებულა"));
+  assert.doesNotMatch(html, /გაფორმება ჯერ მიმდინარეობს|შეკვეთის მონაცემები შეივსო ან შეიცვალა/);
+  assert.doesNotMatch(main, /არ არის შევსებული|45-ჯერ|აღრიცხული მოწყობილობა|პროდუქტების ჯამი/);
+  assert.match(html, /<details[^>]*data-checkout-history[^>]*>/);
+  assert.doesNotMatch(html, /<details[^>]* open/);
+  assert.ok(html.includes("45-ჯერ"));
+});
+
+test("earlier contact is explicitly dated and empty captures never pretend to contain a phone or error", async () => {
+  let entry = supportCase({ contact: [{ field: "phone", label: "ტელეფონი", value: "555123456", at: "2026-12-02T06:00:01Z", previous: true }] });
+  let html = await render("BusinessCheckout", {}, { checkout: supportReport(entry) });
+  assert.ok(html.split('<details')[0].includes("ადრე შეყვანილი · ბოლო ჩანაწერში ველი ცარიელია"));
+  assert.ok(html.includes('href="tel:555123456"'));
+  entry = supportCase({ contact: [], last_issue: null, form_snapshot: { at: entry.started_at,
+    fields: [{ field: "phone", label: "ტელეფონი", value: "", truncated: false }] } });
+  html = await render("BusinessCheckout", {}, { checkout: supportReport(entry) });
+  assert.ok(html.includes("საკონტაქტო მონაცემები არ არის აღრიცხული"));
+  assert.ok(html.includes("კონკრეტული შეცდომა არ არის აღრიცხული"));
+  assert.doesNotMatch(html, /href="tel:|არ არის შევსებული/);
+});
+
+test("typed contact is escaped and arbitrary phone text cannot become a link", async () => {
+  const entry = supportCase({ contact: [{ field: "phone", label: "ტელეფონი", value: 'javascript:alert(1)', at: "2026-12-02T06:00:01Z", previous: false },
+    { field: "first_name", label: "სახელი", value: '<script>unsafe</script>', at: "2026-12-02T06:00:01Z", previous: false }] });
+  const html = await render("BusinessCheckout", {}, { checkout: supportReport(entry) });
+  assert.ok(html.includes('javascript:alert(1)'));
+  assert.ok(html.includes('&lt;script&gt;unsafe&lt;/script&gt;'));
+  assert.doesNotMatch(html, /href="(?:javascript|tel):|<script>unsafe/);
 });
