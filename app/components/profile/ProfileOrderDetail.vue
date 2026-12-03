@@ -76,11 +76,11 @@ const trackingStepMeta: Record<
   confirmed: {
     icon: CheckBadgeIcon,
     description:
-      "ოპერატორმა დაადასტურა შეკვეთა და გადაამოწმა მიწოდების დეტალები.",
+      "შეკვეთა დადასტურებულია და მიმდინარეობს მიწოდების ორგანიზება.",
   },
   processing: {
     icon: WrenchScrewdriverIcon,
-    description: "ნივთები მზადდება და იგეგმება გასაგზავნად.",
+    description: "ამანათი მზადდება ჩასაბარებლად.",
   },
   shipped: {
     icon: TruckIcon,

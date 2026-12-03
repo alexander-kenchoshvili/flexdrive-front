@@ -1,5 +1,23 @@
 # Project Instructions
 
+## Wingo Five Customer Stages Aligned - 2026-12-03
+
+- Owner keeps existing labels/steps. Backend now maps Wingo 1 -> new unchanged,
+  2/3 -> confirmed, 5 -> processing, 6/7 -> shipped, 9 -> delivered, equally for
+  paid orders and trusted Credo signature before statement cash. Backend retains
+  review/linkage/return/restock and stale/final guards; no financial change.
+- Frontend changes only ProfileOrderDetail's confirmed/processing descriptions:
+  no false claim of manual operator confirmation; parcel prepares for delivery.
+  Five labels/layout/status API/payment presentation remain unchanged.
+- 73 focused frontend checks, scoped ESLint, strict app vue-tsc and whitespace
+  pass. Backend 284/286 broader checks pass; two unrelated fixture/XLSX errors
+  reproduce with unchanged HEAD tracking code. See backend docs/WINGO_TRACKING.md.
+- Deploy BOTH repos, backend first. No migration/ENV/job/history backfill.
+  Existing stuck new order advances on next successful webhook or admin status
+  refresh; already open customer page still needs refresh. No working/production
+  DB/provider/purchase/browser/push/deploy action.
+
+
 ## Checkout Report Unfinished Only - 2026-12-02
 
 - Owner explicitly overrides earlier recovered-success display: Started purchases
