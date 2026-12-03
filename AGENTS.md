@@ -1,5 +1,34 @@
 # Project Instructions
 
+## Hero Financing Plate Compact At375px And Below - 2026-12-03
+
+- Owner saw the plate overlap auto parts on327–375px widths. Scoped <=375px
+  override reduces plate width to300px max, padding6px/10px, grid gap8px,
+  offer gap3px, logo slots20px, Credo140px/Dayavi50px and divider30px. Position
+  bottom clearance drops to6px. Rebalanced columns give the Dayavi caption more
+  room, avoiding its extra line at target phone widths. Text stays12px/16px.
+-376px+ placement/sizes, hero image/title/CTA, original SVG colors and both theme
+  surfaces remain unchanged. CSS-only frontend change; no backend/DB/ENV/new
+  migration. Owner will review locally; no browser/server/full build/deploy.
+
+
+## Hero Credo And Dayavi Logos Prepared - 2026-12-03
+
+- Owner requested a local visual trial: existing official Georgian Credo/Dayavi
+  SVGs now appear in HeroSection on one compact opaque pale plate, original
+  colors/no blur or opacity, subtle accent border and shadow. Captions say
+  განვადება / თანხის გაყოფა at12px/16px. Hero title, accents, CTA, images,
+  aspect ratios and overlays remain unchanged; no new links/payment behavior.
+- Below768px the plate sits centered12px above the hero bottom in the requested
+  empty strip. At768+ it moves upper right, width280–340px;1440+ aligns with
+  the content gutter. Scoped rules only; readable pale plate in both themes.
+- Actual Vue SSR with image/fallback and scoped CSS compilation pass; scoped
+  ESLint, strict app vue-tsc and whitespace checked. No new tracked tests,
+  browser/dev server/full build/backend/DB/ENV/provider/push/deploy action.
+  Owner will inspect both themes/mobile/desktop locally and may request placement
+  tweaks. FRONTEND deployment only; no migration/ENV/job.
+
+
 ## Wingo Five Customer Stages Aligned - 2026-12-03
 
 - Owner keeps existing labels/steps. Backend now maps Wingo 1 -> new unchanged,

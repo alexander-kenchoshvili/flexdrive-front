@@ -127,10 +127,169 @@ const trustItems = [
         </div>
       </div>
     </div>
+    <aside class="hero-financing-position" aria-label="კრედოს განვადება და თანხის გაყოფა">
+      <div class="hero-financing-panel">
+        <div class="hero-financing-offer">
+          <span class="hero-financing-logo-slot">
+            <img
+              src="/payments/credo-ge.svg"
+              alt="კრედო ბანკი"
+              width="200"
+              height="32"
+              class="hero-financing-logo hero-financing-logo--credo"
+              decoding="async"
+            >
+          </span>
+          <span class="hero-financing-caption">განვადება</span>
+        </div>
+        <span class="hero-financing-divider" aria-hidden="true" />
+        <div class="hero-financing-offer">
+          <span class="hero-financing-logo-slot">
+            <img
+              src="/payments/dayavi.svg"
+              alt="დაყავი"
+              width="100"
+              height="40"
+              class="hero-financing-logo hero-financing-logo--dayavi"
+              decoding="async"
+            >
+          </span>
+          <span class="hero-financing-caption">თანხის გაყოფა</span>
+        </div>
+      </div>
+    </aside>
   </section>
 </template>
 
 <style scoped>
+/* Keep the official SVG colors crisp on an opaque plate in both themes. */
+.hero-financing-position {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px 13px;
+  pointer-events: none;
+}
+
+.hero-financing-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) 1px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  width: min(340px, 100%);
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent-primary) 35%, #dce3ce);
+  border-radius: 16px;
+  background: #f8faf4;
+  box-shadow: 0 8px 24px -14px rgb(25 40 12 / 35%);
+}
+
+.hero-financing-offer {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.hero-financing-logo-slot {
+  display: flex;
+  width: 100%;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero-financing-logo {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 28px;
+  object-fit: contain;
+}
+
+.hero-financing-logo--credo {
+  width: 180px;
+}
+
+.hero-financing-logo--dayavi {
+  width: 70px;
+}
+
+.hero-financing-caption {
+  color: #263619;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+.hero-financing-divider {
+  height: 38px;
+  background: #cfdab9;
+}
+
+/* Preserve the parts image on the narrowest phones; larger layouts stay intact. */
+@media (max-width: 375px) {
+  .hero-financing-position {
+    padding: 6px 12px;
+  }
+
+  .hero-financing-panel {
+    grid-template-columns: minmax(0, 1.45fr) 1px minmax(0, 1fr);
+    gap: 8px;
+    width: min(300px, 100%);
+    padding: 6px 10px;
+    border-radius: 12px;
+  }
+
+  .hero-financing-offer {
+    gap: 3px;
+  }
+
+  .hero-financing-logo-slot {
+    height: 20px;
+  }
+
+  .hero-financing-logo {
+    max-height: 20px;
+  }
+
+  .hero-financing-logo--credo {
+    width: 140px;
+  }
+
+  .hero-financing-logo--dayavi {
+    width: 50px;
+  }
+
+  .hero-financing-divider {
+    height: 30px;
+  }
+}
+
+@media (min-width: 768px) {
+  .hero-financing-position {
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding: 20px 24px;
+  }
+
+  .hero-financing-panel {
+    width: clamp(280px, 27vw, 340px);
+  }
+}
+
+@media (min-width: 1440px) {
+  .hero-financing-position {
+    padding: 28px max(32px, calc((100vw - 1320px) / 2));
+  }
+}
+
 .hero-fallback {
   background: linear-gradient(
     115deg,
