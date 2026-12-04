@@ -1,5 +1,21 @@
 # Project Instructions
 
+## Shared Social Preview Georgian Letter Corrected - 2026-12-04
+
+- Owner requested only ღ -> three-lobed ლ in ავტონაწილები, preview and replacement.
+  The correct glyph was copied from ონლაინ in the same original banner; exact
+  decoded-pixel comparison finds zero changes outside one 48x48 glyph patch.
+  ImageGen attempt was discarded because its glyph was still incorrect.
+- New public/images/social/flexdrive-og-modern-v2.png is 1200x630, 967300 bytes;
+  PNG preserves all other original pixels. Shared socialImage constant now uses
+  this versioned URL and image/png; original v1 JPEG retained. Real product/blog
+  image selection unchanged. Existing SSR metadata assertion updated for PNG.
+- Frontend deploy needed to publish; no backend/DB/ENV/migration, push/deploy or
+  Meta cache refresh. Old sent messages may retain cached previews. Supersedes
+  v1 asset-path/type details in the 2026-11-26 shared preview note; selection rules
+  unchanged. docs/SOCIAL_PREVIEW_IMAGE.md records method and rollout.
+
+
 ## Hero Financing Plate Compact At375px And Below - 2026-12-03
 
 - Owner saw the plate overlap auto parts on327–375px widths. Scoped <=375px

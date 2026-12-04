@@ -1,8 +1,8 @@
 export const DEFAULT_SOCIAL_IMAGE = {
-  path: "/images/social/flexdrive-og-modern-v1.jpg",
+  path: "/images/social/flexdrive-og-modern-v2.png",
   width: 1200,
   height: 630,
-  type: "image/jpeg",
+  type: "image/png",
   alt: "FlexDrive — ავტონაწილები ონლაინ",
 } as const;
 

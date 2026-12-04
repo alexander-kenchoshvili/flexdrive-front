@@ -2,9 +2,22 @@
 
 The owner selected the modern silver car / headlight / mirror / grille banner on
 2026-11-26. It is bundled with the frontend at
-`public/images/social/flexdrive-og-modern-v1.jpg`: JPEG, 1200×630, 166,103 bytes.
-The final JPEG was visually inspected after export from the approved generated
+`public/images/social/flexdrive-og-modern-v2.png`: PNG, 1200×630, 967,300 bytes.
+The final image was visually inspected after export from the approved generated
 image. It is used only in metadata; no visible page banner was replaced.
+
+## Georgian letter correction — 2026-12-04
+
+Only the incorrect ღ in the first line was replaced with the correct three-lobed
+ლ, so the headline reads ავტონაწილები. The correct glyph was taken from ონლაინ
+in the same original banner and fitted to the original letter slot. A built-in
+ImageGen attempt did not produce the exact glyph and was not used as the final
+asset. Deterministic local compositing preserved every decoded source pixel
+outside x=368..415, y=209..256 (a 48×48 letter patch). PNG avoids recompressing
+the rest of the JPEG. Dimensions remain 1200×630. The original v1 JPEG remains
+available; metadata now uses the versioned v2 PNG URL with matching MIME type.
+This is a frontend source update; no production push/deploy or Meta re-scrape
+was performed. Existing sent messages may retain their cached preview.
 
 ## Selection rule
 
@@ -20,7 +33,7 @@ image. It is used only in metadata; no visible page banner was replaced.
 
 `app/utils/socialImage.ts` owns the asset path, alt text and dimensions;
 `useSocialImage` writes matching OG/Twitter URLs. All are absolute against the
-existing public `siteUrl`. The common banner declares its actual JPEG type and
+existing public `siteUrl`. The common banner declares its actual PNG type and
 1200×630 dimensions. Dynamic photos do not inherit those dimensions/type because
 their actual dimensions are unknown. Reactive getters keep metadata correct when
 a reused CMS page changes between an article and an ordinary page.
@@ -34,14 +47,14 @@ image does not make protected pages publicly shareable.
 
 ## Deployment
 
-Push and deploy the **frontend** with the JPEG, both new helper files and the
+Push and deploy the **frontend** with the PNG, both new helper files and the
 updated source. No backend change, database migration, CMS upload or new ENV is
 needed for this feature. The same asset ships to development and production.
 Development still uses the existing local site URL and indexing protections.
 
 After deployment, check these public pages' initial HTML: home, catalog,
 category/search, one product, blog listing and one article. The common image URL
-must return HTTP 200 with `Content-Type: image/jpeg`, without login; real product
+must return HTTP 200 with `Content-Type: image/png`, without login; real product
 and article links must still declare their own image URLs. These are post-deploy
 checks, not evidence that the local source is already live.
 

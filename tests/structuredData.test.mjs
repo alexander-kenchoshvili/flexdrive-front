@@ -273,7 +273,7 @@ function assertSocialPreview(headTags, url, common = false) {
     assert.equal(matches.length, 1, `${key} must have one authoritative image`);
     assert.ok(matches[0].includes(`content="${url}"`), matches[0]);
   }
-  for (const [key, expected] of [["width", "1200"], ["height", "630"], ["type", "image/jpeg"]]) {
+  for (const [key, expected] of [["width", "1200"], ["height", "630"], ["type", "image/png"]]) {
     const matches = tags.filter((tag) => tag.includes(`property="og:image:${key}"`));
     assert.equal(matches.length, common ? 1 : 0, `wrong inherited image ${key}`);
     if (common) assert.ok(matches[0].includes(`content="${expected}"`), matches[0]);
