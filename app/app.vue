@@ -49,6 +49,7 @@ const organizationSchema = computed(() => {
   return buildOrganizationStructuredData({
     siteUrl: siteUrl.value,
     name: siteName.value,
+    logo: "/images/brand/flexdrive-logo-v1.svg",
     description: organizationDescription.value,
     image: organizationImage.value,
     email: footer.value?.contact?.email || null,

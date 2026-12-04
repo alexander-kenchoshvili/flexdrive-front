@@ -231,8 +231,9 @@ test("article dates follow API modification dates and preserve publication indep
 
 test("organization data exists on home/contact and is removed on other routes", async (t) => {
   const c = context(t, "/", { client: true });
+  c.settingsStore.settings.value.default_seo_image = "/social-preview.png";
   c.globals.useMenu = () => ({ fetchMenu: async () => {} });
-  c.globals.useFooter = () => ({ footer: vue.ref({ contact: { email: "support@example.test", city: "თბილისი" }, socials: [{ url: "https://example.test/flexdrive" }] }), fetchFooter: async () => {} });
+  c.globals.useFooter = () => ({ footer: vue.ref({ contact: { email: "support@example.test", city: "თბილისი" }, socials: [{ url: "mailto:support@example.test" }, { url: "tel:+995555000000" }, { url: "not a URL" }, { url: " https://example.test/flexdrive " }, { url: "http://example.test/company" }] }), fetchFooter: async () => {} });
   c.mocks["~/utils/businessRouting"] = execute("app/utils/businessRouting.ts");
   await setup("app/app.vue", c.globals, c.mocks);
   for (const path of ["/", "/contact"]) {
@@ -244,6 +245,9 @@ test("organization data exists on home/contact and is removed on other routes", 
     assert.equal(data[0].name, "FlexDrive");
     assert.equal(data[0].url, "https://flexdrive.ge");
     assert.equal(data[0].contactPoint[0].email, "support@example.test");
+    assert.deepEqual(data[0].sameAs, ["https://example.test/flexdrive", "http://example.test/company"]);
+    assert.equal(data[0].logo, "https://flexdrive.ge/images/brand/flexdrive-logo-v1.svg");
+    assert.equal(data[0].image, "https://flexdrive.ge/social-preview.png");
   }
   c.route.path = "/catalog";
   await vue.nextTick();

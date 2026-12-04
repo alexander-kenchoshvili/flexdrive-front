@@ -6,6 +6,7 @@ type BreadcrumbStructuredDataItem = {
 type OrganizationStructuredDataInput = {
   siteUrl: string;
   name: string;
+  logo?: string | null;
   description?: string | null;
   image?: string | null;
   email?: string | null;
@@ -70,6 +71,7 @@ export const toAbsoluteStructuredDataUrl = (
 export const buildOrganizationStructuredData = ({
   siteUrl,
   name,
+  logo,
   description,
   image,
   email,
@@ -88,15 +90,26 @@ export const buildOrganizationStructuredData = ({
     organization.description = description;
   }
 
+  const absoluteLogo = toAbsoluteStructuredDataUrl(siteUrl, logo);
+  if (absoluteLogo) {
+    organization.logo = absoluteLogo;
+  }
+
   const absoluteImage = toAbsoluteStructuredDataUrl(siteUrl, image);
   if (absoluteImage) {
-    organization.logo = absoluteImage;
     organization.image = absoluteImage;
   }
 
-  const normalizedSameAs = sameAs.filter(
-    (value): value is string => Boolean(String(value || "").trim()),
-  );
+  const normalizedSameAs = sameAs
+    .map((value) => String(value || "").trim())
+    .filter((value) => {
+      try {
+        const url = new URL(value);
+        return url.protocol === "https:" || url.protocol === "http:";
+      } catch {
+        return false;
+      }
+    });
   if (normalizedSameAs.length) {
     organization.sameAs = normalizedSameAs;
   }

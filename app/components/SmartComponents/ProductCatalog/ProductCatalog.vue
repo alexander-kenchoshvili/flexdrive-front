@@ -395,7 +395,7 @@ const breadcrumbSchema = computed(() =>
 const breadcrumbItems = computed(() => {
   const items: Array<{ label: string; to?: string }> = [
     { label: "მთავარი", to: "/" },
-    { label: title.value, to: "/catalog" },
+    { label: "კატალოგი", to: "/catalog" },
   ];
 
   if (selectedCategoryLabel.value) {

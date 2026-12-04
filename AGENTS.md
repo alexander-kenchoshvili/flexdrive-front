@@ -1,5 +1,23 @@
 # Project Instructions
 
+## Three SEO Audit Findings Corrected Locally - 2026-12-05
+
+- Shared ProductCatalog breadcrumb now labels /catalog as კატალოგი for every
+  category; visible breadcrumbs and their JSON-LD use the same existing items.
+- Organization schema accepts a separate logo input. Home/contact use the new
+  public/images/brand/flexdrive-logo-v1.svg: 650x369, all 51 original path shapes
+  from NewFlexdriveLogo.vue preserved with its on-light palette resolved to
+  static fills. White-background raster preview inspected. Social v2 banner,
+  existing Organization.image, header/footer and product/article photos retained.
+- Organization.sameAs now trims values and retains only valid absolute HTTP(S)
+  URLs; mailto/tel/malformed values excluded. Original footer/social data and
+  contactPoint.email remain unchanged. No actual profile ownership claim added.
+- 27 existing SEO/SSR checks pass, including logo/image separation and sameAs
+  filtering with email retained. Scoped ESLint, strict app vue-tsc and whitespace
+  pass. No browser/server/full-build, backend/DB/ENV/migration or production write.
+  FRONTEND push/deploy only; no push/deploy or external re-scrape by agent.
+
+
 ## Shared Social Preview Georgian Letter Corrected - 2026-12-04
 
 - Owner requested only ღ -> three-lobed ლ in ავტონაწილები, preview and replacement.
