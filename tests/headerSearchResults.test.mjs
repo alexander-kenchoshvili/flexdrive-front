@@ -13,7 +13,11 @@ const flush = async () => { for (let i = 0; i < 4; i++) await vue.nextTick(); };
 const slotComponent = vue.defineComponent({ setup: (_, { slots }) => () => vue.h("div", slots.default?.()) });
 
 function compile(path, mocks, globals, transform = (source) => source) {
-  const { descriptor } = parse(transform(readFileSync(new URL(path, import.meta.url), "utf8")));
+  // Keep Teleport children in the parent render effect in this DOM-free renderer.
+  // A component/slot stub changes their dependency tracking and leaves stale ARIA.
+  const template = transform(readFileSync(new URL(path, import.meta.url), "utf8"))
+    .replace(/<Teleport\b/g, "<div").replace(/<\/Teleport>/g, "</div>");
+  const { descriptor } = parse(template);
   const source = compileScript(descriptor, { id: path, inlineTemplate: true }).content.replaceAll("import.meta.dev", "false");
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const exports = {};
@@ -40,8 +44,11 @@ function renderer() {
 const all = (root) => [root, ...root.children.flatMap(all)];
 const text = (root) => root.text + root.children.map(text).join("");
 
-for (const mobile of [false, true]) {
-  test(`actual ${mobile ? "mobile" : "desktop"} suggestions render photos/fallback and View all retains filters`, async (t) => {
+for (const { mobile, inline } of [
+  { mobile: false, inline: false }, { mobile: true, inline: false },
+  { mobile: false, inline: true }, { mobile: true, inline: true },
+]) {
+  test(`actual ${mobile ? "mobile" : "desktop"} ${inline ? "inline" : "standard"} suggestions have accessible keyboard selection and View all retains filters`, async (t) => {
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/:pathMatch(.*)*", component: slotComponent }] });
     await router.push("/catalog?q=part&make=subaru&model=forester&year=2018&categories=lights,mirrors&brand=tyc&in_stock=true&page=2");
     const runtime = { public: { siteEnv: "development" } };
@@ -67,13 +74,13 @@ for (const mobile of [false, true]) {
       "@headlessui/vue": { Dialog: vue.defineComponent({ props: { open: Boolean }, setup: (props, { slots }) => () => props.open ? vue.h("section", slots.default?.()) : null }), DialogPanel: slotComponent, DialogTitle: slotComponent },
       "./HeaderSearchFilters.vue": { default: vue.defineComponent({ inheritAttrs: false, render: () => null }) },
       "~/components/common/BasePicture.vue": { default: picture },
-      "~/composables/catalog/useCatalogApi": { useCatalogApi: () => ({ getCatalogCategoriesRaw: async () => [], getCatalogProductSuggestions: async () => suggestions, getVehicleMakes: async () => [], getVehicleModels: async () => [], getVehicleYears: async () => [] }) },
+      "~/composables/catalog/useCatalogApi": { useCatalogApi: () => ({ getCatalogCategoriesRaw: async () => [], getCatalogProductSuggestions: async () => suggestions, getVehicleMakes: async () => [{ id: 1, slug: "subaru", name: "Subaru" }], getVehicleModels: async () => [{ id: 1, slug: "forester", name: "Forester" }], getVehicleYears: async () => [{ year: 2018 }] }) },
       "~/composables/catalog/useCatalogPlaceholderMedia": { useCatalogPlaceholderMedia: () => ({ cardPlaceholderImage: placeholder }) },
       "~/utils/routePaths": { getCatalogCategorySlugFromPath: () => null },
       "~/utils/pageScrollCoordinator": { waitForPageReady: async () => {} },
     }, globals, (source) => source.replace(/defineExpose\(\{\s*openMobileSheet,/, "defineExpose({\n  openDesktopPanel,\n  openMobileSheet,"));
     const root = node("root");
-    const app = renderer().createApp(header);
+    const app = renderer().createApp(header, { inline, hideVehicleFilters: inline });
     app.use(router);
     app.component("BaseButton", button);
     app.component("BaseIcon", { render: () => null });
@@ -83,7 +90,31 @@ for (const mobile of [false, true]) {
     const vm = app.mount(root);
     t.after(() => app.unmount());
     await flush();
-    await vm[mobile ? "openMobileSheet" : "openDesktopPanel"]();
+    await vm[mobile && !inline ? "openMobileSheet" : "openDesktopPanel"]();
+    await flush();
+    const surface = inline ? "inline" : mobile ? "mobile" : "desktop";
+    const input = () => all(root).find((el) => el.tag === "input" && el.props.id.endsWith(`-${surface}`));
+    assert.equal(input().props.role, "combobox");
+    assert.equal(input().props["aria-expanded"], true);
+    const list = all(root).find((el) => el.props.id === input().props["aria-controls"]);
+    assert.equal(list.props.role, "listbox");
+    const options = all(list).filter((el) => el.props.role === "option");
+    assert.equal(options.length, mobile ? 3 : 5);
+    assert.ok(options.every((el) => el.props.tabindex === "-1"));
+    assert.equal(input().props["aria-activedescendant"], undefined);
+    const key = async (key) => { await input().props.onKeydown({ key, preventDefault() {} }); await flush(); };
+    await key("ArrowDown");
+    assert.equal(input().props["aria-activedescendant"], options[0].props.id);
+    assert.equal(options[0].props["aria-selected"], true);
+    await key("ArrowUp");
+    assert.equal(input().props["aria-activedescendant"], options.at(-1).props.id);
+    await key("Escape");
+    if (input()) {
+      assert.equal(input().props["aria-expanded"], false);
+      assert.equal(input().props["aria-controls"], undefined);
+      assert.equal(input().props["aria-activedescendant"], undefined);
+    }
+    await vm[mobile && !inline ? "openMobileSheet" : "openDesktopPanel"]();
     await flush();
     const images = all(root).filter((el) => el.tag === "img");
     assert.equal(images.length, mobile ? 3 : 5);
@@ -95,6 +126,11 @@ for (const mobile of [false, true]) {
     await flush();
     assert.equal(router.currentRoute.value.path, "/catalog");
     assert.deepEqual(router.currentRoute.value.query, { brand: "tyc", in_stock: "true", q: "part", make: "subaru", model: "forester", year: "2018", categories: "lights,mirrors" });
+    await vm[mobile && !inline ? "openMobileSheet" : "openDesktopPanel"]();
+    await flush();
+    await key("ArrowDown");
+    await key("Enter");
+    assert.equal(router.currentRoute.value.path, "/catalog/part-1");
     assert.deepEqual(warnings, []);
   });
 }

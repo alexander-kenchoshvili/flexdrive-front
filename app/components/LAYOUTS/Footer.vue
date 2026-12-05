@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
 import { sanitizeText } from "~/composables/helpers";
+import { canonicalPublicPageLink } from "~/utils/canonicalPages";
 import type { FooterLinkItem, FooterSocialItem } from "~/types/footer";
 
 const footerStore = useFooter();
@@ -18,6 +19,7 @@ const brandDescription = computed(
 const sortLinks = (links: FooterLinkItem[] = []) =>
   [...links]
     .filter((link) => sanitizeText(link.label) && sanitizeText(link.url))
+    .map((link) => ({ ...link, url: canonicalPublicPageLink(link.url) }))
     .sort((a, b) => a.footer_order - b.footer_order || a.id - b.id);
 
 const navigationLinks = computed(() =>

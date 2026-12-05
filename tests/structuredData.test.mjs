@@ -192,7 +192,7 @@ test("blog listing emits its own paginated breadcrumb", async (t) => {
 test("article and breadcrumb JSON-LD preserve Georgian text, dates and author", async (t) => {
   const c = context(t, "/blogs/1-example", { props: { data: {
     title: "როგორ შევარჩიოთ ფარი", updated_at: "2026-10-13T09:00:00Z",
-    blog_meta: { excerpt: "ავტონაწილის შერჩევა", author_name: "FlexDrive", published_at: "2026-10-12T09:00:00Z" },
+    blog_meta: { excerpt: "ავტონაწილის შერჩევა", author_name: "FlexDrive", published_at: "2026-10-12T09:00:00Z", cover_image: { desktop: "/article-cover.webp" } },
   } } });
   c.mocks["~/stores/useSiteSettings"] = { useSiteSettings: c.globals.useSiteSettings };
   c.mocks["~/composables/helpers"] = execute("app/composables/helpers.ts");
@@ -200,11 +200,18 @@ test("article and breadcrumb JSON-LD preserve Georgian text, dates and author", 
   const { data } = await schemas(c.head);
   assert.equal(data.length, 2);
   const article = data.find((item) => item["@type"] === "Article");
+  assert.equal(article.publisher.logo.url, "https://flexdrive.ge/images/brand/flexdrive-logo-v1.svg");
+  assert.deepEqual(article.image, ["https://flexdrive.ge/article-cover.webp"]);
   assert.equal(article.headline, "როგორ შევარჩიოთ ფარი");
   assert.equal(article.datePublished, "2026-10-12T09:00:00Z");
   assert.equal(article.dateModified, "2026-10-13T09:00:00Z");
   assert.equal(article.author.name, "FlexDrive");
   assert.equal(article.url, "https://flexdrive.ge/blogs/1-example");
+  c.settingsStore.settings.value.default_seo_image = "/different-social-banner.png";
+  await vue.nextTick();
+  const updated = (await schemas(c.head)).data.find((item) => item["@type"] === "Article");
+  assert.equal(updated.publisher.logo.url, "https://flexdrive.ge/images/brand/flexdrive-logo-v1.svg");
+  assert.deepEqual(updated.image, ["https://flexdrive.ge/article-cover.webp"]);
 });
 
 test("article dates follow API modification dates and preserve publication independently", async (t) => {

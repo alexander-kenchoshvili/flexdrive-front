@@ -122,6 +122,20 @@ const hasActiveSuggestion = computed(
     activeSuggestionIndex.value >= 0 &&
     activeSuggestionIndex.value < visibleSuggestions.value.length,
 );
+type SuggestionSurface = "inline" | "desktop" | "mobile";
+const suggestionListId = (surface: SuggestionSurface) => `${searchInputId}-${surface}-suggestions`;
+const suggestionOptionId = (surface: SuggestionSurface, index: number) => `${searchInputId}-${surface}-option-${index}`;
+const suggestionListOpen = (surface: SuggestionSurface) => {
+  if (!showSuggestionList.value) return false;
+  if (surface === "inline") return props.inline && !compactMobileFilters.value && isDesktopOpen.value;
+  if (surface === "desktop") return !props.inline && !props.sheetOnly && showDesktopPanel.value;
+  return isMobileOpen.value && (!props.inline || compactMobileFilters.value);
+};
+const activeSuggestionId = (surface: SuggestionSurface) =>
+  suggestionListOpen(surface) && hasActiveSuggestion.value
+    ? suggestionOptionId(surface, activeSuggestionIndex.value)
+    : undefined;
+
 const mobileTriggerLabel = computed(
   () => normalizedSearchText.value || "მოძებნე ნაწილი",
 );
@@ -645,8 +659,10 @@ defineExpose({
                 :id="searchInputId + '-inline'" :form="searchInputId + '-form'" name="q" ref="mobileInputRef"
                 v-model="searchText" type="search"
                 :placeholder="compactSearchMounted && isMobileViewport ? 'ნაწილი ან VIN კოდი' : searchPlaceholder" :aria-label="searchPlaceholder"
-                :aria-expanded="isDesktopOpen && !isVinQuery && Boolean(normalizedSearchText)"
-                :aria-controls="searchInputId + '-suggestions'"
+                role="combobox" aria-autocomplete="list" aria-haspopup="listbox"
+                :aria-expanded="suggestionListOpen('inline')"
+                :aria-controls="suggestionListOpen('inline') ? suggestionListId('inline') : undefined"
+                :aria-activedescendant="activeSuggestionId('inline')"
                 autocomplete="off" spellcheck="false" maxlength="255"
                 class="header-search-input h-full min-w-0 flex-1 bg-transparent text-base text-text-primary placeholder:text-text-muted focus:outline-none sm:text-sm max-[849px]:placeholder:text-[12px] max-[639px]:placeholder:text-xs max-[639px]:text-sm"
                 @focus="openDesktopPanel" @click="openDesktopPanel" @keydown="handleInputKeydown"
@@ -683,16 +699,17 @@ defineExpose({
         </div>
         <div
           v-if="isDesktopOpen && normalizedSearchText && !isVinQuery"
-          :id="searchInputId + '-suggestions'"
           :class="!props.hideVehicleFilters && !compactMobileFilters ? 'max-[767px]:top-12 max-[639px]:top-10' : ''"
           class="header-search-scroll absolute inset-x-0 top-full z-50 mt-3 max-h-[min(28rem,55dvh)] overflow-y-auto overscroll-contain rounded-2xl border border-header-border bg-surface p-3 shadow-[0_24px_60px_-20px_var(--shadow-color)] sm:p-4" aria-live="polite" :aria-busy="suggestionsPending">
           <p v-if="showTypingHint" class="text-sm text-text-muted">ჩაწერე მინიმუმ 2 სიმბოლო.</p>
           <p v-else-if="suggestionsPending" class="text-sm text-text-muted">იტვირთება…</p>
           <p v-else-if="suggestionsError" class="text-sm text-warning">{{ suggestionsError }}</p>
-          <ul v-else-if="showSuggestionList" class="space-y-2" aria-label="ნაპოვნი პროდუქტები">
-            <li v-for="(suggestion, index) in visibleSuggestions" :key="suggestion.id">
+          <ul v-else-if="showSuggestionList" :id="suggestionListId('inline')" role="listbox" class="space-y-2" aria-label="ნაპოვნი პროდუქტები">
+            <li v-for="(suggestion, index) in visibleSuggestions" :key="suggestion.id" role="presentation">
               <button
-                type="button"
+                type="button" role="option" tabindex="-1"
+                :id="suggestionOptionId('inline', index)"
+                :aria-selected="index === activeSuggestionIndex"
                 class="grid min-h-20 w-full grid-cols-[3rem_minmax(0,1fr)] items-start gap-x-3 gap-y-1 rounded-lg border p-3 text-left transition-colors sm:flex sm:items-center sm:gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
                 :class="index === activeSuggestionIndex ? 'border-accent-primary bg-accent-soft' : 'border-border-default bg-surface hover:bg-surface-2'"
                 @click="goToSuggestion(suggestion)"
@@ -739,7 +756,10 @@ defineExpose({
           type="search"
           :placeholder="searchPlaceholder"
           :aria-label="searchPlaceholder"
-          :aria-expanded="showDesktopPanel"
+          role="combobox" aria-autocomplete="list" aria-haspopup="listbox"
+          :aria-expanded="suggestionListOpen('desktop')"
+          :aria-controls="suggestionListOpen('desktop') ? suggestionListId('desktop') : undefined"
+          :aria-activedescendant="activeSuggestionId('desktop')"
           autocomplete="off"
           spellcheck="false"
           maxlength="255"
@@ -776,10 +796,12 @@ defineExpose({
             <p v-if="showTypingHint" class="text-sm text-text-muted">ჩაწერე მინიმუმ 2 სიმბოლო.</p>
             <p v-else-if="suggestionsPending" class="text-sm text-text-muted">იტვირთება…</p>
             <p v-else-if="suggestionsError" class="text-sm text-warning">{{ suggestionsError }}</p>
-            <ul v-else-if="showSuggestionList" class="space-y-2" aria-label="ნაპოვნი პროდუქტები">
-              <li v-for="(suggestion, index) in visibleSuggestions" :key="suggestion.id">
+            <ul v-else-if="showSuggestionList" :id="suggestionListId('desktop')" role="listbox" class="space-y-2" aria-label="ნაპოვნი პროდუქტები">
+              <li v-for="(suggestion, index) in visibleSuggestions" :key="suggestion.id" role="presentation">
                 <button
-                  type="button"
+                  type="button" role="option" tabindex="-1"
+                :id="suggestionOptionId('desktop', index)"
+                :aria-selected="index === activeSuggestionIndex"
                   class="flex min-h-20 w-full items-center gap-3 rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
                   :class="index === activeSuggestionIndex ? 'border-accent-primary bg-accent-soft' : 'border-border-default bg-surface hover:bg-surface-2'"
                   @click="goToSuggestion(suggestion)"
@@ -837,6 +859,10 @@ defineExpose({
                 :id="searchInputId + '-mobile'" name="q"
                 ref="mobileInputRef" v-model="searchText" type="search"
                 :placeholder="searchPlaceholder" :aria-label="searchPlaceholder"
+                role="combobox" aria-autocomplete="list" aria-haspopup="listbox"
+                :aria-expanded="suggestionListOpen('mobile')"
+                :aria-controls="suggestionListOpen('mobile') ? suggestionListId('mobile') : undefined"
+                :aria-activedescendant="activeSuggestionId('mobile')"
                 autocomplete="off" spellcheck="false" maxlength="255"
                 class="header-search-input h-12 min-w-0 flex-1 bg-transparent text-base text-text-primary placeholder:text-text-muted placeholder:text-[13px] focus:outline-none"
                 @keydown="handleInputKeydown"
@@ -864,10 +890,12 @@ defineExpose({
               <p v-if="showTypingHint" class="text-sm text-text-muted">ჩაწერე მინიმუმ 2 სიმბოლო.</p>
               <p v-else-if="suggestionsPending" class="text-sm text-text-muted">იტვირთება…</p>
               <p v-else-if="suggestionsError" class="text-sm text-warning">{{ suggestionsError }}</p>
-              <ul v-else-if="showSuggestionList" class="space-y-2" aria-label="ნაპოვნი პროდუქტები">
-                <li v-for="(suggestion, index) in visibleSuggestions" :key="suggestion.id">
+              <ul v-else-if="showSuggestionList" :id="suggestionListId('mobile')" role="listbox" class="space-y-2" aria-label="ნაპოვნი პროდუქტები">
+                <li v-for="(suggestion, index) in visibleSuggestions" :key="suggestion.id" role="presentation">
                   <button
-                    type="button"
+                    type="button" role="option" tabindex="-1"
+                :id="suggestionOptionId('mobile', index)"
+                :aria-selected="index === activeSuggestionIndex"
                     class="flex w-full items-start gap-3 rounded-lg border p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
                     :class="index === activeSuggestionIndex ? 'border-accent-primary bg-accent-soft' : 'border-border-default bg-surface'"
                     @click="goToSuggestion(suggestion)"

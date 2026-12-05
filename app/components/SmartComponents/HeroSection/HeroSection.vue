@@ -1,8 +1,4 @@
 <script setup lang="ts">
-import {
-  CreditCardIcon,
-  TruckIcon,
-} from "@heroicons/vue/24/outline";
 import { sanitizeText } from "~/composables/helpers";
 import type { HeroSectionData } from "~/types/page";
 
@@ -28,21 +24,11 @@ const hasHeroImage = computed(() =>
 );
 const heroImageAlt = computed(() => heroTitle.value || "FlexDrive hero image");
 
-const trustItems = [
-  {
-    label: "უსაფრთხო გადახდა",
-    icon: CreditCardIcon,
-  },
-  {
-    label: "სწრაფი მიტანა",
-    icon: TruckIcon,
-  },
-];
 </script>
 
 <template>
   <section
-    class="hero-section relative isolate aspect-[375/500] w-full overflow-hidden bg-surface-2 md:aspect-[768/470] lg:aspect-[1440/660] min-[1440px]:aspect-[1920/768]"
+    class="hero-section relative isolate aspect-[375/500] w-full overflow-hidden bg-surface-2"
   >
     <BasePicture
       v-if="hasHeroImage"
@@ -77,7 +63,7 @@ const trustItems = [
 
           <h1
             v-if="heroTitle"
-            class="hero-title upper text-[22px] font-extrabold leading-[24px] text-text-primary min-[769px]:text-[24px] min-[769px]:leading-8 lg:text-[32px] lg:leading-10 min-[1240px]:text-[44px] min-[1240px]:leading-[52px] xl:text-[48px] xl:leading-[56px]"
+            class="hero-title upper text-[22px] font-extrabold leading-[24px] text-text-primary min-[769px]:text-[24px] min-[769px]:leading-8"
           >
             <span
               v-for="(part, index) in heroTitleParts"
@@ -106,24 +92,6 @@ const trustItems = [
               {{ heroPrimaryCtaText }}
             </BaseButton>
           </div>
-
-          <ul
-            class="mt-5 hidden max-w-[560px] gap-2 sm:grid sm:grid-cols-2"
-            aria-label="FlexDrive trust benefits"
-          >
-            <li
-              v-for="item in trustItems"
-              :key="item.label"
-              class="flex min-h-[48px] items-center justify-start gap-2 rounded-full border border-border-default bg-surface/75 px-3 py-2 text-left text-[12px] font-semibold leading-[18px] text-text-secondary shadow-[0_10px_24px_-24px_var(--shadow-color)] backdrop-blur"
-            >
-              <component
-                :is="item.icon"
-                class="h-4 w-4 shrink-0 text-accent-primary"
-                aria-hidden="true"
-              />
-              <span>{{ item.label }}</span>
-            </li>
-          </ul>
         </div>
       </div>
     </div>
@@ -162,6 +130,41 @@ const trustItems = [
 </template>
 
 <style scoped>
+/* Let desktop/tablet copy set the height instead of clipping it to the image. */
+@media (min-width: 768px) {
+  .hero-section {
+    --hero-min-height: calc(100vw * 470 / 768);
+    aspect-ratio: auto;
+  }
+
+  .hero-inner {
+    position: relative;
+    inset: auto;
+  }
+
+  .hero-content-frame {
+    height: auto;
+    min-height: var(--hero-min-height);
+  }
+}
+
+@media (min-width: 1024px) {
+  .hero-section {
+    --hero-min-height: calc(100vw * 660 / 1440);
+  }
+
+  .hero-title {
+    font-size: clamp(32px, 2.5vw, 44px);
+    line-height: 1.15;
+  }
+}
+
+@media (min-width: 1440px) {
+  .hero-section {
+    --hero-min-height: calc(100vw * 768 / 1920);
+  }
+}
+
 /* Keep the official SVG colors crisp on an opaque plate in both themes. */
 .hero-financing-position {
   position: absolute;

@@ -137,6 +137,8 @@ test("actual default-description SSR has no separate fitment block and preserves
   assert.match(html, /მარჯვენა სარკის ხუფი/);
   assert.doesNotMatch(html, /<span[^>]*>\s*OEM\s*<\/span>/); // The specifications tab is still closed.
   assert.equal(productSchema.mpn, "91059-SG000");
+  assert.match(html, /<button[^>]*aria-label="რაოდენობის შემცირება"/);
+  assert.match(html, /<button[^>]*aria-label="რაოდენობის გაზრდა"/);
   assert.equal(productSchema.sku, "FD-02-0001");
   assert.equal(productSchema.offers.price, "120.50");
   assert.equal(productSchema.offers.priceCurrency, "GEL");

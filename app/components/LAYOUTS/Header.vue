@@ -2,6 +2,7 @@
 import { MoonIcon, SunIcon, UserCircleIcon } from "@heroicons/vue/24/outline";
 import { Teleport } from "vue";
 import { useMediaQuery } from "@vueuse/core";
+import { canonicalPublicPageLink } from "~/utils/canonicalPages";
 
 const route = useRoute();
 const isCatalogListing = computed(() => /^\/catalog(?:\/category\/[^/]+)?\/?$/.test(route.path));
@@ -32,7 +33,9 @@ const isMobileMenuOpen = ref(false);
 const isAccountDialogOpen = ref(false);
 
 const menuItems = computed(() =>
-  menuStore.menu.filter((item) => item.show_in_menu !== false),
+  menuStore.menu
+    .filter((item) => item.show_in_menu !== false)
+    .map((item) => ({ ...item, final_url: canonicalPublicPageLink(item.final_url) })),
 );
 
 const navigationMenuItems = computed(() =>

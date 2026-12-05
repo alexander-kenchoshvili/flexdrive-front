@@ -1067,6 +1067,7 @@ const handleBuyNow = async () => {
                 >
                   <button
                     type="button"
+                    aria-label="რაოდენობის შემცირება"
                     :disabled="!canDecreaseQuantity"
                     class="inline-flex h-11 w-11 items-center justify-center rounded-full text-text-primary transition-colors duration-200 hover:bg-surface hover:text-accent-primary disabled:cursor-not-allowed disabled:opacity-40"
                     @click="decrementQuantity"
@@ -1082,6 +1083,7 @@ const handleBuyNow = async () => {
 
                   <button
                     type="button"
+                    aria-label="რაოდენობის გაზრდა"
                     :disabled="!canIncreaseQuantity"
                     class="inline-flex h-11 w-11 items-center justify-center rounded-full text-text-primary transition-colors duration-200 hover:bg-surface hover:text-accent-primary disabled:cursor-not-allowed disabled:opacity-40"
                     @click="incrementQuantity"
@@ -1367,18 +1369,18 @@ const handleBuyNow = async () => {
         <div class="product-mobile-purchase-summary min-w-0">
           <div class="product-mobile-price-row flex items-end gap-2">
             <span
-              class="product-mobile-purchase-price text-[22px] font-extrabold leading-none text-accent-primary"
+              class="product-mobile-purchase-price text-[22px] font-extrabold leading-none text-[#b7dd66]"
             >
               {{ priceValue.toFixed(2) }} GEL
             </span>
             <span
               v-if="hasDiscount && typeof oldPriceValue === 'number'"
-              class="text-xs text-text-muted line-through"
+              class="text-xs text-[#aebda1] line-through"
             >
               {{ oldPriceValue.toFixed(2) }} GEL
             </span>
           </div>
-          <p class="product-mobile-purchase-quantity mt-0.5 text-xs font-medium text-text-secondary">
+          <p class="product-mobile-purchase-quantity mt-0.5 text-xs font-medium text-[#d7e2cc]">
             რაოდენობა: {{ selectedQuantity }} ც.
           </p>
           <p

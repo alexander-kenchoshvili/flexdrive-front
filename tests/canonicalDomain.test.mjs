@@ -12,8 +12,13 @@ const { outputText } = ts.transpileModule(
 const exports = {};
 const h3 = require("h3");
 const redirects = [];
+const pageExports = {};
+new Function("exports", ts.transpileModule(
+  readFileSync(new URL("../app/utils/canonicalPages.ts", import.meta.url), "utf8"),
+  { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+).outputText)(pageExports);
 new Function("require", "exports", outputText)(
-  () => ({ ...h3, sendRedirect: (_event, target, status) => { redirects.push({ target, status }); } }),
+  (name) => name === "../../app/utils/canonicalPages" ? pageExports : ({ ...h3, sendRedirect: (_event, target, status) => { redirects.push({ target, status }); } }),
   exports,
 );
 const request = (host, path = "/", method = "GET", headers = {}) =>

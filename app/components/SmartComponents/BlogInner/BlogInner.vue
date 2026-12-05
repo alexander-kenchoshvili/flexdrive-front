@@ -80,10 +80,7 @@ const shareUrl = computed(() => `${siteUrl.value}${route.path || ""}`);
 const siteName = computed(
   () => settings.value?.site_name || config.public.siteName || "FlexDrive",
 );
-const publisherImage = computed(
-  () =>
-    settings.value?.default_seo_image || config.public.defaultSeoImage || null,
-);
+const publisherLogo = "/images/brand/flexdrive-logo-v1.svg";
 const heroImageUrl = computed(
   () =>
     heroImage.value?.desktop ||
@@ -117,7 +114,7 @@ const articleSchema = computed(() =>
     authorName: authorName.value,
     articleSection: articleCategory.value,
     publisherName: siteName.value,
-    publisherImage: publisherImage.value,
+    publisherImage: publisherLogo,
   }),
 );
 
