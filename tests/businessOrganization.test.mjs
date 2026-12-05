@@ -265,6 +265,25 @@ test("contact and exact field reason are visible before the collapsed history wi
   const main = html.split('<details')[0];
   for (const value of ["+995 555 12 34 56", "ანა", "ტესტი", "პირადი ნომერი", "საჭიროა 11-ნიშნა პირადი ნომერი"]) assert.ok(main.includes(value), value);
   assert.ok(main.includes('href="tel:+995555123456"'));
+  // Include the global stylesheet: SSR text alone misses display:none links.
+  const postcss = require("postcss");
+  const { is: matchesSelector } = require("css-select");
+  const { Element } = require("domhandler");
+  const css = postcss.parse(readFileSync(new URL("../app/assets/css/main.css", import.meta.url), "utf8"));
+  const hiddenRules = css.nodes.filter((rule) => rule.type === "rule" && rule.nodes.some(
+    (node) => node.type === "decl" && node.prop === "display" && node.value === "none"));
+  const tag = main.match(/<a [^>]*href="tel:[^"]+"[^>]*>/)[0];
+  const attributes = Object.fromEntries([...tag.matchAll(/([a-z][a-z0-9:-]*)(?:="([^"]*)")?/gi)]
+    .map((match) => [match[1], match[2] ?? ""]));
+  const phone = new Element("a", attributes);
+  assert.equal(hiddenRules.some((rule) => matchesSelector(phone, rule.selector)), false,
+    "the actual private phone link must survive global phone-hiding CSS");
+  for (const href of ["tel:+995555123456", "TEL:+995555123456"]) {
+    assert.equal(hiddenRules.some((rule) => matchesSelector(new Element("a", { href }), rule.selector)), true,
+      "public phone links must remain hidden");
+  }
+  assert.equal(hiddenRules.some((rule) => matchesSelector(new Element("div", { class: "site-contact-phone" }), rule.selector)), true);
+
   assert.ok(main.includes("გადახდის დაწყება არ დაფიქსირებულა"));
   assert.doesNotMatch(html, /გაფორმება ჯერ მიმდინარეობს|შეკვეთის მონაცემები შეივსო ან შეიცვალა/);
   assert.doesNotMatch(main, /არ არის შევსებული|45-ჯერ|აღრიცხული მოწყობილობა|პროდუქტების ჯამი/);

@@ -7,9 +7,9 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Remove the two rules below to show the contact phone again. Data stays intact. */
+/* Public contact phones stay hidden; private checkout support is exempt. */
 .site-contact-phone,
-a[href^="tel:" i] {
+a[href^="tel:" i]:not([data-checkout-support-phone]) {
   display: none !important;
 }
 

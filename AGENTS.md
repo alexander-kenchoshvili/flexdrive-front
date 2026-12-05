@@ -1,5 +1,19 @@
 # Project Instructions
 
+## Private Checkout Support Phone Visibility Corrected - 2026-12-05
+
+- Owner screenshot showed the phone label but no value after the backend contact
+  fix. Original global main.css hid ALL tel: links with display:none!important;
+  SSR-only text checks missed this stylesheet interaction. Public-phone hiding
+  is intentional and stays. Only BusinessCheckout's explicit
+  data-checkout-support-phone link is exempted; it uses primary text for themes.
+- Existing real-component test now matches global CSS selectors against the
+  rendered phone element, plus public tel:/TEL: and site-contact-phone fixtures.
+  Reproduced hidden private link before the fix;32 SSR/collector checks pass
+  after. No browser/server automation, new dependency, backend/DB/PII change,
+  migration, push or deploy. FRONTEND deploy required for this follow-up.
+
+
 ## Three SEO Audit Findings Corrected Locally - 2026-12-05
 
 - Shared ProductCatalog breadcrumb now labels /catalog as კატალოგი for every

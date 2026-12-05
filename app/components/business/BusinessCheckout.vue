@@ -233,7 +233,7 @@ onBeforeUnmount(() => controller?.abort());
                     <div v-for="field in contactFields(entry)" :key="field.field" class="min-w-0">
                       <dt class="text-xs text-text-muted">{{ field.label }}</dt>
                       <dd class="mt-1 whitespace-pre-wrap font-semibold [overflow-wrap:anywhere]">
-                        <a v-if="field.field === 'phone' && phoneLink(field.value)" :href="phoneLink(field.value)" class="inline-flex min-h-[44px] items-center text-lg text-accent-primary underline">{{ field.value }}</a>
+                        <a v-if="field.field === 'phone' && phoneLink(field.value)" :href="phoneLink(field.value)" data-checkout-support-phone class="inline-flex min-h-[44px] items-center text-lg text-text-primary underline">{{ field.value }}</a>
                         <span v-else>{{ field.value }}</span>
                       </dd>
                       <dd v-if="field.previous" class="mt-1 text-xs text-text-muted">ადრე შეყვანილი · ბოლო ჩანაწერში ველი ცარიელია · {{ time(field.at) }}</dd>
