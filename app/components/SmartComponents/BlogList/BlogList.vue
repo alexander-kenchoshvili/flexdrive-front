@@ -41,6 +41,18 @@ const postsPending = ref(false);
 const postsError = ref<unknown>(null);
 const latestRequestId = ref(0);
 const hasInitialized = ref(false);
+let disposed = false;
+const stopWatchers: Array<() => void> = [];
+// The CMS can still display this async component while another route loads.
+// Use the router's current path/query together, rather than its delayed page view.
+const isBlogListRoute = () => !disposed && /^\/blogs\/?$/.test(router.currentRoute.value.path);
+
+onBeforeUnmount(() => {
+  disposed = true;
+  ++latestRequestId.value;
+  postsPending.value = false;
+  stopWatchers.forEach((stop) => stop());
+});
 
 const selectedSort = ref<BlogSort>("newest");
 const selectedCategory = ref<string | null>(null);
@@ -176,9 +188,10 @@ const areQueriesEqual = (a: Record<string, string>, b: Record<string, string>) =
 };
 
 const pushQueryFromControls = async (options?: { resetPage?: boolean }) => {
+  if (!isBlogListRoute()) return;
   const targetPage = options?.resetPage ? 1 : currentPage.value;
   const targetQuery = buildRouteQueryFromControls(targetPage);
-  const currentQuery = normalizeRouteQuery(route.query);
+  const currentQuery = normalizeRouteQuery(router.currentRoute.value.query);
 
   if (areQueriesEqual(targetQuery, currentQuery)) return;
 
@@ -186,6 +199,7 @@ const pushQueryFromControls = async (options?: { resetPage?: boolean }) => {
 };
 
 const loadPosts = async () => {
+  if (!isBlogListRoute()) return;
   const requestId = ++latestRequestId.value;
   postsPending.value = true;
   postsError.value = null;
@@ -193,11 +207,11 @@ const loadPosts = async () => {
   try {
     const responseData = await fetchBlogPosts(buildParamsFromControls());
 
-    if (requestId !== latestRequestId.value) return;
+    if (!isBlogListRoute() || requestId !== latestRequestId.value) return;
 
     postsResponse.value = responseData;
   } catch (error) {
-    if (requestId !== latestRequestId.value) return;
+    if (!isBlogListRoute() || requestId !== latestRequestId.value) return;
     postsError.value = error;
   } finally {
     if (requestId === latestRequestId.value) {
@@ -231,32 +245,42 @@ const retryLoad = async () => {
   await loadPosts();
 };
 
-syncControlsFromQuery(route.query);
+syncControlsFromQuery(router.currentRoute.value.query);
 await loadPosts();
-if (postsError.value || !postsResponse.value) {
-  throw createError(publicPageError(postsError.value, "ბლოგის ჩატვირთვა დროებით ვერ მოხერხდა"));
+if (isBlogListRoute()) {
+  if (postsError.value || !postsResponse.value) {
+    throw createError(publicPageError(postsError.value, "ბლოგის ჩატვირთვა დროებით ვერ მოხერხდა"));
+  }
+  hasInitialized.value = true;
 }
-hasInitialized.value = true;
 
-watch(
-  () => route.query,
-  async (query) => {
-    syncControlsFromQuery(query);
-    await loadPosts();
-  },
-);
+// An initial request can finish after unmount. Never install new watchers then.
+if (!disposed) {
+  stopWatchers.push(watch(
+    () => router.currentRoute.value,
+    async (current) => {
+      if (!isBlogListRoute()) {
+        ++latestRequestId.value;
+        postsPending.value = false;
+        return;
+      }
+      syncControlsFromQuery(current.query);
+      await loadPosts();
+    },
+  ));
 
-watchDebounced(
-  searchTerm,
-  async () => {
-    if (!hasInitialized.value) return;
-    await pushQueryFromControls({ resetPage: true });
-  },
-  {
-    debounce: 350,
-    maxWait: 700,
-  },
-);
+  stopWatchers.push(watchDebounced(
+    searchTerm,
+    async () => {
+      if (!hasInitialized.value || !isBlogListRoute()) return;
+      await pushQueryFromControls({ resetPage: true });
+    },
+    {
+      debounce: 350,
+      maxWait: 700,
+    },
+  ));
+}
 
 useSeoMeta({
   title: () => paginationSeoTitle.value,

@@ -110,6 +110,7 @@ async function renderListing(path, componentPath, kind) {
     "@vueuse/core": { useMediaQuery: () => vue.ref(false), watchDebounced() {} },
     pinia: { storeToRefs: (store) => store },
     "~/composables/useIndexingPolicy": { useIndexingPolicy: () => ({ robots: vue.ref("noindex, nofollow") }) },
+    "~/composables/catalog/useVehicleInterestTracking": { useVehicleInterestTracking: () => ({ capture() {} }) },
     "~/composables/catalog/useCatalogApi": { useCatalogApi: () => api },
     "~/composables/catalog/useCatalogSearchText": { useCatalogSearchText: catalogSearchTextRuntime(() => route) },
     "~/composables/blog/useBlogApi": { useBlogApi: () => api },
