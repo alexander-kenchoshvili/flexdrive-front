@@ -34,7 +34,6 @@ type ProductStructuredDataInput = {
   inStock?: boolean | null;
   brandName?: string | null;
   sellerName?: string | null;
-  category?: string | null;
 };
 
 type ArticleStructuredDataInput = {
@@ -173,7 +172,6 @@ export const buildProductStructuredData = ({
   inStock,
   brandName,
   sellerName,
-  category,
 }: ProductStructuredDataInput) => {
   const product: Record<string, unknown> = {
     "@context": "https://schema.org",
@@ -206,9 +204,9 @@ export const buildProductStructuredData = ({
     };
   }
 
-  if (category) {
-    product.category = category;
-  }
+  // Google live validation rejects our local category labels. Keep them in
+  // storefront navigation/breadcrumbs; omit this optional Product property
+  // until a verified Google Product Taxonomy mapping is available.
 
   if (typeof price === "number" && Number.isFinite(price)) {
     product.offers = {

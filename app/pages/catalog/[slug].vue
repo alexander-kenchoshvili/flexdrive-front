@@ -638,7 +638,6 @@ const productSchema = computed(() => {
     inStock: Boolean(product.value.in_stock),
     brandName: productBrand.value || undefined,
     sellerName: siteName.value,
-    category: productCategory.value,
   });
 });
 

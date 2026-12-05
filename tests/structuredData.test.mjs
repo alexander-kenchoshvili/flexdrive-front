@@ -141,6 +141,19 @@ test("product and breadcrumb JSON-LD survive actual source rendering with exact 
 
 });
 
+test("local categories stay in breadcrumbs while Product schema omits the Google-rejected optional label", async (t) => {
+  const c = await productContext(t);
+  const { data } = await schemas(c.head);
+  const product = data.find((item) => item["@type"] === "Product");
+  const breadcrumb = data.find((item) => item["@type"] === "BreadcrumbList");
+  assert.equal("category" in product, false);
+  assert.equal(c.product.category.name, "სარკეები");
+  assert.ok(breadcrumb.itemListElement.some((item) => item.name === "სარკეები"
+    && item.item === "https://flexdrive.ge/catalog/category/sarkeebi"));
+  assert.deepEqual(product.image, ["https://flexdrive.ge/real-product.jpg"]);
+  assert.equal(product.offers.price, "120.50");
+});
+
 test("client head updates price and stock without duplicate structured data", async (t) => {
   const c = await productContext(t, {}, true);
   assert.equal((await schemas(c.head)).data.length, 2);
