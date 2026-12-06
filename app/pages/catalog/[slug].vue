@@ -12,6 +12,7 @@ import AppBreadcrumbs from "~/components/common/AppBreadcrumbs.vue";
 import BaseButton from "~/components/common/BaseButton.vue";
 import BasePicture from "~/components/common/BasePicture.vue";
 import ProductDetailSkeleton from "~/components/catalog/ProductDetailSkeleton.vue";
+import FinancingNotice from "~/components/common/FinancingNotice.vue";
 import ProductFitments from "~/components/catalog/ProductFitments.vue";
 import ProductImageLightbox from "~/components/catalog/ProductImageLightbox.vue";
 import WishlistToggleButton from "~/components/commerce/WishlistToggleButton.vue";
@@ -1009,6 +1010,8 @@ const handleBuyNow = async () => {
                     -{{ discountPercent }}%
                   </span>
                 </div>
+
+                <FinancingNotice v-if="priceAvailable" />
 
                 <p v-if="priceAvailable" class="mt-3 text-sm text-text-secondary">
                   დამატებითი კითხვების შემთხვევაში დაგვიკავშირდით

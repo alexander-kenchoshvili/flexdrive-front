@@ -1,5 +1,28 @@
 # Project Instructions
 
+## Financing Landing And Product Price Notice Prepared Locally - 2026-12-06
+
+- Owner requested dedicated financing page, payment-methods information/SEO and
+  prominent product detail messaging; local review before production. New CMS
+  Financing Smart -> parts/FinancingInner reuses getCurrentContent, dynamic loader,
+  Page SEO/indexing/canonical and existing footer/sitemap. Four admin-editable
+  backend sections cover Credo installment, Dayavi, steps and conditions.
+- Existing official logos reused. Responsive1-column phone/2-column offers above
+  tablet, wrapping headings/min-width guards, theme tokens. FinancingNotice inside
+  product price block (price available) shows both methods, order minimum150 GEL
+  including delivery, and /installments link. Compact logos fit narrow320px panels;
+  no new network request or monthly estimate. Existing purchase/sticky bar,
+  checkout availability/payment logic, product SEO, galleries/filters unchanged.
+- Paired backend pages0095 applied locally after backup; payment-methods subtitle/
+  SEO and financing section first plus link; old sections preserved. New landing
+  has catalog/payment/return links and Help footer. Strict app vue-tsc and focused
+  ESLint pass; actual Vue SSR with real CMS payload verifies offer cards, steps,
+  terms and crawlable links/notice. Context7 confirmed NuxtLink SSR anchor behavior.
+- No browser/server/production/push/deploy. Owner local/mobile visual review next;
+  future BOTH repos and production0095 after approval. See backend
+  docs/FINANCING_CONTENT.md. No new service/ENV/credential/provider action.
+
+
 ## Vehicle Make Page Header Filters And Responsive Layout Refined - 2026-12-06
 
 - Owner chose hiding the entire make/model/year/category header strip on make
