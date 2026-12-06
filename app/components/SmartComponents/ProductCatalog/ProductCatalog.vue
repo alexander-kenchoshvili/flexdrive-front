@@ -63,6 +63,8 @@ const props = defineProps<{
 }>();
 
 const route = useRoute();
+const modelContext = computed(() => props.data?.vehicle_model);
+const onModelPage = computed(() => Boolean(modelContext.value && route.path === modelContext.value.url));
 const router = useRouter();
 const config = useRuntimeConfig();
 const {
@@ -210,7 +212,7 @@ const toAbsoluteUrl = (siteUrl: string, pathOrUrl: string) => {
   return `${normalizedSiteUrl}${normalizedPath}`;
 };
 
-const title = computed(() => selectedCategory.value?.name || (props.data?.title as string) || "კატალოგი");
+const title = computed(() => (onModelPage.value ? props.data?.title as string : selectedCategory.value?.name) || (props.data?.title as string) || "კატალოგი");
 const subtitle = computed(
   () =>
     (props.data?.subtitle as string) ||
@@ -221,7 +223,7 @@ const pageSubtitle = computed(() => {
     return `ძიების შედეგები მოთხოვნისთვის "${normalizedSearchQuery.value}". გამოიყენე ფილტრები უფრო ზუსტი შედეგისთვის.`;
   }
 
-  return selectedCategory.value?.seo?.description || subtitle.value;
+  return onModelPage.value ? subtitle.value : selectedCategory.value?.seo?.description || subtitle.value;
 });
 
 const selectedCategoryLabel = computed(() => {
@@ -337,13 +339,13 @@ const selectedCategory = computed(
 );
 const selectedCategorySeo = computed(() => selectedCategory.value?.seo || null);
 const collectionSeoPolicy = computed(() =>
-  resolveCmsCollectionSeoPolicy(route.path || "/", route.query),
+  resolveCmsCollectionSeoPolicy(route.path || "/", route.query, onModelPage.value),
 );
 const hasCollectionQuery = computed(
   () => Object.keys(route.query || {}).length > 0,
 );
 const categoryCanonicalPath = computed(() => {
-  if (hasCollectionQuery.value) {
+  if (onModelPage.value || hasCollectionQuery.value) {
     return collectionSeoPolicy.value?.canonicalPath || route.path || "/catalog";
   }
 
@@ -356,6 +358,7 @@ const categoryCanonicalUrl = computed(() =>
   toAbsoluteUrl(siteUrl.value, categoryCanonicalPath.value),
 );
 const categorySeoTitle = computed(() => {
+  if (onModelPage.value) return currentPage.value > 1 ? `${title.value} - გვერდი ${currentPage.value}` : undefined;
   if (selectedCategory.value) {
     const baseTitle =
       selectedCategorySeo.value?.title ||
@@ -372,6 +375,7 @@ const categorySeoTitle = computed(() => {
   return undefined;
 });
 const categorySeoDescription = computed(() => {
+  if (onModelPage.value) return undefined;
   if (!selectedCategory.value) {
     return undefined;
   }
@@ -393,6 +397,12 @@ const breadcrumbSchema = computed(() =>
 );
 
 const breadcrumbItems = computed(() => {
+  if (onModelPage.value && modelContext.value) {
+    return modelContext.value.breadcrumbs.map((item, index, items) => ({
+      label: item.name,
+      ...(index < items.length - 1 ? { to: item.url } : {}),
+    }));
+  }
   const items: Array<{ label: string; to?: string }> = [
     { label: "მთავარი", to: "/" },
     { label: "კატალოგი", to: "/catalog" },
@@ -665,8 +675,8 @@ const readVehicleSelectionFromQuery = (
   query: LocationQuery,
 ): CatalogVehicleSelection =>
   normalizeVehicleSelection({
-    make: toCleanQueryString(firstQueryValue(query.make)),
-    model: toCleanQueryString(firstQueryValue(query.model)),
+    make: onModelPage.value ? modelContext.value!.make.slug : toCleanQueryString(firstQueryValue(query.make)),
+    model: onModelPage.value ? modelContext.value!.model.slug : toCleanQueryString(firstQueryValue(query.model)),
     year: toYearString(firstQueryValue(query.year)),
     engine: toCleanQueryString(firstQueryValue(query.engine)),
   });
@@ -872,6 +882,10 @@ const buildParamsFromControls = (): CatalogListParams => {
   return params;
 };
 
+const keepsModelPage = () => Boolean(onModelPage.value && modelContext.value
+  && selectedVehicleMake.value === modelContext.value.make.slug
+  && selectedVehicleModel.value === modelContext.value.model.slug);
+
 const buildRouteQueryFromControls = (page: number): Record<string, string> => {
   const query: Record<string, string> = {};
   if (selectedCategorySlugs.value.length) query.categories = selectedCategorySlugs.value.join(",");
@@ -937,6 +951,12 @@ const buildRouteQueryFromControls = (page: number): Record<string, string> => {
   }
 
 
+  if (keepsModelPage()) {
+    delete query.make;
+    delete query.model;
+    if (selectedCategorySlug.value) query.category = selectedCategorySlug.value;
+  }
+
   if (page > 1) {
     query.page = String(page);
   }
@@ -945,6 +965,7 @@ const buildRouteQueryFromControls = (page: number): Record<string, string> => {
 };
 
 const buildRoutePathFromControls = () => {
+  if (keepsModelPage()) return modelContext.value!.url;
   if (selectedCategorySlug.value) {
     return buildCatalogCategoryPath(selectedCategorySlug.value);
   }
@@ -1509,7 +1530,7 @@ useSeoMeta({
   title: () => categorySeoTitle.value,
   description: () => categorySeoDescription.value,
   robots: () =>
-    selectedCategorySeo.value?.noindex || selectedCategory.value?.product_count === 0 ? categoryRobots.value : undefined,
+    !onModelPage.value && (selectedCategorySeo.value?.noindex || selectedCategory.value?.product_count === 0) ? categoryRobots.value : undefined,
   ogTitle: () => categorySeoTitle.value,
   ogDescription: () => categorySeoDescription.value,
   ogUrl: () => categoryCanonicalUrl.value,
@@ -1526,7 +1547,7 @@ useSeoMeta({
       <h1 class="text-base font-bold leading-6 text-text-primary upper min-[769px]:text-xl min-[769px]:leading-7 lg:text-2xl lg:leading-8" :class="{ 'hidden md:block': !selectedCategory }">
         {{ title }}
       </h1>
-      <p class="text-sm hidden xs:flex md:text-base text-text-secondary">
+      <p class="text-sm md:text-base text-text-secondary" :class="onModelPage ? 'hidden lg:flex' : 'hidden xs:flex'">
         {{ pageSubtitle }}
       </p>
 

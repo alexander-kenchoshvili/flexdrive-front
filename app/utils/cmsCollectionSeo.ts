@@ -77,12 +77,13 @@ const resolveCollectionPolicy = (
 export const resolveCmsCollectionSeoPolicy = (
   path: string,
   query: LocationQuery,
+  vehicleModelCatalog = false,
 ): CmsCollectionSeoPolicy | null => {
   const normalizedPath = normalizeSeoPath(path);
   const normalizedQuery = normalizeQuery(query);
 
   if (
-    normalizedPath === "/catalog" ||
+    vehicleModelCatalog || normalizedPath === "/catalog" ||
     getCatalogCategorySlugFromPath(normalizedPath)
   ) {
     return resolveCollectionPolicy(normalizedPath, normalizedQuery);

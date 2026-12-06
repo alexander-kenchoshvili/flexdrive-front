@@ -2,6 +2,8 @@
 import { ArrowRightIcon } from "@heroicons/vue/20/solid";
 import { sanitizeText } from "~/composables/helpers";
 import { sanitizeSvg } from "~/utils/contentSanitizer";
+import { vehicleBrandDestination } from "~/utils/vehiclePages";
+import type { VehiclePageLink } from "~/types/page";
 
 export type VehicleBrandItem = {
   id: number;
@@ -10,6 +12,7 @@ export type VehicleBrandItem = {
   description: string;
   position: number;
   iconSvg: string;
+  vehiclePage?: VehiclePageLink | null;
 };
 
 const props = defineProps<{
@@ -21,10 +24,9 @@ const description = computed(() => sanitizeText(props.brand.description));
 const safeIconSvg = computed(() => sanitizeSvg(props.brand.iconSvg));
 const hasIcon = computed(() => Boolean(safeIconSvg.value));
 
-const brandPath = computed(() => ({
-  path: "/catalog",
-  query: { make: props.brand.slug },
-}));
+const brandPath = computed(() =>
+  vehicleBrandDestination(props.brand.slug, props.brand.vehiclePage),
+);
 
 const fallbackLabel = computed(() => {
   const normalized = title.value.replace(/[^A-Za-z0-9]+/g, " ").trim();
@@ -96,7 +98,7 @@ const fallbackLabel = computed(() => {
       <span
         class="mt-3 flex items-center justify-center gap-1.5 text-[10px] min-[430px]:text-[12px] font-extrabold leading-5 text-accent-primary"
       >
-        <span>ნაწილების ნახვა</span>
+        <span>{{ brand.vehiclePage ? "მოდელების ნახვა" : "ნაწილების ნახვა" }}</span>
         <ArrowRightIcon
           class="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
           aria-hidden="true"

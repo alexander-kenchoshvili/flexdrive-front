@@ -33,8 +33,10 @@ const hasCollectionQuery = computed(() => Object.keys(route.query || {}).length 
 const siteName = computed(() =>
   String(settings.value?.site_name || config.public.siteName || "FlexDrive"),
 );
+const isModelCatalog = computed(() => Object.values(globalStore.components || {})
+  .some((component) => component.conf.componentName === "ProductCatalog" && Boolean(component.data.vehicle_model)));
 const collectionSeoPolicy = computed(() =>
-  resolveCmsCollectionSeoPolicy(route.path || "/", route.query),
+  resolveCmsCollectionSeoPolicy(route.path || "/", route.query, isModelCatalog.value),
 );
 const canonicalPath = computed(
   () => {

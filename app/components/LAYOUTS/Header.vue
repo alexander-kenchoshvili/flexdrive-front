@@ -6,7 +6,9 @@ import { canonicalPublicPageLink } from "~/utils/canonicalPages";
 
 const route = useRoute();
 const isCatalogListing = computed(() => /^\/catalog(?:\/category\/[^/]+)?\/?$/.test(route.path));
-const collapseMobileSearch = computed(() => !isCatalogListing.value && route.path !== "/");
+const isVehicleMakePage = computed(() => /^\/vehicles\/[1-9]\d*-[a-z0-9-]+\/?$/.test(route.path));
+const isSearchOnlyHeader = computed(() => isCatalogListing.value || isVehicleMakePage.value);
+const collapseMobileSearch = computed(() => !isSearchOnlyHeader.value && route.path !== "/");
 const menuStore = useMenu();
 const globalStore = useGlobalStore();
 const cartStore = useCartStore();
@@ -280,7 +282,7 @@ onBeforeUnmount(() => {
         <div
           id="header-compact-search"
           class="order-3 grid w-full min-w-0 grid-cols-1 items-start md:order-2 md:w-auto md:flex-1 max-[768px]:!order-3 max-[768px]:!w-full max-[768px]:!flex-none min-[1089px]:hidden"
-          :class="isCatalogListing || collapseMobileSearch ? '' : 'max-[768px]:!hidden'"
+          :class="isSearchOnlyHeader || collapseMobileSearch ? '' : 'max-[768px]:!hidden'"
         />
 
         <div
@@ -378,16 +380,16 @@ onBeforeUnmount(() => {
     <div id="header-mobile-suggestions" class="relative min-[1089px]:hidden" />
     <ClientOnly>
       <Teleport to="#header-mobile-filters" :disabled="!headerMounted || !filtersInMobileFlow">
-        <div class="relative z-30 border-t border-header-border bg-header-bg" :class="isCatalogListing ? 'max-[1088px]:hidden' : ''">
+        <div class="relative z-30 border-t border-header-border bg-header-bg" :class="isSearchOnlyHeader ? 'max-[1088px]:hidden' : ''">
           <div class="container-fluid px-3 py-2 sm:px-4 sm:py-3 md:py-4">
-            <HeaderSearch inline :collapse-mobile-filters="collapseMobileSearch" :hide-vehicle-filters="isCatalogListing" :hide-mobile-trigger="true" @open-mobile-search="closeMobileMenu" />
+            <HeaderSearch inline :collapse-mobile-filters="collapseMobileSearch" :hide-vehicle-filters="isSearchOnlyHeader" :hide-mobile-trigger="true" @open-mobile-search="closeMobileMenu" />
           </div>
         </div>
       </Teleport>
       <template #fallback>
-        <div class="border-t border-header-border bg-header-bg" :class="isCatalogListing ? 'max-[1088px]:hidden' : ''" aria-hidden="true">
+        <div class="border-t border-header-border bg-header-bg" :class="isSearchOnlyHeader ? 'max-[1088px]:hidden' : ''" aria-hidden="true">
           <div class="container-fluid px-3 py-2 sm:px-4 md:py-4">
-            <div :class="isCatalogListing ? 'h-12 md:h-20' : collapseMobileSearch ? 'h-11 min-[769px]:h-[108px] min-[1089px]:h-[200px] min-[1248px]:h-[108px]' : 'h-[264px] min-[440px]:h-[180px] sm:h-[220px] md:h-[108px] min-[1089px]:h-[200px] min-[1248px]:h-[108px]'" />
+            <div :class="isSearchOnlyHeader ? 'h-12 md:h-20' : collapseMobileSearch ? 'h-11 min-[769px]:h-[108px] min-[1089px]:h-[200px] min-[1248px]:h-[108px]' : 'h-[264px] min-[440px]:h-[180px] sm:h-[220px] md:h-[108px] min-[1089px]:h-[200px] min-[1248px]:h-[108px]'" />
           </div>
         </div>
       </template>

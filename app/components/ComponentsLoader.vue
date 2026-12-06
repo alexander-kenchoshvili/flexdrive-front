@@ -22,6 +22,7 @@ type RenderedComponent = {
 
 const CONTENT_READY_FALLBACK_MS = 10_000;
 
+const nuxtApp = useNuxtApp();
 const globalStore = useGlobalStore();
 const router = useRouter();
 const { components, isComponentsLoad } = storeToRefs(globalStore);
@@ -29,10 +30,19 @@ const pageLoadingIndicator = useLoadingIndicator();
 
 const renderedComponents = shallowRef<RenderedComponent[]>([]);
 const renderVersion = ref(0);
+// Keep SSR/initial hydration visible. Replacement pages need layout before
+// the router can restore their saved scroll position without flashing the top.
+const contentVisible = ref(!import.meta.client || nuxtApp.isHydrating);
 const mountedComponentKeys = new Set<string>();
 const loaderRef = ref<HTMLElement | null>(null);
 const contentRef = ref<HTMLElement | null>(null);
 const lockedMinHeight = ref<string | null>(null);
+let disposed = false;
+let revealFrame: number | null = null;
+const cancelContentReveal = () => {
+  if (revealFrame !== null) cancelAnimationFrame(revealFrame);
+  revealFrame = null;
+};
 let contentReadyObserver: ResizeObserver | null = null;
 let contentReadyFallbackTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -53,6 +63,8 @@ const getAsyncComponent = (name: string) => {
 };
 
 const initComponents = () => {
+  cancelContentReveal();
+  if (import.meta.client && !nuxtApp.isHydrating) contentVisible.value = false;
   renderVersion.value += 1;
   mountedComponentKeys.clear();
   const nextRenderedComponents: RenderedComponent[] = [];
@@ -98,11 +110,30 @@ const clearContentReadyWait = () => {
 };
 
 const releaseLockedHeight = () => {
+  if (disposed) return;
   clearContentReadyWait();
   lockedMinHeight.value = null;
   // Reused CMS pages do not emit a new Nuxt page:finish event.
   // Signal readiness when replacement content has layout height.
-  markPageReady(router.currentRoute.value.fullPath);
+  const path = router.currentRoute.value.fullPath;
+  const version = renderVersion.value;
+  markPageReady(path);
+  // Router scrollBehavior is waiting on the readiness promise above. Its
+  // promise callbacks apply the saved position before the next paint.
+  cancelContentReveal();
+  if (import.meta.client) {
+    revealFrame = requestAnimationFrame(() => {
+      revealFrame = null;
+      if (disposed || version !== renderVersion.value || !isComponentsLoad.value) return;
+      // CMS data can finish inside middleware before the route is committed.
+      // In that case announce readiness for the committed route before revealing.
+      if (router.currentRoute.value.fullPath !== path) {
+        void releaseHeightWhenContentIsReady();
+        return;
+      }
+      contentVisible.value = true;
+    });
+  }
   pageLoadingIndicator.finish();
 };
 
@@ -110,7 +141,7 @@ const releaseHeightWhenContentIsReady = async () => {
   const version = renderVersion.value;
   pageLoadingIndicator.start();
   await nextTick();
-  if (version !== renderVersion.value || !isComponentsLoad.value) return;
+  if (disposed || version !== renderVersion.value || !isComponentsLoad.value) return;
   clearContentReadyWait();
 
   const element = contentRef.value;
@@ -181,6 +212,7 @@ watch(
     }
 
     if (!isLoaded) {
+      cancelContentReveal();
       clearContentReadyWait();
       await nextTick();
       setLockedHeight(loaderRef.value);
@@ -195,6 +227,8 @@ watch(
 );
 
 onBeforeUnmount(() => {
+  disposed = true;
+  cancelContentReveal();
   clearContentReadyWait();
   pageLoadingIndicator.finish();
 });
@@ -218,6 +252,7 @@ onBeforeUnmount(() => {
         :key="renderVersion"
         ref="contentRef"
         class="components-loader__content"
+        :class="{ 'components-loader__content--preparing': !contentVisible }"
       >
         <component
           v-for="item in renderedComponents"
@@ -243,6 +278,10 @@ onBeforeUnmount(() => {
 
 .components-loader__content {
   position: relative;
+}
+
+.components-loader__content--preparing {
+  visibility: hidden;
 }
 
 .components-fade-leave-active {

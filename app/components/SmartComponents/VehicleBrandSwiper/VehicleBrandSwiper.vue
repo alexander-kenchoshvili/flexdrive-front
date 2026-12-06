@@ -49,6 +49,7 @@ const brands = computed<VehicleBrandItem[]>(() =>
       description: sanitizeText(item.description),
       position: toNumber(item.position, index + 1),
       iconSvg: sanitizeText(item.icon_svg),
+      vehiclePage: item.vehicle_page ?? null,
     }))
     .filter((item) => item.title && item.slug)
     .sort((a, b) =>

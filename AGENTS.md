@@ -1,5 +1,140 @@
 # Project Instructions
 
+## Vehicle Make Page Header Filters And Responsive Layout Refined - 2026-12-06
+
+- Owner chose hiding the entire make/model/year/category header strip on make
+  pages, keeping part/OEM/VIN search. Header's existing catalog search-only mode
+  now also matches /vehicles/{positive-id}-{make}; compact input, mobile relocation
+  and SSR fallback use the same policy. All12 make pages covered; home, catalog,
+  model catalog and unrelated routes keep their prior behavior. No API/filter,
+  backend/DB/SEO change or browser/server/push/deploy action.
+- Prior owner-reviewed responsive refinements: model headings use upper. Cards
+  stack image above text through480px and at640–1023px (20px grid gaps there).
+  Other widths retain horizontal cards; horizontal photos fill slots through
+  1400px, with centered crop; wider photos remain contained/left-aligned. One/model
+  image upload unchanged; actual converter still produces opaque white WebP.
+- Make header through768px: title20/24, centered56px logo/title, teaser hidden,
+  all-parts button followed by full-width counts. Above768: title24/28,64px logo,
+  centered identity/button, teaser20px/count16px line heights, reduced spacing.
+- Header route/actual search-render tests10 pass; scoped ESLint/whitespace pass.
+  Seven make-page SSR tests also pass after visual edits. Browser visual checks
+  are owner-provided; tests do not establish rendered layout across all widths.
+
+## CMS Back Navigation Hero Flash Fixed In Code - 2026-12-06
+
+- Owner saw homepage hero briefly before saved brand-section scroll on browser
+  Back from a make page. ComponentsLoader previously began enter fade before
+  async sections/layout readiness and the router's readiness-aware restoration.
+- Replacement CMS content now retains layout while visibility:hidden until all
+  existing mount/height readiness checks finish, announces ready, then reveals
+  on the next animation frame after router promise callbacks can restore scroll.
+  SSR and initial hydration remain visible via Nuxt isHydrating; no added delay,
+  route/SEO/filter change, cache/backend/DB action or new scroll position store.
+- Reveal frames cancel on replacement/pending/unmount; generation/disposal guards
+  reject stale work. If CMS mounts before route commit, readiness/reveal retry
+  for the committed path. Existing readiness fallback/loading/height lock remain.
+-5 focused tests execute actual loader/router/coordinator code with controlled
+  layout/frames: Back order, delayed section/height, initial SSR/hydration,
+  cancellation, catalog preserve/new-page top and pre-commit timing. Scoped ESLint,
+  strict app vue-tsc and whitespace pass. No browser/server/full build claimed;
+  owner must visually retry local Back. No push/deploy. Context7 confirmed Nuxt4
+  isHydrating and Vue Router readiness-promise/savedPosition patterns.
+
+## All Homepage Makes Share Model Navigation Locally - 2026-12-06
+
+- Owner expanded Subaru's existing flow to the other11 populated homepage brands.
+  Existing VehicleBrandSwiper/Card, VehicleMakeInner/model cards and ProductCatalog
+  context are generic and reused unchanged. Home → make → model → all-years model
+  CMS catalog; exact year remains optional inside catalog. No new filter/UI engine.
+- Paired backend local metadata now covers12 makes/43 models (11 new makes/35 new
+  model pages). Brand vehicle_page links automatically use /vehicles/{id}-{make};
+  model URLs carry their own real make/model context. Empty/unconfigured makes
+  retain the original catalog fallback. Optional one/model photo upload unchanged.
+- Existing frontend source untouched in this extension. Backend29 focused tests
+  pass, and every new local make/model CMS API payload was checked. Original
+  catalog/photos/CMS/Subaru metadata preserved after backup. No new migration,
+  browser/server/production write/push/deploy. New pages remain noindex for local
+  review; eventual production publication/indexing is separate. Supersedes
+  Subaru-only/fallback scope notes below. See paired docs/VEHICLE_MAKE_PAGES.md.
+
+## Subaru Model Pages Replaced Period Cards - 2026-12-06
+
+- Owner chose Home Subaru → make page → one compact card/model → all years of
+  that model in the existing ProductCatalog, with dedicated CMS SEO URL (e.g.
+  /subaru-forester). Existing brand section and shared catalog remain; other
+  makes keep fallback links. Period cards/range-filter additions removed.
+- ProductCatalog consumes typed vehicle_model CMS context. Defaults make/model
+  without query duplication; exact year/category/search/price/sort/pagination
+  stay on model URL; changing/clearing car leaves for normal catalog. Context
+  cannot be replaced by foreign make/model query. Shared breadcrumb/schema.
+- Model base has own CMS SEO/canonical; facets noindex with base canonical;
+  plain pagination self-canonical; site/Page noindex authoritative. Images remain
+  optional one/model admin uploads, stable placeholders and light/dark tokens.
+-45 focused SSR/catalog-router checks, scoped ESLint and strict app vue-tsc pass.
+  Paired backend local pages0093 applied after backup;8 Subaru model pages
+  prepared, all noindex for review. Products/fitments/photos unchanged. No server/
+  browser/full build/production/push/deploy. Owner local review next. Eventual
+  BOTH repos +backend0090–0093/reviewed production CMS metadata required. See
+  paired backend docs/VEHICLE_MAKE_PAGES.md; supersedes period notes below.
+
+## Subaru Published Production Year Coverage Corrected - 2026-12-06
+
+- Owner required all published production Subaru years, with no other-make work.
+  Backend inspected1230 production products/1234 fitments READ ONLY and prepared
+  28 local curated/inventory coverage periods, including Forester2008–2012.
+- Subaru backend adds stable string-ID fallback cards for uncovered real inventory
+  years or new populated Subaru models. VehicleModelCardData.id now number|string;
+  no layout/filter/router changes in this follow-up. Strict app vue-tsc passes.
+- Local27 visible cards because Outback2026 production data is absent locally;
+  configuration exists, counts remain actual local counts. No product sync/fake
+  inventory, production write, indexing, migration, browser/server/push/deploy.
+  Backend30 focused checks pass; prior43 SSR/router checks remain baseline.
+  Details: backend docs/VEHICLE_MAKE_PAGES.md and reviewed periods configuration.
+
+
+## Compact Curated Model Period Cards Prepared - 2026-12-06
+
+- Owner rejected large cards/year dropdown and explicitly chose the original
+  compact horizontal model+period mockup, allowing careful backend/range changes.
+  Cards now show a per-period photo slot, model, year badge/count and one clickable
+  catalog link; no dropdown.3 desktop columns,2 tablet,1 mobile; no sourced/generated
+  photos. Optional period-specific admin image avoids reusing one generation photo.
+- Catalog adds year_from/year_to route/API state, open-end supported. Search,
+  categories, price, sort, pagination and Back preserve ranges. Explicit car/year
+  changes clear the range; exact-year behavior stays. Range compatibility is
+  honestly labelled as a period subset, with a concrete-year refinement hint.
+- Backend pages0092 creates curated non-overlapping period rows; local migration
+  and23 Subaru navigation groups prepared, no fitment data changes, noindex stays.
+  Periods are curated navigation data, not inferred vehicle generations or a
+  claim that every part fits every year. Model/year indexed pages remain later.
+-43 frontend SSR/router checks and28 focused backend/canonical/API checks pass;
+  strict app vue-tsc/scoped ESLint/drift/whitespace pass. Broader old CatalogAPITests
+  fixtures hit a preexisting missing internal_sku constraint; one reproduced with
+  HEAD modules, not changed. No browser/server/full build/production/push/deploy.
+  Upload via Vehicle Models -> model periods -> photo. Backend docs/VEHICLE_MAKE_PAGES.md.
+
+
+## Vehicle Make Inner Page Prepared Locally - 2026-12-06
+
+- Owner approved frontend after backend stage and requested empty photo slots;
+  no photo sourcing/image generation. New VehicleMakeInner with parts/model card
+  follows CMS loader. Server-rendered model links and shared visible/JSON-LD
+  breadcrumbs; responsive grid/compact mobile rows, existing light/dark tokens.
+- Existing VehicleBrandSwiper adopts a published matching vehicle_page URL;
+  other brands retain catalog fallback. Model cards select one actual available
+  year (gaps preserved), then use existing make/model/year catalog queries. No
+  range filter, duplicated catalog, homepage section move or new model SEO page.
+- Backend optional VehicleModelImage supports admin uploads from Vehicle Models
+  inline,960x640 WebP; image_url optional/null with stable placeholder/error slot.
+  Local pages0091 applied and /vehicles/143-subaru enabled for review; noindex
+  stays on. No production change, final image upload, push or deployment.
+-6 real Vue SSR/navigation checks, scoped ESLint and strict app vue-tsc pass.
+  Backend23 focused checks pass with sockets blocked; drift/whitespace clean.
+  No browser/server/full-build or actual mobile visual claim; owner local review
+  next. Context7 verified NuxtLink SSR/query and useHead patterns. Further model/
+  year SEO pages remain a later stage. Backend docs/VEHICLE_MAKE_PAGES.md has scope.
+
+
 ## Private Checkout Support Phone Visibility Corrected - 2026-12-05
 
 - Owner screenshot showed the phone label but no value after the backend contact

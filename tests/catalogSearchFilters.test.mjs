@@ -41,7 +41,7 @@ async function catalog(t, location, facets = {}, options = {}) {
   const stops = [];
   const unmountCallbacks = [];
   const globals = {
-    ...vue, defineProps: () => ({}), useRoute: () => new Proxy({}, { get: (_, key) => router.currentRoute.value[key] }), useRouter: () => router,
+    ...vue, defineProps: () => ({ data: options.data }), useRoute: () => new Proxy({}, { get: (_, key) => router.currentRoute.value[key] }), useRouter: () => router,
     useRuntimeConfig: () => ({ public: {} }), useSiteSettings: () => ({}),
     watch: (...args) => { const stop = vue.watch(...args); stops.push(stop); return stop; },
     onMounted() {}, onBeforeUnmount: (callback) => unmountCallbacks.push(callback), useHead() {}, useSeoMeta() {},
@@ -52,7 +52,7 @@ async function catalog(t, location, facets = {}, options = {}) {
   const { descriptor } = parse(readFileSync(new URL("../app/components/SmartComponents/ProductCatalog/ProductCatalog.vue", import.meta.url), "utf8"));
   const output = ts.transpileModule(descriptor.scriptSetup.content.replaceAll("import.meta.client", String(Boolean(options.client))), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  const controls = await new AsyncFunction("require", "exports", ...Object.keys(globals), `${output}\nreturn { handleRemoveSearch, handleRemoveActiveFilter, buildParamsFromControls, buildRouteQueryFromControls, buildRoutePathFromControls, selectedCategoryLabel, setSelectedCategorySlugs, selectedSort, handleMobileFilterApply, handleResetFilters, loadCategories, activeFilterChips, hasActiveMobileSheetControls, vehicleMakesResponse, vehicleMakesPending, vehicleMakesError, vehicleMakesRequest, handleDesktopVehicleMakeUpdate, handleDesktopVehicleModelUpdate, handleDesktopVehicleYearUpdate, handleDraftVehicleMakeUpdate, handleDraftVehicleModelUpdate, handleDraftVehicleYearUpdate, draftVehicle, loadVehicleOptionsForDraft, vehicleModelsResponse, vehicleYearsResponse, vehicleOptionsError, desktopFiltersDisabled };`)(
+  const controls = await new AsyncFunction("require", "exports", ...Object.keys(globals), `${output}\nreturn { title, breadcrumbItems, handleRemoveSearch, handleRemoveActiveFilter, buildParamsFromControls, buildRouteQueryFromControls, buildRoutePathFromControls, selectedCategoryLabel, setSelectedCategorySlugs, selectedSort, handleMobileFilterApply, handleResetFilters, loadCategories, activeFilterChips, hasActiveMobileSheetControls, vehicleMakesResponse, vehicleMakesPending, vehicleMakesError, vehicleMakesRequest, handleDesktopVehicleMakeUpdate, handleDesktopVehicleModelUpdate, handleDesktopVehicleYearUpdate, handleDraftVehicleMakeUpdate, handleDraftVehicleModelUpdate, handleDraftVehicleYearUpdate, draftVehicle, loadVehicleOptionsForDraft, vehicleModelsResponse, vehicleYearsResponse, vehicleOptionsError, desktopFiltersDisabled };`)(
     (name) => mocks[name] ?? (name.endsWith(".vue") ? {} : require(name)), {}, ...Object.values(globals),
   );
   return { ...controls, requests, categoryRequests, router, useSearchText, unmount: () => unmountCallbacks.forEach((callback) => callback()) };
@@ -431,4 +431,56 @@ test("removing the vehicle chip preserves the word, category and refinement filt
   await c.handleRemoveActiveFilter("vehicle"); await vue.nextTick();
   assert.deepEqual(c.router.currentRoute.value.query, { q: "კაპოტი", categories: "lights", brand: "tyc" });
   assert.equal(c.useSearchText().value, "კაპოტი");
+});
+
+
+const modelData = { title: "Subaru Forester-ის ავტონაწილები", vehicle_model: {
+  url: "/subaru-forester", make: { id: 1, name: "Subaru", slug: "subaru" },
+  model: { id: 2, name: "Forester", slug: "forester" },
+  breadcrumbs: [{ name: "მთავარი", url: "/" }, { name: "კატალოგი", url: "/catalog" },
+    { name: "Subaru", url: "/vehicles/143-subaru" }, { name: "Subaru Forester", url: "/subaru-forester" }],
+} };
+
+test("model CMS page requests all years through the original catalog API without query defaults", async (t) => {
+  const c = await catalog(t, "/subaru-forester", {}, { data: modelData });
+  assert.deepEqual(c.requests[0], { page: 1, page_size: 15, make: "subaru", model: "forester" });
+  assert.deepEqual(c.buildRouteQueryFromControls(1), {});
+  assert.equal(c.buildRoutePathFromControls(), "/subaru-forester");
+  assert.equal(c.title.value, modelData.title);
+  assert.deepEqual(c.breadcrumbItems.value.map((b) => b.label), modelData.vehicle_model.breadcrumbs.map((b) => b.name));
+});
+
+test("model CMS page preserves its route with exact year, search, category, price, sort and pagination", async (t) => {
+  const c = await catalog(t, "/subaru-forester?year=2008&q=mirror&category=lights&min_price=50", {}, { data: modelData });
+  assert.deepEqual(c.requests[0], { page: 1, page_size: 15, make: "subaru", model: "forester", year: 2008, q: "mirror", category: "lights", min_price: 50 });
+  c.selectedSort.value = "price_asc";
+  assert.deepEqual(c.buildRouteQueryFromControls(2), { year: "2008", q: "mirror", category: "lights", min_price: "50", ordering: "price_asc", page: "2" });
+  assert.equal(c.buildRoutePathFromControls(), "/subaru-forester");
+  await c.handleDesktopVehicleYearUpdate("2020");
+  await vue.nextTick();
+  assert.equal(c.router.currentRoute.value.path, "/subaru-forester");
+  assert.equal(c.buildParamsFromControls().year, 2020);
+  const returned = new Promise((resolve) => { const stop = c.router.afterEach(() => { stop(); resolve(); }); });
+  c.router.back(); await returned; await vue.nextTick();
+  assert.equal(c.buildParamsFromControls().year, 2008);
+});
+
+test("changing model or removing vehicle leaves its model page with correct existing catalog filters", async (t) => {
+  const c = await catalog(t, "/subaru-forester?q=mirror&categories=lights&year=2008", {}, { data: modelData });
+  await c.handleDesktopVehicleModelUpdate("outback"); await vue.nextTick();
+  assert.equal(c.router.currentRoute.value.path, "/catalog");
+  assert.equal(c.buildParamsFromControls().model, "outback");
+  assert.equal(c.buildParamsFromControls().year, undefined);
+  assert.equal(c.router.currentRoute.value.query.q, "mirror");
+  const other = await catalog(t, "/subaru-forester?q=mirror&categories=lights", {}, { data: modelData });
+  await other.handleRemoveActiveFilter("vehicle"); await vue.nextTick();
+  assert.equal(other.router.currentRoute.value.path, "/catalog");
+  assert.equal(other.buildParamsFromControls().make, undefined);
+  assert.equal(other.buildParamsFromControls().categories, "lights");
+});
+
+test("foreign vehicle query cannot turn a Forester SEO page into an Outback page", async (t) => {
+  const c = await catalog(t, "/subaru-forester?make=toyota&model=outback", {}, { data: modelData });
+  assert.equal(c.requests[0].make, "subaru");
+  assert.equal(c.requests[0].model, "forester");
 });

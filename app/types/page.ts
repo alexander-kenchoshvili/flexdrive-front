@@ -33,6 +33,38 @@ export interface CatalogCategoryLink {
   slug: string;
 }
 
+export interface VehiclePageLink {
+  url: string;
+  make_slug: string;
+}
+
+export interface VehicleModelCardData {
+  id: number | string;
+  name: string;
+  slug: string;
+  years?: number[];
+  product_count: number;
+  image_url?: string | null;
+  catalog_url: string;
+  url?: string | null;
+}
+
+export interface VehicleModelCatalogContext {
+  url: string;
+  make: { id: number; name: string; slug: string };
+  model: { id: number; name: string; slug: string };
+  breadcrumbs: Array<{ name: string; url: string }>;
+}
+
+export interface VehicleMakePageData {
+  make: { id: number; name: string; slug: string };
+  url: string;
+  catalog_url: string;
+  models: VehicleModelCardData[];
+  product_count: number;
+  breadcrumbs: Array<{ name: string; url: string }>;
+}
+
 export interface ContentItemData {
   id: number;
   title: string | null;
@@ -49,6 +81,8 @@ export interface ContentItemData {
   updated_at?: string | null;
   blog_meta?: BlogMetaData | null;
   related_posts?: ContentItemData[] | null;
+  vehicle_page?: VehiclePageLink | null;
+  vehicle?: VehicleMakePageData | null;
 }
 
 export interface ContentData {
@@ -59,6 +93,7 @@ export interface ContentData {
 }
 
 export interface SmartComponentData {
+  vehicle_model?: VehicleModelCatalogContext | null;
   title?: string | null;
   subtitle?: string | null;
   buttonText?: string | null;
