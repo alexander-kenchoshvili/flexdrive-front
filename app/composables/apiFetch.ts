@@ -1,4 +1,5 @@
 import { useAsyncData } from "#app";
+import { hash } from "ohash";
 import { useTokenRefreshHandler } from "./useTokenRefreshHandler";
 import { useAuth } from "./useAuth";
 import { buildSecureFetchOptions } from "./secureFetch";
@@ -48,7 +49,8 @@ export const apiFetchRaw = <T>(url: string, options: Record<string, any> = {}) =
 };
 
 export const apiFetch = <T>(url: string, options: Record<string, any> = {}) => {
-  const key = `${url}-${JSON.stringify(options.body)}`;
+  // Preserve the request identity without URL-shaped keys in the SSR payload.
+  const key = `api-data:${hash(`${url}-${JSON.stringify(options.body)}`)}`;
   return useAsyncData<T, unknown, T, never[], null>(
     key,
     () => performApiFetch<T>(url, options),
