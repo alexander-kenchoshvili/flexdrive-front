@@ -10,6 +10,7 @@ export type CatalogSort =
   | "name_desc";
 
 export interface CatalogListParams {
+  part?: string;
   page?: number;
   page_size?: number;
   q?: string;
@@ -124,6 +125,7 @@ export interface CatalogFacets {
 }
 
 export interface CatalogListResponse {
+  part_name?: string | null;
   count: number;
   next: string | null;
   previous: string | null;

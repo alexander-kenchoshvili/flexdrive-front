@@ -103,3 +103,27 @@ test("dedicated product/private routes keep skipCmsLoader behavior and do not ca
     assert.equal(c.redirects.length, 0);
   }
 });
+
+
+test("derived vehicle-part paths use the existing CMS contract and malformed paths stay 404", async () => {
+  const c = context();
+  const path = "/parts/subaru/forester/2010/headlight-0123456789ab";
+  await c.store.initPage(path);
+  assert.deepEqual(c.calls[0].options.body, { catalog_path: path });
+  assert.equal(c.store.isSingleView, false);
+  for (const bad of ["/parts/subaru/forester/1800/headlight", "/parts/subaru/forester/2010/headlight/extra"]) {
+    const invalid = context();
+    await assert.rejects(invalid.store.initPage(bad), (error) => error.statusCode === 404);
+    assert.equal(invalid.calls.length, 0);
+  }
+});
+
+test("derived listing base and pagination can index, but price/order/search queries remain noindex", () => {
+  const policy = execute("app/utils/cmsCollectionSeo.ts", {}, { "~/utils/seoIndexing": indexing, "~/utils/routePaths": paths });
+  const path = "/parts/subaru/forester/2010/headlight-0123456789ab";
+  assert.deepEqual(policy.resolveCmsCollectionSeoPolicy(path, {}, true), { canonicalPath: path, robots: "index, follow" });
+  assert.deepEqual(policy.resolveCmsCollectionSeoPolicy(path, { page: "2" }, true), { canonicalPath: `${path}?page=2`, robots: "index, follow" });
+  for (const query of [{ min_price: "50" }, { ordering: "price_asc" }, { q: "arbitrary" }, { year: "2011" }]) {
+    assert.deepEqual(policy.resolveCmsCollectionSeoPolicy(path, query, true), { canonicalPath: path, robots: "noindex, follow" });
+  }
+});

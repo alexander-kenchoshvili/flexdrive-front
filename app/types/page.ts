@@ -50,6 +50,10 @@ export interface VehicleModelCardData {
 }
 
 export interface VehicleModelCatalogContext {
+  year?: number | null;
+  part?: string;
+  part_name?: string;
+  category?: string;
   url: string;
   make: { id: number; name: string; slug: string };
   model: { id: number; name: string; slug: string };

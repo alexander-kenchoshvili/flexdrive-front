@@ -11,7 +11,7 @@ import {
   normalizePageLoadError,
 } from "~/utils/httpError";
 import { normalizeSeoPath } from "~/utils/seoIndexing";
-import { getCatalogCategorySlugFromPath, parseSingleViewPath } from "~/utils/routePaths";
+import { getCatalogCategorySlugFromPath, isCatalogLandingPath, parseSingleViewPath } from "~/utils/routePaths";
 import { useMenu } from "./useMenu";
 
 const hasRenderableComponents = (
@@ -57,7 +57,7 @@ export const useGlobalStore = defineStore("global", {
       this.menuCurrent = menuStore.findMenuBySlug(slug);
     },
 
-    async fetchPageData(slug: string) {
+    async fetchPageData(slug: string, body?: Record<string, string>) {
       this.setCurrentMenu(slug);
 
       try {
@@ -65,7 +65,7 @@ export const useGlobalStore = defineStore("global", {
           "/pages/getCurrentContent/",
           {
             method: "POST",
-            body: { slug },
+            body: body || { slug },
           },
         );
 
@@ -85,7 +85,7 @@ export const useGlobalStore = defineStore("global", {
 
         this.components = data.secondary ?? {};
         this.pageSeo = data.seo || null;
-        this.canonicalPath = null;
+        this.canonicalPath = data.canonical_path || null;
         this.isComponentsLoad = true;
       } catch (error) {
         this.components = {};
@@ -176,6 +176,12 @@ export const useGlobalStore = defineStore("global", {
           singleView.id,
           singleView.slug,
         );
+        return;
+      }
+
+      if (isCatalogLandingPath(normalizedPath)) {
+        this.isSingleView = false;
+        await this.fetchPageData("catalog", { catalog_path: normalizedPath });
         return;
       }
 

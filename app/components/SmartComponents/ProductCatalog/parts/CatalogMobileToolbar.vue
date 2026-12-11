@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { AdjustmentsHorizontalIcon, XMarkIcon } from "@heroicons/vue/24/outline";
 
-type ActiveFilterKey = "vehicle" | "category" | "brand" | "placement" | "side" | "price" | "in_stock" | "on_sale";
+type ActiveFilterKey = "part" | "vehicle" | "category" | "brand" | "placement" | "side" | "price" | "in_stock" | "on_sale";
 type ActiveFilter = { key: ActiveFilterKey; label: string; value?: string };
 
 const props = withDefaults(

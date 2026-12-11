@@ -1,5 +1,26 @@
 # Project Instructions
 
+## Derived Vehicle Year Part Catalog Pages Prepared Locally - 2026-12-11
+
+- Owner requested indexable make/model/year/part-name result listings; no price,
+  arbitrary query or ordering indexing. Backend derives finite populated /parts/
+  paths from real published names and inclusive fitments; standard CMS response
+  carries ProductCatalog + vehicle_model with optional year/part/category defaults.
+- Normal store accepts only the dedicated path grammar via catalog_path POST.
+  ProductCatalog uses existing APIs/filters, adds exact part group and removable
+  part chip, preserves fixed landing defaults on pagination/refinements, leaves
+  for normal catalog when base year/part/category/vehicle is changed or cleared.
+- Owner rejected visual part/year link blocks: removed component and API payload
+  entirely, with no CSS-hidden links. Existing catalog layout is preserved; sitemap
+  still discovers eligible pages, with reduced contextual internal linking.
+  Base CMS metadata/canonical/breadcrumbs and existing indexing/environment gates
+  apply; price/order/search query refinements remain noindex. No global scroll,
+  loader, route key, header, hero, media, provider or environment change.
+- Owner reviews local UI; no browser/server/push/deploy or production write.
+  Backend-first then frontend rollout, no migration. See paired backend
+  docs/CATALOG_COLLECTION_PAGES.md. Google inclusion/ranking is not established.
+
+
 ## Financing Landing And Product Price Notice Prepared Locally - 2026-12-06
 
 - Owner requested dedicated financing page, payment-methods information/SEO and

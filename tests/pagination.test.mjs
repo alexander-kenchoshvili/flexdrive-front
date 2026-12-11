@@ -88,7 +88,7 @@ test("mobile and desktop share deterministic SSR markup with three/five numbered
   assert.match(source("app/components/common/AppPagination.vue"), /@media \(max-width: 640px\)/);
 });
 
-async function renderListing(path, componentPath, kind) {
+async function renderListing(path, componentPath, kind, options = {}) {
   const router = await routerAt(path);
   const calls = [];
   const catalogResponse = { count: 45, results: [], total_pages: 3, page_size: 15, facets: {} };
@@ -119,7 +119,7 @@ async function renderListing(path, componentPath, kind) {
     "~/utils/publicPageError": publicErrors,
     "~/utils/routePaths": paths, "~/utils/cmsCollectionSeo": seo, "~/utils/structuredData": structured,
   });
-  const app = vue.createSSRApp({ render: () => vue.h(listing) });
+  const app = vue.createSSRApp({ render: () => vue.h(listing, { data: options.data }) });
   app.use(router).component("NuxtLink", RouterLink);
   app.component("Icon", { render: () => null });
   const html = await renderToString(app);
@@ -250,4 +250,26 @@ test("pagination navigation scroll notification applies only after successful or
   finish();
   await pending;
   assert.deepEqual(events, [["navigate"]]);
+});
+
+
+test("derived model/year/part SSR preserves heading and pagination without extra link blocks", async () => {
+  const path = "/parts/subaru/forester/2010/headlight-0123456789ab";
+  const data = { title: "Subaru Forester 2010 — წინა ფარი", vehicle_model: {
+    url: path, make: { id: 1, name: "Subaru", slug: "subaru" }, model: { id: 2, name: "Forester", slug: "forester" },
+    year: 2010, part: "headlight-0123456789ab", part_name: "წინა ფარი", category: "lights",
+    breadcrumbs: [{ name: "მთავარი", url: "/" }, { name: "Subaru Forester 2010 — წინა ფარი", url: path }],
+  } };
+  const { html, calls } = await renderListing(path, "app/components/SmartComponents/ProductCatalog/ProductCatalog.vue", "catalog", {
+    data,
+  });
+  assert.equal(calls[0].year, 2010);
+  assert.equal(calls[0].part, "headlight-0123456789ab");
+  assert.match(html, /<h1[^>]*>Subaru Forester 2010 — წინა ფარი<\/h1>/);
+  assert.doesNotMatch(html, /ნაწილების მიხედვით|გამოშვების წლის მიხედვით/);
+  const next = rawLinks(html).find((link) => /rel="next"/.test(link.attrs));
+  assert.equal(urlFor(next).pathname, path);
+  assert.equal(urlFor(next).searchParams.get("page"), "2");
+  assert.equal(urlFor(next).searchParams.has("year"), false);
+  assert.equal(urlFor(next).searchParams.has("part"), false);
 });

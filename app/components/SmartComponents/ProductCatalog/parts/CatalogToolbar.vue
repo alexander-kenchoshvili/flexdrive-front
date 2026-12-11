@@ -8,6 +8,7 @@ type CatalogSortOption = {
   disabled?: boolean;
 };
 type CatalogActiveFilterKey =
+  | "part"
   | "vehicle"
   | "category"
   | "brand"

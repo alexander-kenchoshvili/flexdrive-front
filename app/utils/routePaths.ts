@@ -83,3 +83,7 @@ export const getCatalogCategorySlugFromPath = (path: string) => {
 
 export const isCatalogCategoryPath = (path: string) =>
   Boolean(getCatalogCategorySlugFromPath(path));
+
+// Derived vehicle/part listings use the existing CMS route and ProductCatalog.
+export const isCatalogLandingPath = (path: string) =>
+  /^\/parts\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+\/(?:(?:19\d{2}|20\d{2}|2100)\/)?[^/?#\\]+$/.test(normalizeSeoPath(path));

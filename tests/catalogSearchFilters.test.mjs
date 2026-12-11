@@ -18,6 +18,8 @@ async function catalog(t, location, facets = {}, options = {}) {
   const response = { count: 0, results: [], total_pages: 1, page_size: 15, facets };
   const categories = [{ id: 1, slug: "lights", name: "ფარები", product_count: 3 }, { id: 2, slug: "mirrors", name: "სარკეები", product_count: 4 }];
   const api = {
+    getCatalogCategory: async (slug) => ({ data: vue.ref(categories.find((item) => item.slug === slug)), error: vue.ref(null) }),
+    getCatalogCategoryRaw: async (slug) => categories.find((item) => item.slug === slug),
     getCatalogProducts: async (params) => { requests.push(params); return { data: vue.ref(response), error: vue.ref(null) }; },
     getCatalogProductsRaw: async (params) => { requests.push(params); return options.getCatalogProductsRaw ? options.getCatalogProductsRaw(params) : response; },
     getCatalogCategories: async (includeEmpty = false) => { categoryRequests.push(includeEmpty); return { data: vue.ref(categories), error: vue.ref(null) }; },
@@ -483,4 +485,38 @@ test("foreign vehicle query cannot turn a Forester SEO page into an Outback page
   const c = await catalog(t, "/subaru-forester?make=toyota&model=outback", {}, { data: modelData });
   assert.equal(c.requests[0].make, "subaru");
   assert.equal(c.requests[0].model, "forester");
+});
+
+
+const partLanding = { title: "Subaru Forester 2010 — წინა ფარი", vehicle_model: {
+  url: "/parts/subaru/forester/2010/headlight-0123456789ab",
+  make: { id: 1, name: "Subaru", slug: "subaru" }, model: { id: 2, name: "Forester", slug: "forester" },
+  year: 2010, part: "headlight-0123456789ab", part_name: "წინა ფარი", category: "lights",
+  breadcrumbs: [{ name: "მთავარი", url: "/" }, { name: "Subaru Forester 2010 — წინა ფარი", url: "/parts/subaru/forester/2010/headlight-0123456789ab" }],
+} };
+
+test("derived part landing sends real default make/model/year/category/part and keeps pagination on its canonical path", async (t) => {
+  const c = await catalog(t, partLanding.vehicle_model.url, {}, { data: partLanding });
+  assert.deepEqual(c.requests[0], { page: 1, page_size: 15, make: "subaru", model: "forester", year: 2010, category: "lights", part: "headlight-0123456789ab" });
+  assert.equal(c.title.value, partLanding.title);
+  assert.equal(c.buildRoutePathFromControls(), partLanding.vehicle_model.url);
+  assert.deepEqual(c.buildRouteQueryFromControls(2), { page: "2" });
+  c.selectedSort.value = "price_asc";
+  assert.deepEqual(c.buildRouteQueryFromControls(2), { ordering: "price_asc", page: "2" });
+  assert.ok(c.activeFilterChips.value.some((chip) => chip.key === "part" && chip.value === "წინა ფარი"));
+});
+
+test("changing year or removing the part leaves the fixed SEO landing using the existing normal catalog filters", async (t) => {
+  const c = await catalog(t, partLanding.vehicle_model.url, {}, { data: partLanding });
+  await c.handleDesktopVehicleYearUpdate("2013");
+  await vue.nextTick();
+  assert.equal(c.router.currentRoute.value.path, "/catalog/category/lights");
+  assert.equal(c.buildParamsFromControls().year, 2013);
+  assert.equal(c.buildParamsFromControls().part, partLanding.vehicle_model.part);
+  const other = await catalog(t, partLanding.vehicle_model.url, {}, { data: partLanding });
+  await other.handleRemoveActiveFilter("part");
+  await vue.nextTick();
+  assert.equal(other.router.currentRoute.value.path, "/catalog/category/lights");
+  assert.equal(other.buildParamsFromControls().part, undefined);
+  assert.equal(other.buildParamsFromControls().year, 2010);
 });

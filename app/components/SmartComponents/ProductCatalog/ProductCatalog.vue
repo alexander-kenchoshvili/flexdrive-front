@@ -44,6 +44,7 @@ type CatalogSortOption = {
   disabled?: boolean;
 };
 type CatalogActiveFilterKey =
+  | "part"
   | "vehicle"
   | "category"
   | "brand"
@@ -148,6 +149,8 @@ const searchDraft = useCatalogSearchText();
 const selectedCategoryId = ref<number | null>(null);
 const selectedCategorySlug = ref<string | null>(null);
 const selectedCategorySlugs = ref<string[]>([]);
+const selectedPart = ref("");
+const selectedPartLabel = computed(() => (modelContext.value?.part === selectedPart.value ? modelContext.value?.part_name : undefined) || productsResponse.value?.part_name || "არჩეული ნაწილი");
 const selectedBrand = ref("");
 const selectedPlacement = ref("");
 const selectedSide = ref("");
@@ -423,6 +426,7 @@ const hasActiveFilterSelection = computed(
     selectedCategoryId.value !== null ||
     selectedCategorySlugs.value.length > 0 ||
     hasActiveVehicleFilter.value ||
+    Boolean(selectedPart.value) ||
     Boolean(selectedBrand.value) ||
     Boolean(selectedPlacement.value) ||
     Boolean(selectedSide.value) ||
@@ -518,6 +522,7 @@ const mappedSideOptions = computed<CatalogFacetOption[]>(() =>
 );
 const activeFilterChips = computed<CatalogActiveFilter[]>(() => {
   const chips: CatalogActiveFilter[] = [];
+  if (selectedPart.value) chips.push({ key: "part", label: "ნაწილი", value: selectedPartLabel.value });
 
   if (selectedVehicleLabel.value) {
     chips.push({
@@ -677,7 +682,7 @@ const readVehicleSelectionFromQuery = (
   normalizeVehicleSelection({
     make: onModelPage.value ? modelContext.value!.make.slug : toCleanQueryString(firstQueryValue(query.make)),
     model: onModelPage.value ? modelContext.value!.model.slug : toCleanQueryString(firstQueryValue(query.model)),
-    year: toYearString(firstQueryValue(query.year)),
+    year: toYearString(firstQueryValue(query.year) || (onModelPage.value && modelContext.value?.year ? String(modelContext.value.year) : undefined)),
     engine: toCleanQueryString(firstQueryValue(query.engine)),
   });
 const hasVehicleRouteChanged = (query: LocationQuery) => {
@@ -733,7 +738,7 @@ const syncSelectedCategoryFromRoute = (query: LocationQuery) => {
   const categorySlugFromPath = getCatalogCategorySlugFromPath(
     route.path || "/",
   );
-  const categoryQueryValue = firstQueryValue(query.category);
+  const categoryQueryValue = firstQueryValue(query.category) || (onModelPage.value ? modelContext.value?.category : undefined);
   selectedCategorySlugs.value = categorySlugFromPath ? [] : [...new Set((firstQueryValue(query.categories) || "").split(",").filter(Boolean))];
   if (selectedCategorySlugs.value.length) {
     selectedCategoryId.value = null;
@@ -771,6 +776,7 @@ const syncControlsFromRoute = (
   query: LocationQuery,
   options?: { syncVehicleDraft?: boolean },
 ) => {
+  selectedPart.value = (onModelPage.value ? modelContext.value?.part : undefined) || firstQueryValue(query.part) || "";
   searchQuery.value = firstQueryValue(query.q) || "";
   selectedSort.value = toSortValue(firstQueryValue(query.ordering));
   minPrice.value = toNumericString(firstQueryValue(query.min_price));
@@ -815,6 +821,8 @@ const buildParamsFromControls = (): CatalogListParams => {
     page: currentPage.value,
     page_size: PAGE_SIZE,
   };
+
+  if (selectedPart.value) params.part = selectedPart.value;
 
   if (normalizedSearchQuery.value) {
     params.q = normalizedSearchQuery.value;
@@ -884,10 +892,14 @@ const buildParamsFromControls = (): CatalogListParams => {
 
 const keepsModelPage = () => Boolean(onModelPage.value && modelContext.value
   && selectedVehicleMake.value === modelContext.value.make.slug
-  && selectedVehicleModel.value === modelContext.value.model.slug);
+  && selectedVehicleModel.value === modelContext.value.model.slug
+  && (!modelContext.value.year || selectedVehicleYear.value === String(modelContext.value.year))
+  && (!modelContext.value.part || selectedPart.value === modelContext.value.part)
+  && (!modelContext.value.category || selectedCategorySlug.value === modelContext.value.category));
 
 const buildRouteQueryFromControls = (page: number): Record<string, string> => {
   const query: Record<string, string> = {};
+  if (selectedPart.value) query.part = selectedPart.value;
   if (selectedCategorySlugs.value.length) query.categories = selectedCategorySlugs.value.join(",");
 
   const draftQuery = searchDraft.value.trim();
@@ -954,7 +966,9 @@ const buildRouteQueryFromControls = (page: number): Record<string, string> => {
   if (keepsModelPage()) {
     delete query.make;
     delete query.model;
-    if (selectedCategorySlug.value) query.category = selectedCategorySlug.value;
+    if (selectedCategorySlug.value && selectedCategorySlug.value !== modelContext.value?.category) query.category = selectedCategorySlug.value;
+    if (modelContext.value?.year) delete query.year;
+    if (modelContext.value?.part) delete query.part;
   }
 
   if (page > 1) {
@@ -1345,6 +1359,7 @@ const handleMobileFilterApply = async (value: {
 };
 
 const handleResetFilters = async () => {
+  selectedPart.value = "";
   setSelectedCategoryId(null);
   selectedBrand.value = "";
   selectedPlacement.value = "";
@@ -1360,6 +1375,7 @@ const handleResetFilters = async () => {
 };
 
 const handleClearCatalogState = async () => {
+  selectedPart.value = "";
   searchQuery.value = "";
   searchDraft.value = "";
   selectedSort.value = "recommended";
@@ -1391,6 +1407,8 @@ const handleRemoveActiveFilter = async (key: CatalogActiveFilterKey) => {
     await loadVehicleOptionsForDraft();
   } else if (key === "category") {
     setSelectedCategoryId(null);
+  } else if (key === "part") {
+    selectedPart.value = "";
   } else if (key === "brand") {
     selectedBrand.value = "";
   } else if (key === "placement") {
