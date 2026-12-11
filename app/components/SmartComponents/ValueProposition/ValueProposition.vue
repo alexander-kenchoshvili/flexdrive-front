@@ -125,7 +125,7 @@ const cards = computed<ValuePropositionCardItem[]>(() =>
         </p>
       </div>
 
-      <div class="mt-5 grid gap-3 md:mt-6 lg:gap-4 xl:grid-cols-3">
+      <div class="mt-5 grid gap-3 md:mt-6 lg:grid-cols-3 lg:gap-4">
         <ValuePropositionCard
           v-for="card in cards"
           :key="card.id"

@@ -233,8 +233,8 @@ onBeforeUnmount(() => {
     data-site-header
     class="sticky top-0 z-40 border-b border-header-border bg-header-bg shadow-[0_14px_34px_-24px_var(--shadow-color)]"
   >
-    <div class="container-fluid px-3 py-2 sm:px-4 sm:py-2.5">
-      <div class="flex min-h-[58px] flex-wrap items-center gap-2 sm:gap-3 md:flex-nowrap max-[768px]:!flex-wrap lg:gap-4">
+    <div class="container-fluid px-3 py-1.5 sm:px-4 md:py-2.5">
+      <div class="flex min-h-[48px] flex-wrap items-center gap-2 sm:gap-3 md:min-h-[58px] md:flex-nowrap max-[768px]:!flex-wrap lg:gap-4">
         <NuxtLink
           to="/"
           class="site-logo-link order-1 inline-flex shrink-0 items-center no-underline"
@@ -516,7 +516,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .site-logo-link {
-  min-width: 102px;
+  min-width: 85px;
 }
 
 .site-logo-image {
@@ -525,8 +525,8 @@ onBeforeUnmount(() => {
 }
 
 .site-logo-horizontal {
-  height: 58px;
-  width: 102px;
+  height: 48px;
+  width: 85px;
 }
 
 .mobile-drawer-logo {
@@ -536,12 +536,12 @@ onBeforeUnmount(() => {
 
 @media (min-width: 640px) and (max-width: 767px) {
   .site-logo-link {
-    min-width: 110px;
+    min-width: 88px;
   }
 
   .site-logo-horizontal {
-    height: 62px;
-    width: 110px;
+    height: 50px;
+    width: 88px;
   }
 }
 
@@ -617,12 +617,12 @@ onBeforeUnmount(() => {
 
 @media (max-width: 479px) {
   .site-logo-link {
-    min-width: 94px;
+    min-width: 78px;
   }
 
   .site-logo-horizontal {
-    height: 53px;
-    width: 94px;
+    height: 44px;
+    width: 78px;
   }
 
   .header-action-cluster {
@@ -637,12 +637,12 @@ onBeforeUnmount(() => {
   }
 
   .site-logo-link {
-    min-width: 84px;
+    min-width: 70px;
   }
 
   .site-logo-horizontal {
-    height: 48px;
-    width: 84px;
+    height: 40px;
+    width: 70px;
   }
 
   .header-icon-button {
@@ -658,7 +658,7 @@ onBeforeUnmount(() => {
 
 @media (max-width: 359px) {
   .site-logo-link {
-    min-width: 78px;
+    min-width: 64px;
   }
 
   .site-logo-image {
@@ -667,8 +667,8 @@ onBeforeUnmount(() => {
   }
 
   .site-logo-horizontal {
-    height: 44px;
-    width: 78px;
+    height: 36px;
+    width: 64px;
   }
 
   .header-icon-button {

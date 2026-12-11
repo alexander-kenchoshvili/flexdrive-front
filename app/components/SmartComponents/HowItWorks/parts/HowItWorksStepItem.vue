@@ -4,7 +4,9 @@ import {
   BoltIcon,
   CheckCircleIcon,
   ClipboardDocumentListIcon,
+  ClockIcon,
   HeartIcon,
+  MapPinIcon,
   MagnifyingGlassIcon,
   ShoppingCartIcon,
   UserCircleIcon,
@@ -20,7 +22,9 @@ type HowItWorksStepIcon =
   | "account"
   | "wishlist"
   | "checkout"
-  | "tracking";
+  | "tracking"
+  | "address"
+  | "history";
 
 type HowItWorksItem = {
   id: number;
@@ -44,6 +48,8 @@ const iconMap: Record<HowItWorksStepIcon, Component> = {
   wishlist: HeartIcon,
   checkout: BoltIcon,
   tracking: ArchiveBoxIcon,
+  address: MapPinIcon,
+  history: ClockIcon,
 };
 
 const title = computed(

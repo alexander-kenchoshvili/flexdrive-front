@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Swiper, SwiperSlide } from "swiper/vue";
+import type { Swiper as SwiperInstance } from "swiper";
 import "swiper/css";
 import BaseButton from "~/components/common/BaseButton.vue";
 import { useBlogApi } from "~/composables/blog/useBlogApi";
@@ -40,6 +41,19 @@ const posts = computed<BlogListItem[]>(() => {
   const items = blogResponse.value?.results;
   return Array.isArray(items) ? items.slice(0, 4) : [];
 });
+
+const swiperInstance = ref<SwiperInstance | null>(null);
+const dotCount = ref(1);
+const activeDotIndex = ref(0);
+const updateSwiperDots = (swiper: SwiperInstance) => {
+  dotCount.value = Math.max(1, swiper.snapGrid.length);
+  activeDotIndex.value = Math.min(swiper.snapIndex ?? 0, dotCount.value - 1);
+};
+const handleSwiperInit = (swiper: SwiperInstance) => {
+  swiperInstance.value = swiper;
+  updateSwiperDots(swiper);
+};
+const goToDot = (index: number) => { swiperInstance.value?.slideTo(index); };
 </script>
 
 <template>
@@ -102,18 +116,35 @@ const posts = computed<BlogListItem[]>(() => {
         v-else
         class="mt-8"
         :slides-per-view="1.12"
+        :slides-per-group="1"
         :space-between="12"
+        :grab-cursor="true"
         :watch-overflow="true"
+        @swiper="handleSwiperInit"
+        @snap-index-change="updateSwiperDots"
+        @snap-grid-length-change="updateSwiperDots"
         :breakpoints="{
           640: { slidesPerView: 2, spaceBetween: 14 },
           900: { slidesPerView: 3, spaceBetween: 16 },
-          1200: { slidesPerView: 4, spaceBetween: 16 },
+          1200: { slidesPerView: 3.2, spaceBetween: 16 },
         }"
       >
         <SwiperSlide v-for="post in posts" :key="post.id" class="h-auto">
           <BlogCard :post="post" />
         </SwiperSlide>
       </Swiper>
+      <div v-if="!pending && !error && posts.length && dotCount > 1" class="mt-4 flex justify-center gap-2" role="group" aria-label="ბლოგის სლაიდები">
+        <button
+          v-for="dotIndex in dotCount"
+          :key="dotIndex"
+          type="button"
+          class="h-2 rounded-full transition-[width,background-color] duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-primary"
+          :class="dotIndex - 1 === activeDotIndex ? 'w-6 bg-accent-primary' : 'w-2 bg-border-muted hover:bg-accent-primary/60'"
+          :aria-label="`ბლოგის სლაიდი ${dotIndex}`"
+          :aria-current="dotIndex - 1 === activeDotIndex ? 'true' : undefined"
+          @click="goToDot(dotIndex - 1)"
+        />
+      </div>
     </div>
   </section>
 </template>

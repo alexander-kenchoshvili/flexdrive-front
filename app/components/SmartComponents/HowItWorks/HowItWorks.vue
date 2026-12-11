@@ -13,7 +13,9 @@ type HowItWorksStepIcon =
   | "account"
   | "wishlist"
   | "checkout"
-  | "tracking";
+  | "tracking"
+  | "address"
+  | "history";
 type HowItWorksCardIcon = "guest" | "wishlist" | "address" | "history";
 
 type FlowItem = {
@@ -30,12 +32,12 @@ const props = defineProps<{
 
 const stepIconOrder: Record<FlowKey, HowItWorksStepIcon[]> = {
   guest: ["search", "cart", "details", "confirm"],
-  registered: ["account", "wishlist", "checkout", "tracking"],
+  registered: ["wishlist", "address", "confirm", "history"],
 };
 
 const cardIconOrder: Record<FlowKey, HowItWorksCardIcon[]> = {
   guest: ["guest"],
-  registered: ["wishlist", "address", "history"],
+  registered: ["guest"],
 };
 
 const toNumber = (value: unknown, fallback = 0) => {
@@ -74,7 +76,7 @@ const titleParts = computed(() => splitAutoMateTitleParts(sectionTitle.value));
 
 const tabs = [
   { key: "guest" as FlowKey, label: "სტუმარი" },
-  { key: "registered" as FlowKey, label: "რეგისტრაცია" },
+  { key: "registered" as FlowKey, label: "რეგისტრირებული" },
 ];
 const activeFlow = ref<FlowKey>("guest");
 
@@ -92,11 +94,12 @@ const mappedSteps = computed(() =>
   })),
 );
 
-const cards = computed(() =>
-  items.value
+const cards = computed(() => {
+  const flowCards = items.value
     .filter((item) => item.contentType === `${activeFlow.value}_card`)
-    .sort(byOrder),
-);
+    .sort(byOrder);
+  return activeFlow.value === "registered" ? flowCards.slice(0, 1) : flowCards;
+});
 
 const mappedCards = computed(() =>
   cards.value.map((card, index) => ({
@@ -197,7 +200,7 @@ const activeTabLabel = computed(
                 v-if="mappedSteps.length"
                 class="rounded-full border border-border-default bg-surface px-3 py-1 text-xs font-bold text-text-secondary"
               >
-                {{ mappedSteps.length }} ნაბიჯი
+                {{ mappedSteps.length }} {{ activeFlow === 'registered' ? 'უპირატესობა' : 'ნაბიჯი' }}
               </span>
             </div>
 

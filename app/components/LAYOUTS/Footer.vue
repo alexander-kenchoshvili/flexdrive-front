@@ -237,7 +237,7 @@ const resolveSocialTarget = (item: FooterSocialItem) =>
               :class="{ 'site-contact-phone': item.key === 'phone' }"
             >
               <span
-                class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-footer-border bg-footer-surface text-accent-primary"
+                class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-footer-border bg-footer-surface text-[#b7dd66]"
               >
                 <BaseIcon :name="item.icon" :size="15" />
               </span>

@@ -104,7 +104,17 @@ export interface SmartComponentData {
   [key: string]: unknown;
 }
 
+export interface HeroSlideData {
+  id: number;
+  title: string;
+  subtitle: string;
+  buttonText: string;
+  buttonUrl: string;
+  image: ImageAsset;
+}
+
 export interface HeroSectionData extends SmartComponentData {
+  slides?: HeroSlideData[];
   title: string | null;
   subtitle: string | null;
   buttonText: string | null;
