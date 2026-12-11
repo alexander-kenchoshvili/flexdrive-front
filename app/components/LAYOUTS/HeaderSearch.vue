@@ -176,7 +176,7 @@ let vehicleRequestId = 0;
 let disposed = false;
 const filterError = computed(() => categoriesError.value || makesError.value || vehicleError.value
   ? "ფილტრების ჩატვირთვა ვერ მოხერხდა." : "");
-const categoryOptions = computed(() => categories.value.map((category) => ({ label: category.name, value: category.slug })));
+const categoryOptions = computed(() => categories.value.filter((category) => !category.parent).map((category) => ({ label: category.name, value: category.slug })));
 const makeOptions = computed(() => [{ label: "ყველა მარკა", value: "" }, ...makes.value.map((make) => ({ label: make.name, value: make.slug }))]);
 const modelOptions = computed(() => [{ label: "ყველა მოდელი", value: "" }, ...models.value.map((model) => ({ label: model.name, value: model.slug }))]);
 const yearOptions = computed(() => [{ label: "ყველა წელი", value: "" }, ...[...years.value].reverse().map(({ year }) => ({ label: String(year), value: String(year) }))]);

@@ -3,6 +3,7 @@ import { XMarkIcon } from "@heroicons/vue/24/outline";
 import BaseButton from "~/components/common/BaseButton.vue";
 import BaseInput from "~/components/common/BaseInput.vue";
 import BaseSelect from "~/components/common/BaseSelect.vue";
+import CatalogCategoryTree from "./CatalogCategoryTree.vue";
 import type {
   CatalogFacetBrand,
   CatalogFacetOption,
@@ -298,12 +299,17 @@ const clearDraftFilters = () => {
 };
 
 const selectCategory = (id: number) => {
-  draftSelectedCategoryId.value = id;
+  if (draftSelectedCategorySlugs.value.length) {
+    const category = props.categories.find(item => item.id === id);
+    if (!category) return;
+    const matches = (value: string) => value === category.slug || value === String(id);
+    draftSelectedCategorySlugs.value = draftSelectedCategorySlugs.value.some(matches)
+      ? draftSelectedCategorySlugs.value.filter(value => !matches(value))
+      : [...draftSelectedCategorySlugs.value, category.slug];
+  } else {
+    draftSelectedCategoryId.value = id;
+  }
 };
-
-const isCategorySelected = (category: CatalogFilterCategory) =>
-  draftSelectedCategoryId.value === category.id ||
-  props.selectedCategorySlug === category.slug;
 
 const handleWindowKeydown = (event: KeyboardEvent) => {
   if (event.key === "Escape") {
@@ -479,49 +485,10 @@ onBeforeUnmount(() => {
               <span class="text-xs text-text-muted">{{ categories.length }} არჩევანი</span>
             </div>
 
-            <BaseSelect
-              v-if="selectedCategorySlugs.length || draftSelectedCategorySlugs.length"
-              class="mt-3"
-              :selected-values="draftSelectedCategorySlugs"
-              :options="categories.map((category) => ({ label: category.name, value: category.slug }))"
-              label="არჩეული კატეგორიები"
-              multiple inline-options
-              @update:selected-values="draftSelectedCategorySlugs = $event.map(String)"
-            />
-            <div
-              v-else
-              class="mt-3 flex flex-wrap gap-2"
-              role="radiogroup"
-              aria-label="კატეგორიის ფილტრი"
-            >
-              <button
-                v-for="category in categories"
-                :key="category.id"
-                type="button"
-                role="radio"
-                :aria-checked="isCategorySelected(category)"
-                :disabled="disabled"
-                class="inline-flex min-h-[42px] items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-60"
-                :class="
-                  isCategorySelected(category)
-                    ? 'border-accent-primary bg-accent-primary/10 text-accent-primary'
-                    : 'border-border-default bg-surface text-text-secondary hover:border-accent-primary hover:text-accent-primary'
-                "
-                @click="selectCategory(category.id)"
-              >
-                <span>{{ category.name }}</span>
-                <span
-                  class="rounded-full px-2 py-0.5 text-[11px] font-bold"
-                  :class="
-                    isCategorySelected(category)
-                      ? 'bg-accent-primary/12 text-accent-primary'
-                      : 'bg-surface-2 text-text-muted'
-                  "
-                >
-                  {{ category.count }}
-                </span>
-              </button>
-            </div>
+            <CatalogCategoryTree
+              class="mt-3" :categories="categories"
+              :selected-id="draftSelectedCategoryId" :selected-slugs="draftSelectedCategorySlugs"
+              :disabled="disabled" @select="selectCategory" />
           </section>
 
           <section class="rounded-lg border border-border-default bg-surface-2/55 p-4">

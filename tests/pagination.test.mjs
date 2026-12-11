@@ -95,8 +95,8 @@ async function renderListing(path, componentPath, kind, options = {}) {
   const blogResponse = { count: 27, results: [], total_pages: 3, page_size: 9, facets: {} };
   const api = {
     getCatalogProducts: async (params) => { calls.push(params); return { data: vue.ref(catalogResponse), error: vue.ref(null) }; },
-    getCatalogCategories: async () => ({ data: vue.ref([{ id: 1, slug: "lights", name: "ფარები" }]), error: vue.ref(null) }),
-    getCatalogCategory: async () => ({ data: vue.ref({ id: 1, slug: "lights", name: "ფარები", product_count: 45 }), error: vue.ref(null) }),
+    getCatalogCategories: async () => ({ data: vue.ref(options.categories || [{ id: 1, slug: "lights", name: "ფარები" }]), error: vue.ref(null) }),
+    getCatalogCategory: async () => ({ data: vue.ref(options.category || { id: 1, slug: "lights", name: "ფარები", product_count: 45 }), error: vue.ref(null) }),
     getVehicleMakes: async () => [], getVehicleModels: async () => [], getVehicleYears: async () => [], getVehicleEngines: async () => [],
     fetchBlogPosts: async (params) => { calls.push(params); return blogResponse; },
   };
@@ -107,6 +107,7 @@ async function renderListing(path, componentPath, kind, options = {}) {
     useSiteSettings: () => ({ settings: vue.ref({}) }), useHead() {}, useSeoMeta() {},
   }, {
     "~/components/common/AppPagination.vue": { default: pagination },
+    "~/components/common/AppBreadcrumbs.vue": { default: component("app/components/common/AppBreadcrumbs.vue") },
     "@vueuse/core": { useMediaQuery: () => vue.ref(false), watchDebounced() {} },
     pinia: { storeToRefs: (store) => store },
     "~/composables/useIndexingPolicy": { useIndexingPolicy: () => ({ robots: vue.ref("noindex, nofollow") }) },
@@ -272,4 +273,113 @@ test("derived model/year/part SSR preserves heading and pagination without extra
   assert.equal(urlFor(next).searchParams.get("page"), "2");
   assert.equal(urlFor(next).searchParams.has("year"), false);
   assert.equal(urlFor(next).searchParams.has("part"), false);
+});
+
+
+test("category SSR retains filter params and ancestry without extra subcategory chips", async () => {
+  const categories = [
+    { id: 31, name: "Exterior", slug: "exterior", parent: null, product_count: 15 },
+    { id: 32, name: "Bumpers", slug: "bumpers", parent: 31, product_count: 7 },
+    { id: 33, name: "Hoods", slug: "hoods", parent: 31, product_count: 8 },
+  ];
+  const { html, calls } = await renderListing("/catalog/category/exterior?make=subaru&model=forester&year=2010&q=part&min_price=10&page=2",
+    "app/components/SmartComponents/ProductCatalog/ProductCatalog.vue", "catalog", { categories, category: categories[0] });
+  assert.doesNotMatch(html, /aria-label="ქვეკატეგორიები"/);
+  assert.equal(calls[0].category, "exterior");
+  assert.equal(calls[0].make, "subaru");
+  assert.equal(calls[0].model, "forester");
+  assert.equal(calls[0].year, 2010);
+  assert.equal(calls[0].q, "part");
+  assert.equal(calls[0].min_price, 10);
+  const child = { ...categories[1], ancestors: [{ id: 31, name: "Exterior", slug: "exterior", url: "/catalog/category/exterior" }] };
+  const second = await renderListing("/catalog/category/bumpers", "app/components/SmartComponents/ProductCatalog/ProductCatalog.vue", "catalog", { categories, category: child });
+  assert.match(second.html, /Exterior/);
+  assert.ok(rawLinks(second.html).some(link => link.href === "/catalog/category/exterior"));
+});
+
+test("category tree SSR expands selected ancestry and does not duplicate the selected leaf", async () => {
+  const tree = component("app/components/SmartComponents/ProductCatalog/parts/CatalogCategoryTree.vue");
+  const app = vue.createSSRApp({ render: () => vue.h(tree, { categories: [
+    { id: 1, parent: null, slug: "root", name: "Exterior root", count: 12 },
+    { id: 2, parent: 1, slug: "child", name: "Only child", count: 12 },
+  ], selectedId: 2 }) });
+  app.component("CatalogCategoryTree", tree);
+  const html = await renderToString(app);
+  assert.match(html, /<details open/);
+  assert.equal((html.match(/Only child/g) || []).length, 1);
+  assert.match(html, /aria-pressed="true"/);
+});
+
+
+const categoryUiRows = [
+  { id: 1, parent: null, slug: "electric", name: "Electrical category", count: 0 },
+  { id: 2, parent: null, slug: "exterior", name: "Exterior category", count: 0 },
+  { id: 3, parent: 2, slug: "bumpers", name: "Bumper category", count: 0 },
+  { id: 4, parent: null, slug: "body", name: "Body category", count: 0 },
+  { id: 5, parent: 4, slug: "mounts", name: "Mount category", count: 0 },
+];
+
+test("desktop and mobile keep the same category tree for path IDs, query selections and cleared zero-count filters", async () => {
+  const tree = component("app/components/SmartComponents/ProductCatalog/parts/CatalogCategoryTree.vue");
+  for (const file of ["CatalogFilters.vue", "CatalogMobileFilterSheet.vue"]) {
+    const filters = component(`app/components/SmartComponents/ProductCatalog/parts/${file}`, {}, {
+      "./CatalogCategoryTree.vue": { default: tree },
+      "@vueuse/core": { useDebounceFn: (callback) => callback },
+    });
+    for (const selection of [{ selectedCategoryId: 1 }, { selectedCategorySlugs: ["electric"] },
+      { selectedCategorySlugs: ["bumpers", "mounts"] }, { selectedCategorySlugs: ["3", "5"] }, {}]) {
+      const app = vue.createSSRApp({ render: () => vue.h(filters, { open: true, categories: categoryUiRows, ...selection }) });
+      app.component("CatalogCategoryTree", tree);
+      const html = await renderToString(app);
+      for (const row of categoryUiRows) assert.equal(html.split(row.name).length - 1, 1, `${file}: ${row.slug}`);
+      assert.doesNotMatch(html, /არჩეული კატეგორიები/);
+      if (selection.selectedCategoryId || selection.selectedCategorySlugs?.length === 1) {
+        assert.equal((html.match(/aria-pressed="true"/g) || []).length, 1);
+      } else if (selection.selectedCategorySlugs?.length === 2) {
+        assert.equal((html.match(/aria-pressed="true"/g) || []).length, 2);
+        assert.equal((html.match(/<details open/g) || []).length, 2);
+      } else {
+        assert.doesNotMatch(html, /aria-pressed="true"/);
+      }
+    }
+  }
+});
+
+function categoryFilterControls(file, selection = {}) {
+  const props = vue.reactive({ categories: categoryUiRows, selectedCategoryId: null, selectedCategorySlug: null,
+    selectedCategorySlugs: [], minPrice: "", maxPrice: "", sort: "recommended", selectedBrand: "", selectedPlacement: "",
+    selectedSide: "", inStock: false, onSale: false, vehicleMake: "", vehicleModel: "", vehicleYear: "", vehicleEngine: "",
+    open: false, ...selection });
+  const events = [];
+  const { descriptor } = parse(source(`app/components/SmartComponents/ProductCatalog/parts/${file}`));
+  const fields = file === "CatalogFilters.vue" ? "toggleCategory" : "selectCategory, draftSelectedCategoryId, draftSelectedCategorySlugs, applyFilters";
+  const result = execute(`${descriptor.scriptSetup.content}\nexports.controls = { ${fields} };`, {
+    ...vue, defineProps: () => props, withDefaults: (values) => values,
+    defineEmits: () => (...args) => events.push(args), onBeforeUnmount() {},
+  }, { "@vueuse/core": { useDebounceFn: (callback) => callback } });
+  return { ...result.controls, props, events };
+}
+
+test("tree selection retains plural query OR filters and mobile edits remain drafts until Apply", () => {
+  const desktop = categoryFilterControls("CatalogFilters.vue", { selectedCategorySlugs: ["electric"] });
+  desktop.toggleCategory(3);
+  assert.deepEqual(desktop.events, [["update:selectedCategorySlugs", ["electric", "bumpers"]], ["apply"]]);
+  desktop.events.length = 0;
+  desktop.toggleCategory(1);
+  assert.deepEqual(desktop.events, [["update:selectedCategorySlugs", []], ["apply"]]);
+  const single = categoryFilterControls("CatalogFilters.vue", { selectedCategoryId: 1 });
+  single.toggleCategory(3);
+  assert.deepEqual(single.events, [["update:selectedCategoryId", 3], ["apply"]]);
+  const mobile = categoryFilterControls("CatalogMobileFilterSheet.vue", { selectedCategorySlugs: ["electric"] });
+  mobile.selectCategory(3);
+  assert.deepEqual([...mobile.draftSelectedCategorySlugs.value], ["electric", "bumpers"]);
+  assert.deepEqual([...mobile.props.selectedCategorySlugs], ["electric"]);
+  assert.deepEqual(mobile.events, []);
+  mobile.applyFilters();
+  assert.deepEqual([...mobile.events[0][1].selectedCategorySlugs], ["electric", "bumpers"]);
+  mobile.selectCategory(1);
+  mobile.selectCategory(3);
+  assert.deepEqual([...mobile.draftSelectedCategorySlugs.value], []);
+  mobile.selectCategory(5);
+  assert.equal(mobile.draftSelectedCategoryId.value, 5);
 });

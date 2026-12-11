@@ -36,7 +36,7 @@ const sectionButtonText = computed(
 );
 const sectionSubtitle = computed(() => String(props.data?.subtitle || "").trim());
 
-const categories = computed(() => categoriesResponse.value);
+const categories = computed(() => categoriesResponse.value.filter(category => !category.parent));
 
 const showDots = computed(() => dotCount.value > 1);
 

@@ -1,5 +1,47 @@
 # Project Instructions
 
+## Catalog Category Tree Kept Stable Across Search LOCALLY - 2026-12-12
+
+- Owner reported category tree turning into dropdown after header Enter with a
+  selected category and zero results. Root cause: header search restores selection
+  through query.categories, which populated selectedCategorySlugs and switched
+  desktop/mobile from CatalogCategoryTree to conditional BaseSelect. Not a DB or
+  zero-result layout issue. Removed that category-only presentation switch.
+- Shared recursive tree supports ID/single slug/plural slugs (or numeric strings),
+  highlights all selected entries and expands each selected ancestry. Existing
+  plural OR toggles preserved, single-ID selection unchanged. Mobile edits use
+  draft arrays until Apply; clear/cancel/reopen continue existing lifecycle.
+  No ProductCatalog/header/router/SEO/API/filter-meaning/backend/DB changes here.
+-53 focused search/filter/actual-component SSR/pagination tests pass. New cases
+  cover zero counts, ID -> plural query -> clear presentation, multiple selected
+  branches and numeric IDs, desktop emit order and isolated mobile draft/Apply.
+  Scoped ESLint/whitespace pass. No browser/server/full-storefront visual claim;
+  owner checks supplied reproduction locally. No push/deploy/provider/ENV action.
+
+
+## Category Hierarchy Exterior Preview Prepared LOCALLY - 2026-12-11
+
+- Owner approved category hierarchy, then rejected duplicate subcategory chips
+  at ALL resolutions. Top chip component/import/computed were removed entirely.
+  Shared native details category tree alone serves desktop and mobile draft filter sheet;
+  CategoryShortcuts keeps roots only. Category and product breadcrumbs include API
+  ancestors, with existing JSON-LD generation. No global scroll/router key/loader,
+  hero/header/media/commerce changes. Existing Smart/API architecture retained.
+- Backend catalog0034 freezes prior part URL namespace; category ancestor/count/
+  filter/sitemap behavior coordinated. Seven exterior children populated LOCALLY
+  against public production SKU category baseline. Production is authoritative;
+  local18 unmatched public SKUs not imported. Other category families are deferred.
+- Follow-up: HeaderSearch categoryOptions now lists roots only too; child categories
+  remain available inside the catalog. Full categories data/query selection is
+  preserved; only the header option list is filtered.
+-59 filter/route/actual SSR/pagination tests pass, including subcategory filter
+  retention and native selected-ancestor expansion. Strict app vue-tsc, scoped
+  ESLint/whitespace pass. No browser/server/full build; owner visual review next.
+- No push/deploy/ENV/provider/production actions. Deployment is no longer push-only:
+  additive backend0034, both code deployments, reviewed production-only category
+  data plan and digest-bound apply. See backend docs/CATEGORY_HIERARCHY_PLAN.md.
+
+
 ## Derived Vehicle Year Part Catalog Pages Prepared Locally - 2026-12-11
 
 - Owner requested indexable make/model/year/part-name result listings; no price,

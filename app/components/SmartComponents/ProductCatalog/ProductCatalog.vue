@@ -411,6 +411,9 @@ const breadcrumbItems = computed(() => {
     { label: "კატალოგი", to: "/catalog" },
   ];
 
+  for (const ancestor of selectedCategory.value?.ancestors || []) {
+    items.push({ label: ancestor.name, to: buildCatalogCategoryPath(ancestor.slug) });
+  }
   if (selectedCategoryLabel.value) {
     items.push({ label: selectedCategoryLabel.value });
   }
@@ -494,6 +497,7 @@ const mappedCategories = computed<CatalogFilterCategory[]>(() => {
       name: category.name,
       slug: category.slug,
       count: category.product_count,
+      parent: category.parent,
     }));
   }
 

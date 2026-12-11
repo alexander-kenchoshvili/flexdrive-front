@@ -3,6 +3,7 @@ import { XMarkIcon } from "@heroicons/vue/24/outline";
 import { useDebounceFn } from "@vueuse/core";
 import BaseInput from "~/components/common/BaseInput.vue";
 import BaseSelect from "~/components/common/BaseSelect.vue";
+import CatalogCategoryTree from "./CatalogCategoryTree.vue";
 import type {
   CatalogFacetBrand,
   CatalogFacetOption,
@@ -222,7 +223,16 @@ const emitApplyDebounced = useDebounceFn(() => {
 }, 500);
 
 const toggleCategory = (id: number) => {
-  emit("update:selectedCategoryId", id);
+  if (props.selectedCategorySlugs.length) {
+    const category = props.categories.find(item => item.id === id);
+    if (!category) return;
+    const matches = (value: string) => value === category.slug || value === String(id);
+    emit("update:selectedCategorySlugs", props.selectedCategorySlugs.some(matches)
+      ? props.selectedCategorySlugs.filter(value => !matches(value))
+      : [...props.selectedCategorySlugs, category.slug]);
+  } else {
+    emit("update:selectedCategoryId", id);
+  }
   emit("apply");
 };
 
@@ -238,9 +248,6 @@ const updateQuickFilter = (key: "inStock" | "onSale", value: boolean) => {
 const getCheckedValue = (event: Event) =>
   (event.target as HTMLInputElement | null)?.checked ?? false;
 
-const isCategorySelected = (category: CatalogFilterCategory) =>
-  props.selectedCategoryId === category.id ||
-  props.selectedCategorySlug === category.slug;
 
 watch([minPriceModel, maxPriceModel], () => {
   emitApplyDebounced();
@@ -329,68 +336,11 @@ watch([minPriceModel, maxPriceModel], () => {
 
     <section class="mt-4 border-t border-border-default pt-4">
       <h3 class="text-sm font-bold text-text-primary">კატეგორია</h3>
-      <BaseSelect
-        v-if="selectedCategorySlugs.length"
-        class="mt-3"
-        :selected-values="selectedCategorySlugs"
-        :options="categories.map((category) => ({ label: category.name, value: category.slug }))"
-        label="არჩეული კატეგორიები"
-        multiple inline-options
-        @update:selected-values="emit('update:selectedCategorySlugs', $event.map(String)); emit('apply')"
-      />
-      <ul
-        v-else
-        class="catalog-filter-scroll mt-3 max-h-[330px] space-y-2 overflow-y-auto pr-1"
-        role="radiogroup"
-        aria-label="კატეგორია"
-      >
-        <li v-for="category in categories" :key="category.id" class="text-sm">
-          <button
-            type="button"
-            role="radio"
-            class="flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-bg-primary"
-            :aria-checked="isCategorySelected(category)"
-            :disabled="disabled"
-            :class="
-              isCategorySelected(category)
-                ? 'border-accent-primary/45 bg-accent-primary/10 text-text-primary'
-                : 'border-transparent bg-surface-2/55 text-text-secondary hover:border-border-default hover:bg-surface-2'
-            "
-            @click="toggleCategory(category.id)"
-          >
-            <span class="flex min-w-0 items-center gap-3">
-              <span
-                class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors duration-200"
-                :class="
-                  isCategorySelected(category)
-                    ? 'border-accent-primary bg-accent-primary/12'
-                    : 'border-border-muted bg-surface'
-                "
-              >
-                <span
-                  class="h-2.5 w-2.5 rounded-full transition-colors duration-200"
-                  :class="
-                    isCategorySelected(category)
-                      ? 'bg-accent-primary'
-                      : 'bg-transparent'
-                  "
-                />
-              </span>
-              <span class="truncate">{{ category.name }}</span>
-            </span>
-            <span
-              class="shrink-0 text-xs font-semibold transition-colors duration-200"
-              :class="
-                isCategorySelected(category)
-                  ? 'text-accent-primary'
-                  : 'text-text-muted'
-              "
-            >
-              {{ category.count }}
-            </span>
-          </button>
-        </li>
-      </ul>
+      <CatalogCategoryTree
+        class="catalog-filter-scroll mt-3 max-h-[420px] overflow-y-auto"
+        :categories="categories" :selected-id="selectedCategoryId" :selected-slug="selectedCategorySlug"
+        :selected-slugs="selectedCategorySlugs"
+        :disabled="disabled" @select="toggleCategory" />
     </section>
 
     <section class="mt-4 border-t border-border-default pt-4">
@@ -486,7 +436,7 @@ watch([minPriceModel, maxPriceModel], () => {
 
 .catalog-filter-scroll {
   scrollbar-width: thin;
-  scrollbar-color: var(--border-muted) transparent;
+  scrollbar-color: var(--accent-primary) var(--surface-2);
 }
 
 .catalog-filter-scroll::-webkit-scrollbar {
@@ -494,29 +444,24 @@ watch([minPriceModel, maxPriceModel], () => {
 }
 
 .catalog-filter-scroll::-webkit-scrollbar-track {
-  background: transparent;
+  border-radius: 999px;
+  background: var(--surface-2);
 }
 
 .catalog-filter-scroll::-webkit-scrollbar-thumb {
-  border: 2px solid transparent;
+  border: 2px solid var(--surface-2);
   border-radius: 999px;
-  background-color: var(--border-muted);
-  background-clip: content-box;
+  background-color: var(--accent-primary);
+  background-clip: padding-box;
 }
 
 .catalog-filter-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: var(--accent-primary);
-}
-
-html.dark .catalog-filter-scroll {
-  scrollbar-color: var(--accent-primary) transparent;
-}
-
-html.dark .catalog-filter-scroll::-webkit-scrollbar-thumb {
-  background-color: color-mix(in srgb, var(--accent-primary) 70%, var(--surface-3));
-}
-
-html.dark .catalog-filter-scroll::-webkit-scrollbar-thumb:hover {
   background-color: var(--accent-hover);
+}
+
+.catalog-filter-scroll::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
 }
 </style>

@@ -41,6 +41,7 @@ export interface CatalogImageAsset {
 }
 
 export interface CatalogCategoryRef {
+  ancestors?: Array<{ id: number; name: string; slug: string; url: string }>;
   id: number;
   name: string;
   slug: string;
@@ -137,6 +138,7 @@ export interface CatalogListResponse {
 }
 
 export interface CatalogCategoryItem {
+  ancestors?: Array<{ id: number; name: string; slug: string; url: string }>;
   id: number;
   name: string;
   slug: string;
@@ -220,6 +222,7 @@ export interface CatalogProductDetail extends CatalogProductListItem {
 }
 
 export interface CatalogFilterCategory {
+  parent?: number | null;
   id: number;
   name: string;
   slug: string;

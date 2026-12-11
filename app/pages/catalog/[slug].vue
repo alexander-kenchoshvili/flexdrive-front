@@ -555,6 +555,9 @@ const breadcrumbItems = computed<BreadcrumbItem[]>(() => {
     { label: "კატალოგი", to: "/catalog" },
   ];
 
+  for (const ancestor of product.value?.category?.ancestors || []) {
+    items.push({ label: ancestor.name, to: buildCatalogCategoryPath(ancestor.slug) });
+  }
   if (product.value?.category?.id) {
     items.push({
       label: productCategory.value,
