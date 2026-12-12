@@ -440,7 +440,7 @@ const submitSearch = async () => {
       }
       if (result.status === "not_in_catalog" || result.status === "no_coverage") {
         const vehicle = result.vehicle;
-        const label = `${vehicle.make} ${vehicle.model} · ${vehicle.year}`;
+        const label = [`${vehicle.make} ${vehicle.model}`, vehicle.year, vehicle.variant_label].filter(Boolean).join(" · ");
         vinMessage.value = result.status === "no_coverage"
           ? `${label} ამოვიცანით, თუმცა ამ წლისთვის კატალოგში ნაწილები ჯერ არ გვაქვს.`
           : `${label} ამოვიცანით, თუმცა ჩვენს მოდელებთან ზუსტი შეხამება ვერ მოხერხდა. აირჩიე მანქანა ფილტრებიდან.`;
@@ -487,7 +487,11 @@ const goToSuggestion = async (suggestion: CatalogProductSuggestion) => {
     trackSearchSelection(normalizedQuery, suggestion.display_sku || suggestion.sku);
   }
   closeAllSearchSurfaces();
-  await navigateTo(`/catalog/${suggestion.slug}`);
+  const { make, model, year, variant } = filterParams.value;
+  await navigateTo({
+    path: `/catalog/${suggestion.slug}`,
+    query: make && model && year && variant ? { make, model, year, variant } : undefined,
+  });
 };
 
 const suggestionPriceLabel = (suggestion: CatalogProductSuggestion) => {

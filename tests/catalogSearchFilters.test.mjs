@@ -15,7 +15,7 @@ async function catalog(t, location, facets = {}, options = {}) {
   await router.push(location);
   const requests = [];
   const categoryRequests = [];
-  const response = { count: 0, results: [], total_pages: 1, page_size: 15, facets };
+  const response = { count: 0, results: [], total_pages: 1, page_size: 15, facets, vehicle_variant_label: options.variantLabel };
   const categories = [{ id: 1, slug: "lights", name: "ფარები", product_count: 3 }, { id: 2, slug: "mirrors", name: "სარკეები", product_count: 4 }];
   const api = {
     getCatalogCategory: async (slug) => ({ data: vue.ref(categories.find((item) => item.slug === slug)), error: vue.ref(null) }),
@@ -358,7 +358,7 @@ test("VIN API helper uses POST body, abort signal and bounded no-retry request",
 
 
 test("decoded version survives catalog pagination, sorting, part query and same-car mobile refinement", async (t) => {
-  const c = await catalog(t, "/catalog?make=vw&model=jetta&year=2017&variant=gli");
+  const c = await catalog(t, "/catalog?make=vw&model=jetta&year=2017&variant=gli", {}, { variantLabel: "GLI" });
   assert.equal(c.requests[0].variant, "gli");
   assert.match(c.activeFilterChips.value.find((chip) => chip.key === "vehicle").value, /GLI/);
   c.useSearchText().value = "ბამპერი";
@@ -376,9 +376,9 @@ test("decoded version survives catalog pagination, sorting, part query and same-
   assert.equal(c.requests.at(-1).variant, undefined);
 });
 
-test("resetting car clears version while unspecified versions are honestly labelled", async (t) => {
+test("resetting the car clears VIN context and an unspecified trim is omitted from the vehicle label", async (t) => {
   const c = await catalog(t, "/catalog?make=vw&model=jetta&year=2017&variant=unspecified");
-  assert.match(c.activeFilterChips.value.find((chip) => chip.key === "vehicle").value, /ვერსია დაუზუსტებელია/);
+  assert.match(c.activeFilterChips.value.find((chip) => chip.key === "vehicle").value, /2017$/);
   await c.handleResetFilters();
   assert.equal(c.router.currentRoute.value.query.variant, undefined);
   assert.equal(c.requests.at(-1).variant, undefined);

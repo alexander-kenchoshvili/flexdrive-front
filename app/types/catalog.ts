@@ -63,7 +63,7 @@ export interface CatalogProductCompatibility {
   matched: boolean;
   match_type: CatalogCompatibilityMatchType;
   notes: string;
-  variant?: { status: "mentioned" | "unverified"; labels: string[] };
+  variant?: { status: "mentioned" | "unverified" | "different"; labels: string[] };
 }
 
 export interface CatalogProductListItem {
@@ -125,7 +125,10 @@ export interface CatalogFacets {
   };
 }
 
+export type CatalogVinContext = { make: string; model: string; year: string; variant: string };
+
 export interface CatalogListResponse {
+  vehicle_variant_label?: string | null;
   part_name?: string | null;
   count: number;
   next: string | null;
@@ -273,10 +276,10 @@ export interface CatalogProductSuggestion {
 export type CatalogVinResult = {
   status: "matched";
   interest_token?: string;
-  vehicle: { make: string; model: string; year: number; trim?: string; trim2?: string; series?: string; series2?: string };
-  filters: { make: string; model: string; year: string; variant?: string };
+  vehicle: { make: string; model: string; year: number; trim?: string; trim2?: string; series?: string; series2?: string; variant_label?: string };
+  filters: Omit<CatalogVinContext, "variant"> & { variant?: string };
 } | {
   status: "not_in_catalog" | "no_coverage";
   interest_token?: string;
-  vehicle: { make: string; model: string; year: number; trim?: string; trim2?: string; series?: string; series2?: string };
+  vehicle: { make: string; model: string; year: number; trim?: string; trim2?: string; series?: string; series2?: string; variant_label?: string };
 } | { status: "invalid_vin" | "unrecognized" | "unavailable" };

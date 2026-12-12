@@ -77,12 +77,12 @@ test("fitment text is escaped and complete lists are not cut down to the first m
   assert.match(html, /&lt;img/);
 });
 
-async function page(overrides = {}, initialTab = "description") {
+async function page(overrides = {}, initialTab = "description", query = {}) {
   const head = createHead({ disableDefaults: true });
   const router = createRouter({ history: createMemoryHistory(), routes: [
     { path: "/catalog/:slug", component: stub }, { path: "/:pathMatch(.*)*", component: stub },
   ] });
-  await router.push("/catalog/mirror-fd-02-0001");
+  await router.push({ path: "/catalog/mirror-fd-02-0001", query });
   const product = {
     id: 1, slug: "mirror-fd-02-0001", name: "სარკის ხუფი", sku: "FD-02-0001", manufacturer_part_number: "91059-SG000",
     short_description: "Subaru Forester", description: "მარჯვენა სარკის ხუფი", price: "120.50", old_price: null,
@@ -92,7 +92,7 @@ async function page(overrides = {}, initialTab = "description") {
     fitments: [fitment()], seo: { title: "სარკის ხუფი", description: "Subaru Forester 2012–2018", noindex: false },
     ...overrides,
   };
-  let requests = 0;
+  const requests = [];
   const globals = {
     ref: (initial) => vue.ref(initial === "description" ? initialTab : initial),
     useRoute: () => router.currentRoute.value, useRuntimeConfig: () => ({ public: { siteUrl: "https://flexdrive.ge" } }),
@@ -105,6 +105,9 @@ async function page(overrides = {}, initialTab = "description") {
     "~/composables/useSocialImage": socialImageRuntime(globals),
     pinia: { storeToRefs: (store) => store }, "swiper/css": {}, "swiper/vue": { Swiper: stub, SwiperSlide: stub },
     "~/components/catalog/ProductFitments.vue": { default: fitmentsComponent },
+    "~/components/catalog/ProductCompatibilityBadge.vue": {
+      default: component("app/components/catalog/ProductCompatibilityBadge.vue"),
+    },
     "~/utils/publicPageError": publicErrors, "~/utils/productSchemaImage": schemaImages,
     "~/composables/helpers": helpers, "~/utils/structuredData": structured, "~/utils/routePaths": paths,
     "~/composables/useIndexingPolicy": { useIndexingPolicy: () => ({ robots: vue.ref("noindex, nofollow") }) },
@@ -112,8 +115,8 @@ async function page(overrides = {}, initialTab = "description") {
     "~/composables/catalog/useCatalogPlaceholderMedia": execute(source("app/composables/catalog/useCatalogPlaceholderMedia.ts")),
     "~/composables/catalog/useProductGalleryPreload": execute(source("app/composables/catalog/useProductGalleryPreload.ts"), {}, { "../media/useCloudinaryImage": execute(source("app/composables/media/useCloudinaryImage.ts")) }),
     "~/composables/catalog/useProductZoomPreload": execute(source("app/composables/catalog/useProductZoomPreload.ts"), {}, { "../media/useCloudinaryImage": execute(source("app/composables/media/useCloudinaryImage.ts")) }),
-    "~/composables/catalog/useCatalogApi": { useCatalogApi: () => ({ getCatalogProduct: async () => {
-      requests++; return { data: vue.ref(product), error: vue.ref(null) };
+    "~/composables/catalog/useCatalogApi": { useCatalogApi: () => ({ getCatalogProduct: async (slug, context) => {
+      requests.push({ slug, context }); return { data: vue.ref(product), error: vue.ref(null) };
     } }) },
   };
   const detail = component("app/pages/catalog/[slug].vue", globals, mocks);
@@ -123,9 +126,21 @@ async function page(overrides = {}, initialTab = "description") {
   const { headTags } = await renderSSRHead(head);
   const productSchema = [...headTags.matchAll(/<script[^>]+type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs)]
     .map((match) => JSON.parse(match[1])).find((schema) => schema["@type"] === "Product");
-  assert.equal(requests, 1);
-  return { html, headTags, productSchema };
+  assert.equal(requests.length, 1);
+  return { html, headTags, productSchema, request: requests[0] };
 }
+
+test("product detail requests VIN context and renders the same assessment without changing its canonical URL", async () => {
+  const context = { make: "subaru", model: "forester", year: "2023", variant: "wilderness" };
+  const compatibility = { matched: true, match_type: "vehicle_year", variant: { status: "different", labels: ["Sport"] } };
+  const selected = await page({ compatibility }, "description", context);
+  assert.deepEqual(selected.request, { slug: "mirror-fd-02-0001", context });
+  assert.match(selected.html, /განსხვავებული კომპლექტაციაა მითითებული/);
+  assert.equal(selected.productSchema.url, "https://flexdrive.ge/catalog/mirror-fd-02-0001");
+  const manual = await page({ compatibility }, "description", { make: "subaru", model: "forester", year: "2023" });
+  assert.equal(manual.request.context, undefined);
+  assert.doesNotMatch(manual.html, /განსხვავებული კომპლექტაციაა მითითებული/);
+});
 
 test("actual default-description SSR has no separate fitment block and preserves SEO metadata", async () => {
   const { html, headTags, productSchema } = await page();

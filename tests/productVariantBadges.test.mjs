@@ -6,35 +6,62 @@ import test from "node:test";
 const require = createRequire(import.meta.url);
 const vue = require("vue");
 const ts = require("typescript");
-const { parse } = require("@vue/compiler-sfc");
-const { descriptor } = parse(readFileSync(new URL("../app/components/SmartComponents/ProductCatalog/parts/ProductCard.vue", import.meta.url), "utf8"));
-const output = ts.transpileModule(descriptor.scriptSetup.content, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+const { parse, compileScript } = require("@vue/compiler-sfc");
+const { createRouter, createMemoryHistory, RouterLink } = require("vue-router");
+const { renderToString } = require("vue/server-renderer");
+const stub = vue.defineComponent({ render: () => null });
 
-function badges(t, supplied) {
-  const props = vue.reactive(supplied);
-  const scope = vue.effectScope();
-  t.after(() => scope.stop());
-  const globals = { ...vue, defineProps: () => props, withDefaults: (p) => p };
-  return scope.run(() => new Function("require", "exports", ...Object.keys(globals), `${output}\nreturn { compatibilityBadge, variantBadge };`)(
-    (name) => name.endsWith(".vue") ? {} : name.includes("useCatalogPlaceholderMedia") ? { useCatalogPlaceholderMedia: () => ({ cardPlaceholderImage: {} }) } : {},
-    {}, ...Object.values(globals),
-  ));
+function component(path, mocks = {}) {
+  const source = readFileSync(new URL(path, import.meta.url), "utf8");
+  const { descriptor } = parse(source, { filename: path });
+  const compiled = compileScript(descriptor, { id: path, inlineTemplate: true });
+  const { outputText } = ts.transpileModule(compiled.content, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const exports = {};
+  return new Function("require", "exports", "computed", outputText)(
+    (name) => mocks[name] ?? (name.endsWith(".vue") ? { default: stub } : require(name)), exports, vue.computed,
+  ) ?? exports.default;
 }
 
-test("model/year match never claims full fitment, and supplier version mention is explicit", (t) => {
-  const b = badges(t, { product: { price: 100, compatibility: { matched: true, match_type: "vehicle_year", notes: "", variant: { status: "mentioned", labels: ["GLI"] } } }, vehicleFilter: { make: "Volkswagen", model: "Jetta", year: "2017" } });
-  assert.equal(b.compatibilityBadge.value, "მოდელი და წელი ემთხვევა");
-  assert.equal(b.variantBadge.value, "მითითებულია: GLI");
-  assert.ok(!b.variantBadge.value.includes("თავსებადია"));
+const badge = component("../app/components/catalog/ProductCompatibilityBadge.vue");
+const card = component("../app/components/SmartComponents/ProductCatalog/parts/ProductCard.vue", {
+  "~/components/catalog/ProductCompatibilityBadge.vue": { default: badge },
+  "~/composables/catalog/useCatalogPlaceholderMedia": { useCatalogPlaceholderMedia: () => ({ cardPlaceholderImage: {} }) },
+});
+const context = { make: "subaru", model: "forester", year: "2023", variant: "wilderness" };
+const product = { id: 1, slug: "bumper", name: "ბამპერი", price: 100 };
+
+async function renderCard(compatibility, vinContext) {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: "/:pathMatch(.*)*", component: stub }],
+  });
+  const app = vue.createSSRApp({ render: () => vue.h(card, { product: { ...product, compatibility }, vinContext }) });
+  app.use(router).component("NuxtLink", RouterLink);
+  await router.push("/catalog");
+  return renderToString(app);
+}
+
+test("catalog card renders the backend assessment in green, blue, or orange", async () => {
+  const cases = [
+    ["mentioned", "text-success", "მოდელი, წელი და კომპლექტაციის აღნიშვნა ემთხვევა"],
+    ["unverified", "dark:text-blue-300", "მოდელი და წელი ემთხვევა"],
+    ["different", "dark:text-orange-300", "განსხვავებული კომპლექტაციაა მითითებული"],
+  ];
+  for (const [status, color, label] of cases) {
+    const html = await renderCard({ matched: true, match_type: "vehicle_year", variant: { status } }, context);
+    assert.ok(html.includes(label), status);
+    assert.ok(html.includes(color), color);
+    assert.match(html, /href="\/catalog\/bumper\?make=subaru&amp;model=forester&amp;year=2023&amp;variant=wilderness"/);
+    assert.doesNotMatch(html, /100%-ით თავსებადია|ზუსტად ერგება/);
+  }
 });
 
-test("unknown or different versions ask for checking, rather than declaring incompatibility", (t) => {
-  const b = badges(t, { product: { price: 100, compatibility: { matched: true, match_type: "vehicle_year", notes: "", variant: { status: "unverified", labels: [] } } }, vehicleFilter: { make: "Volkswagen", model: "Jetta", year: "2017" } });
-  assert.equal(b.variantBadge.value, "ვერსია გადასამოწმებელია");
-});
-
-test("ordinary vehicle and explicit engine filters retain their independent badges", (t) => {
-  const b = badges(t, { product: { price: 100, compatibility: { matched: true, match_type: "engine", notes: "" } }, vehicleFilter: { make: "Honda", model: "Accord", year: "2003", engine: "V6" } });
-  assert.equal(b.compatibilityBadge.value, "ძრავი ემთხვევა");
-  assert.equal(b.variantBadge.value, "");
+test("manual searches and universal products have no personalized vehicle badge", async () => {
+  const manual = await renderCard({ matched: true, match_type: "vehicle_year", variant: { status: "unverified" } });
+  assert.match(manual, /href="\/catalog\/bumper"/);
+  assert.doesNotMatch(manual, /მოდელი და წელი ემთხვევა/);
+  const universal = await renderCard({ matched: true, match_type: "universal" }, context);
+  assert.doesNotMatch(universal, /მოდელი და წელი ემთხვევა|კომპლექტაციაა მითითებული/);
 });

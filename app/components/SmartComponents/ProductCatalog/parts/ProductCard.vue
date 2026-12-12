@@ -10,24 +10,13 @@ import BaseButton from "~/components/common/BaseButton.vue";
 import BasePicture from "~/components/common/BasePicture.vue";
 import WishlistToggleButton from "~/components/commerce/WishlistToggleButton.vue";
 import { useCatalogPlaceholderMedia } from "~/composables/catalog/useCatalogPlaceholderMedia";
-import type { CatalogProductCardData } from "~/types/catalog";
+import ProductCompatibilityBadge from "~/components/catalog/ProductCompatibilityBadge.vue";
+import type { CatalogProductCardData, CatalogVinContext } from "~/types/catalog";
 
-type VehicleFilterLabel = {
-  make?: string;
-  model?: string;
-  year?: string;
-  engine?: string;
-};
-
-const props = withDefaults(
-  defineProps<{
-    product: CatalogProductCardData;
-    vehicleFilter?: VehicleFilterLabel;
-  }>(),
-  {
-    vehicleFilter: () => ({}),
-  },
-);
+const props = defineProps<{
+  product: CatalogProductCardData;
+  vinContext?: CatalogVinContext;
+}>();
 
 const hasDiscount = computed(
   () =>
@@ -43,7 +32,10 @@ const formattedOldPrice = computed(() =>
 );
 
 const { cardPlaceholderImage } = useCatalogPlaceholderMedia();
-const productUrl = computed(() => `/catalog/${props.product.slug}`);
+const productUrl = computed(() => ({
+  path: `/catalog/${props.product.slug}`,
+  query: props.vinContext,
+}));
 const imageAsset = computed(() => {
   const asset = props.product.image;
 
@@ -112,44 +104,6 @@ const analyticsItem = computed(() => ({
   brand: props.product.brand,
   price: props.product.price,
 }));
-const vehicleFilterParts = computed(() =>
-  [
-    props.vehicleFilter.make,
-    props.vehicleFilter.model,
-    props.vehicleFilter.year,
-  ].filter(Boolean),
-);
-const vehicleFilterLabel = computed(() => vehicleFilterParts.value.join(" "));
-const compatibilityBadge = computed(() => {
-  const compatibility = props.product.compatibility;
-
-  if (!compatibility?.matched) return null;
-
-  if (compatibility.match_type === "universal") {
-    return "უნივერსალური თავსებადობა";
-  }
-
-  if (compatibility.match_type === "engine" && props.vehicleFilter.engine) {
-    return "ძრავი ემთხვევა";
-  }
-
-  if (vehicleFilterLabel.value) {
-    if (props.vehicleFilter.model && props.vehicleFilter.year) {
-      return "მოდელი და წელი ემთხვევა";
-    }
-
-    return `შეესაბამება ${vehicleFilterLabel.value}-ის ფილტრს`;
-  }
-
-  return "არჩეული მანქანის ფილტრს ემთხვევა";
-});
-const variantBadge = computed(() => {
-  const hint = props.product.compatibility?.variant;
-  if (!hint) return "";
-  return hint.status === "mentioned" && hint.labels.length
-    ? `მითითებულია: ${hint.labels.join(" / ")}`
-    : "ვერსია გადასამოწმებელია";
-});
 </script>
 
 <template>
@@ -243,7 +197,7 @@ const variantBadge = computed(() => {
       </p>
 
       <div
-        v-if="productMetaItems.length || compatibilityBadge || variantBadge"
+        v-if="productMetaItems.length || (vinContext && product.compatibility?.variant)"
         class="mt-1.5 min-[769px]:mt-2 min-h-[26px] space-y-1"
       >
         <p
@@ -252,15 +206,7 @@ const variantBadge = computed(() => {
         >
           {{ productMetaItems.join(" · ") }}
         </p>
-        <span
-          v-if="compatibilityBadge"
-          class="inline-flex max-w-full items-center gap-1 rounded-md border border-success/30 bg-success/10 px-2 py-1 text-[11px] font-bold leading-[14px] text-success"
-          :title="compatibilityBadge"
-        >
-          <CheckCircleIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span class="truncate">{{ compatibilityBadge }}</span>
-        </span>
-        <span v-if="variantBadge" class="block text-xs text-text-muted" :title="variantBadge">{{ variantBadge }}</span>
+        <ProductCompatibilityBadge v-if="vinContext" :compatibility="product.compatibility" />
       </div>
 
       <div class="mt-1.5 min-[769px]:mt-3 flex items-end justify-between gap-2">

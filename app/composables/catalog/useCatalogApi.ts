@@ -5,6 +5,7 @@ import type {
   CatalogProductDetail,
   CatalogProductSuggestion,
   CatalogVehicleEngine,
+  CatalogVinContext,
   CatalogVinResult,
   CatalogVehicleModel,
   CatalogVehicleYear,
@@ -125,8 +126,9 @@ export const useCatalogApi = () => {
     return apiFetchRaw<CatalogProductSuggestion[]>(endpoint);
   };
 
-  const getCatalogProduct = async (slug: string) => {
-    return apiFetch<CatalogProductDetail>(`/catalog/products/${slug}/`);
+  const getCatalogProduct = async (slug: string, context?: CatalogVinContext) => {
+    const query = context ? `?${new URLSearchParams(context)}` : "";
+    return apiFetch<CatalogProductDetail>(`/catalog/products/${slug}/${query}`);
   };
 
   // Event-driven POST: VIN is not a search URL, SSR payload or analytics term.

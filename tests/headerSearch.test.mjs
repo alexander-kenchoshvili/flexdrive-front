@@ -94,6 +94,20 @@ test("choosing a suggestion records selection with public company SKU, not anoth
   assert.equal(context.router.currentRoute.value.path, "/catalog/FD-01-0001");
 });
 
+test("VIN suggestion carries vehicle context to product detail and Back restores the search", async (t) => {
+  const initial = "/catalog?q=bumper&make=subaru&model=forester&year=2023&variant=wilderness&page=2";
+  const context = await mountSearch(initial);
+  t.after(() => context.app.unmount());
+  await context.search.goToSuggestion({ name: "bumper", slug: "bumper-fd-01-0001", sku: "FD-01-0001" });
+  assert.equal(context.router.currentRoute.value.path, "/catalog/bumper-fd-01-0001");
+  assert.deepEqual(context.router.currentRoute.value.query, { make: "subaru", model: "forester", year: "2023", variant: "wilderness" });
+  await new Promise((resolve) => {
+    const remove = context.router.afterEach(() => { remove(); resolve(); });
+    context.router.back();
+  });
+  assert.equal(context.router.currentRoute.value.fullPath, initial);
+});
+
 test("clearing and selecting filters remain a draft until explicit submission", async (t) => {
   const context = await mountSearch({ path: "/catalog", query: { q: term, make: "subaru", page: "3" } });
   t.after(() => context.app.unmount());

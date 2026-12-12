@@ -11,6 +11,7 @@ import { storeToRefs } from "pinia";
 import AppBreadcrumbs from "~/components/common/AppBreadcrumbs.vue";
 import BaseButton from "~/components/common/BaseButton.vue";
 import BasePicture from "~/components/common/BasePicture.vue";
+import ProductCompatibilityBadge from "~/components/catalog/ProductCompatibilityBadge.vue";
 import ProductDetailSkeleton from "~/components/catalog/ProductDetailSkeleton.vue";
 import FinancingNotice from "~/components/common/FinancingNotice.vue";
 import ProductFitments from "~/components/catalog/ProductFitments.vue";
@@ -39,6 +40,7 @@ import type {
   CatalogProductCardData,
   CatalogProductDetail,
   CatalogProductImage,
+  CatalogVinContext,
 } from "~/types/catalog";
 
 type BreadcrumbItem = {
@@ -94,6 +96,15 @@ let desktopZoomMediaQuery: MediaQueryList | null = null;
 let thumbnailHoverTimer: ReturnType<typeof setTimeout> | null = null;
 
 const slug = computed(() => String(route.params.slug || ""));
+const vinContext = computed<CatalogVinContext | undefined>(() => {
+  const { make, model, year, variant } = route.query;
+  if (typeof make === "string" && make && typeof model === "string" && model
+    && typeof year === "string" && /^\d{4}$/.test(year)
+    && typeof variant === "string" && /^[a-z_]+(?:,[a-z_]+){0,3}$/.test(variant)) {
+    return { make, model, year, variant };
+  }
+  return undefined;
+});
 
 const normalizeUrl = (value: string) => value.replace(/\/+$/, "");
 const toAbsoluteUrl = (siteUrl: string, pathOrUrl: string) => {
@@ -135,7 +146,7 @@ const loadProduct = async () => {
 
   let request;
   try {
-    request = await getCatalogProduct(slug.value);
+    request = await getCatalogProduct(slug.value, vinContext.value);
   } catch (error) {
     loadError.value = error;
     pending.value = false;
@@ -587,6 +598,7 @@ const relatedProducts = computed<CatalogProductCardData[]>(() =>
     isNew: item.is_new,
     inStock: item.in_stock,
     onSale: item.on_sale,
+    compatibility: item.compatibility,
   })),
 );
 
@@ -954,6 +966,12 @@ const handleBuyNow = async () => {
               >
                 {{ productLead }}
               </p>
+
+              <ProductCompatibilityBadge
+                v-if="vinContext && product.compatibility?.variant"
+                class="mt-3"
+                :compatibility="product.compatibility"
+              />
 
               <div class="mt-3 flex flex-wrap items-center gap-[0.25rem] min-[769px]:mt-5">
                 <span
@@ -1349,7 +1367,7 @@ const handleBuyNow = async () => {
               :key="relatedProduct.id"
               class="h-auto"
             >
-              <ProductCard :product="relatedProduct" />
+              <ProductCard :product="relatedProduct" :vin-context="vinContext" />
             </SwiperSlide>
           </Swiper>
         </section>

@@ -31,6 +31,7 @@ import type {
   CatalogVehicleModel,
   CatalogVehicleSelection,
   CatalogVehicleYear,
+  CatalogVinContext,
 } from "~/types/catalog";
 import CatalogFilters from "./parts/CatalogFilters.vue";
 import CatalogMobileFilterSheet from "./parts/CatalogMobileFilterSheet.vue";
@@ -304,28 +305,31 @@ const vehicleEngineLabel = computed(() => {
     )?.name || selectedVehicleEngine.value
   );
 });
-const selectedVariantLabel = computed(() => selectedVehicleVariant.value === "unspecified"
-  ? "ვერსია დაუზუსტებელია"
-  : selectedVehicleVariant.value.split(",").filter(Boolean).map((key) => key.replaceAll("_", " ").toUpperCase()).join(" / "));
+const selectedVinContext = computed<CatalogVinContext | undefined>(() => {
+  const make = selectedVehicleMake.value;
+  const model = selectedVehicleModel.value;
+  const year = selectedVehicleYear.value;
+  const variant = selectedVehicleVariant.value;
+  return make && model && year && variant ? { make, model, year, variant } : undefined;
+});
+const loadedVinContext = ref("");
+const selectedVinKey = computed(() => JSON.stringify(selectedVinContext.value ?? null));
+const displayedVinContext = computed(() =>
+  loadedVinContext.value === selectedVinKey.value ? selectedVinContext.value : undefined,
+);
 const selectedVehicleLabel = computed(() => {
   if (!hasActiveVehicleFilter.value) return "";
 
+  const vehicle = selectedVinContext.value
+    ? [[vehicleMakeLabel.value, vehicleModelLabel.value].filter(Boolean).join(" ")]
+    : [vehicleMakeLabel.value, vehicleModelLabel.value];
   return [
-    vehicleMakeLabel.value,
-    vehicleModelLabel.value,
+    ...vehicle,
     selectedVehicleYear.value,
     vehicleEngineLabel.value,
-    selectedVariantLabel.value,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+    displayedVinContext.value && productsResponse.value?.vehicle_variant_label,
+  ].filter(Boolean).join(" · ");
 });
-const selectedVehicleCardFilter = computed(() => ({
-  make: vehicleMakeLabel.value,
-  model: vehicleModelLabel.value,
-  year: selectedVehicleYear.value,
-  engine: vehicleEngineLabel.value,
-}));
 const draftVehicleEngineDisplayValue = computed(() =>
   !hasHydrated.value && draftVehicleEngine.value ? draftVehicleEngine.value : "",
 );
@@ -1062,6 +1066,7 @@ const pushQueryAndScrollToResults = async (options?: { resetPage?: boolean }) =>
 const loadProducts = async () => {
   const params = buildParamsFromControls();
   const searchSnapshot = captureSearch(params);
+  const vinKey = selectedVinKey.value;
   const requestId = ++latestProductsRequestId.value;
   productsPending.value = true;
   productsError.value = null;
@@ -1097,6 +1102,7 @@ const loadProducts = async () => {
     return;
   }
 
+  loadedVinContext.value = vinKey;
   productsResponse.value = responseData;
   loadedSearch = { snapshot: searchSnapshot, count: responseData.count };
   if (hasHydrated.value) {
@@ -1713,7 +1719,7 @@ useSeoMeta({
           <div>
             <ProductGrid
               :products="mappedProducts"
-              :vehicle-filter="selectedVehicleCardFilter"
+              :vin-context="displayedVinContext"
               :loading="isRefreshingProducts"
               :empty-title="emptyStateTitle"
               :empty-description="emptyStateDescription"

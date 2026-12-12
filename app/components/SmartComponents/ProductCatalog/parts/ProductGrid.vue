@@ -1,29 +1,22 @@
 <script setup lang="ts">
 import SkeletonBlock from "~/components/common/skeleton/SkeletonBlock.vue";
 import SkeletonText from "~/components/common/skeleton/SkeletonText.vue";
-import type { CatalogProductCardData } from "~/types/catalog";
+import type { CatalogProductCardData, CatalogVinContext } from "~/types/catalog";
 import ProductCard from "./ProductCard.vue";
-
-type VehicleFilterLabel = {
-  make?: string;
-  model?: string;
-  year?: string;
-  engine?: string;
-};
 
 const skeletonItems = Array.from({ length: 15 }, (_, index) => index);
 
 withDefaults(
   defineProps<{
     products?: CatalogProductCardData[];
-    vehicleFilter?: VehicleFilterLabel;
+    vinContext?: CatalogVinContext;
     loading?: boolean;
     emptyTitle?: string;
     emptyDescription?: string;
   }>(),
   {
     products: () => [],
-    vehicleFilter: () => ({}),
+    vinContext: undefined,
     loading: false,
     emptyTitle: "პროდუქტები არ მოიძებნა.",
     emptyDescription: "",
@@ -52,7 +45,7 @@ withDefaults(
         v-for="product in products"
         :key="product.id"
         :product="product"
-        :vehicle-filter="vehicleFilter"
+        :vin-context="vinContext"
       />
     </div>
 
