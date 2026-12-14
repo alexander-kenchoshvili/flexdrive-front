@@ -54,7 +54,7 @@ async function catalog(t, location, facets = {}, options = {}) {
   const { descriptor } = parse(readFileSync(new URL("../app/components/SmartComponents/ProductCatalog/ProductCatalog.vue", import.meta.url), "utf8"));
   const output = ts.transpileModule(descriptor.scriptSetup.content.replaceAll("import.meta.client", String(Boolean(options.client))), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  const controls = await new AsyncFunction("require", "exports", ...Object.keys(globals), `${output}\nreturn { title, breadcrumbItems, handleRemoveSearch, handleRemoveActiveFilter, buildParamsFromControls, buildRouteQueryFromControls, buildRoutePathFromControls, selectedCategoryLabel, setSelectedCategorySlugs, selectedSort, handleMobileFilterApply, handleResetFilters, loadCategories, activeFilterChips, hasActiveMobileSheetControls, vehicleMakesResponse, vehicleMakesPending, vehicleMakesError, vehicleMakesRequest, handleDesktopVehicleMakeUpdate, handleDesktopVehicleModelUpdate, handleDesktopVehicleYearUpdate, handleDraftVehicleMakeUpdate, handleDraftVehicleModelUpdate, handleDraftVehicleYearUpdate, draftVehicle, loadVehicleOptionsForDraft, vehicleModelsResponse, vehicleYearsResponse, vehicleOptionsError, desktopFiltersDisabled };`)(
+  const controls = await new AsyncFunction("require", "exports", ...Object.keys(globals), `${output}\nreturn { title, breadcrumbItems, handleRemoveSearch, handleRemoveActiveFilter, buildParamsFromControls, buildRouteQueryFromControls, buildRoutePathFromControls, selectedCategoryLabel, setSelectedCategorySlugs, selectedSort, handleMobileFilterApply, handleResetFilters, loadCategories, activeFilterChips, hasActiveMobileSheetControls, vehicleMakesResponse, vehicleMakesPending, vehicleMakesError, vehicleMakesRequest, handleDesktopVehicleMakeUpdate, handleDesktopVehicleModelUpdate, handleDesktopVehicleYearUpdate, handleDraftVehicleMakeUpdate, handleDraftVehicleModelUpdate, handleDraftVehicleYearUpdate, draftVehicle, loadVehicleOptionsForDraft, vehicleModelsResponse, vehicleYearsResponse, vehicleOptionsError, desktopFiltersDisabled, canRefineVehicle, productsResponse };`)(
     (name) => mocks[name] ?? (name.endsWith(".vue") ? {} : require(name)), {}, ...Object.values(globals),
   );
   return { ...controls, requests, categoryRequests, router, useSearchText, unmount: () => unmountCallbacks.forEach((callback) => callback()) };
@@ -282,7 +282,41 @@ test("vehicle steps reuse models and years while products filter once per select
   assert.deepEqual(c.requests.at(-1), { page: 1, page_size: 15, make: "toyota" });
 });
 
-test("desktop filters stay continuously disabled from option loading through product completion", async (t) => {
+test("desktop model and year can change during product loading and the last selection wins", async (t) => {
+  const pending = [];
+  const c = await catalog(t, "/catalog", {}, {
+    getVehicleModels: async () => [{ slug: "forester", name: "Forester" }],
+    getVehicleYears: async () => [{ year: 2020 }],
+    getCatalogProductsRaw: () => {
+      const request = deferred();
+      pending.push(request);
+      return request.promise;
+    },
+  });
+  await c.handleDesktopVehicleMakeUpdate("subaru");
+  await flushCatalog();
+  assert.equal(c.desktopFiltersDisabled.value, true);
+  assert.equal(c.canRefineVehicle.value, true);
+  assert.equal(c.vehicleModelsResponse.value[0].slug, "forester");
+  await c.handleDesktopVehicleModelUpdate("forester");
+  await flushCatalog();
+  assert.equal(c.canRefineVehicle.value, true);
+  await c.handleDesktopVehicleYearUpdate("2020");
+  await flushCatalog();
+  assert.equal(pending.length, 3);
+  assert.deepEqual(c.requests.at(-1), { page: 1, page_size: 15, make: "subaru", model: "forester", year: 2020 });
+  const response = { count: 3, results: [], total_pages: 1, page_size: 15, facets: {} };
+  pending[2].resolve(response);
+  await flushCatalog();
+  assert.equal(c.desktopFiltersDisabled.value, false);
+  pending[1].resolve({ ...response, count: 20 });
+  pending[0].reject(new Error("stale"));
+  await flushCatalog();
+  assert.equal(c.productsResponse.value.count, 3);
+  assert.equal(c.router.currentRoute.value.query.year, "2020");
+});
+
+test("non-vehicle desktop filters stay disabled through product completion", async (t) => {
   const models = deferred(), years = deferred(), products = deferred();
   const c = await catalog(t, "/catalog", {}, {
     getVehicleModels: () => models.promise,
@@ -294,6 +328,7 @@ test("desktop filters stay continuously disabled from option loading through pro
   t.after(stop);
   const updating = c.handleDesktopVehicleMakeUpdate("subaru");
   assert.equal(c.desktopFiltersDisabled.value, true);
+  assert.equal(c.canRefineVehicle.value, false);
   models.resolve([]);
   await flushCatalog();
   assert.equal(c.requests.length, 1);

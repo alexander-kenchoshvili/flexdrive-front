@@ -132,6 +132,10 @@ const catalogRoutePending = ref(false);
 const desktopFiltersDisabled = computed(() =>
   productsPending.value || desktopVehicleUpdatePending.value || catalogRoutePending.value,
 );
+// Models and years don't depend on the product grid or its facets.
+const canRefineVehicle = computed(() =>
+  productsPending.value && !desktopVehicleUpdatePending.value && !vehicleOptionsPending.value,
+);
 const vehicleMakesPending = ref(false);
 const vehicleMakesError = ref<unknown>(null);
 let catalogDisposed = false;
@@ -1303,7 +1307,7 @@ const applyDraftVehicleFilter = async () => {
 };
 
 const updateDesktopVehicle = async (updateDraft: () => void | Promise<void>) => {
-  if (desktopFiltersDisabled.value) return;
+  if (desktopFiltersDisabled.value && !canRefineVehicle.value) return;
   desktopVehicleUpdatePending.value = true;
   try {
     await updateDraft();
@@ -1666,6 +1670,7 @@ useSeoMeta({
             :min-price="minPrice"
             :max-price="maxPrice"
             :disabled="desktopFiltersDisabled"
+            :allow-vehicle-refinement="canRefineVehicle"
             @update:vehicle-make="handleDesktopVehicleMakeUpdate"
             @update:vehicle-model="handleDesktopVehicleModelUpdate"
             @update:vehicle-year="handleDesktopVehicleYearUpdate"

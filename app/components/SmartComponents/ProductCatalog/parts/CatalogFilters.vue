@@ -28,6 +28,7 @@ const props = withDefaults(
     sides?: CatalogFacetOption[];
     vehicleMakes?: CatalogVehicleMake[];
     vehicleMakesPending?: boolean;
+    allowVehicleRefinement?: boolean;
     vehicleModels?: CatalogVehicleModel[];
     vehicleYears?: CatalogVehicleYear[];
     vehicleEngines?: CatalogVehicleEngine[];
@@ -60,6 +61,7 @@ const props = withDefaults(
     sides: () => [],
     vehicleMakes: () => [],
     vehicleMakesPending: false,
+    allowVehicleRefinement: false,
     vehicleModels: () => [],
     vehicleYears: () => [],
     vehicleEngines: () => [],
@@ -114,6 +116,7 @@ const prependAllOption = (label: string, options: SelectOption[]) => [
   ...options,
 ];
 
+const vehicleDisabled = computed(() => props.disabled && !props.allowVehicleRefinement);
 const vehicleMakeOptions = computed<SelectOption[]>(() =>
   props.vehicleMakes.map((make) => ({
     label: make.name,
@@ -299,7 +302,7 @@ watch([minPriceModel, maxPriceModel], () => {
           :options="vehicleMakeOptions"
           :placeholder="vehicleMakesPending ? 'მარკები იტვირთება...' : 'მარკა'"
           empty-text="მარკები ჯერ არ არის დამატებული"
-          :disabled="disabled || vehicleMakesPending"
+          :disabled="vehicleDisabled || vehicleMakesPending"
           :aria-busy="vehicleMakesPending"
         />
         <BaseSelect
@@ -309,7 +312,7 @@ watch([minPriceModel, maxPriceModel], () => {
           :options="vehicleModelOptions"
           placeholder="მოდელი"
           empty-text="ჯერ აირჩიე მარკა ან დაამატე მოდელები"
-          :disabled="disabled || vehicleOptionsPending || !vehicleMake"
+          :disabled="vehicleDisabled || vehicleOptionsPending || !vehicleMake"
         />
         <BaseSelect
           v-model="vehicleYearModel"
@@ -318,7 +321,7 @@ watch([minPriceModel, maxPriceModel], () => {
           :options="vehicleYearOptions"
           placeholder="წელი"
           empty-text="წლების დიაპაზონი ჯერ არ არის მიბმული"
-          :disabled="disabled || vehicleOptionsPending || !vehicleMake"
+          :disabled="vehicleDisabled || vehicleOptionsPending || !vehicleMake"
         />
       </div>
 

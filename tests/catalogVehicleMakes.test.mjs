@@ -8,6 +8,8 @@ const { ref } = require("vue");
 const ts = require("typescript");
 const source = readFileSync(new URL("../app/composables/catalog/useCatalogVehicleMakes.ts", import.meta.url), "utf8");
 const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+const apiSource = readFileSync(new URL("../app/composables/catalog/useCatalogApi.ts", import.meta.url), "utf8");
+const apiOutput = ts.transpileModule(apiSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const makes = [{ id: 1, slug: "toyota", name: "Toyota" }];
 const deferred = () => {
   let resolve, reject;
@@ -22,12 +24,71 @@ function context(fetch) {
   new Function("require", "exports", "useNuxtApp", "useState", "Date", output)(
     () => ({ apiFetchRaw: fetch }), exports, () => app, useState, { now: () => now },
   );
+  const apiExports = {};
+  new Function("require", "exports", apiOutput)(
+    () => ({ apiFetchRaw: fetch, useCatalogVehicleMakes: exports.useCatalogVehicleMakes }), apiExports,
+  );
   return {
+    api(target) { app = target; return apiExports.useCatalogApi(); },
     app(state = {}) { app = { state }; return app; },
     use(target) { app = target; return exports.useCatalogVehicleMakes(); },
     advance(ms) { now += ms; },
   };
 }
+
+test("one make request supplies header, catalog, deep links and model-specific years", async () => {
+  const calls = [], pending = deferred();
+  const c = context((endpoint) => { calls.push(endpoint); return pending.promise; });
+  const app = c.app(), header = c.api(app), catalog = c.api(app);
+  const make = { ...makes[0], sort_order: 1 };
+  const camry = { id: 23, name: "Camry", slug: "camry", sort_order: 0 };
+  const corolla = { id: 24, name: "Corolla", slug: "corolla", sort_order: 1 };
+  const initial = header.getVehicleMakes();
+  const models = catalog.getVehicleModels("toyota");
+  const years = catalog.getVehicleYears(1);
+  pending.resolve([
+    { ...make, models: [{ ...camry, years: [2019, 2021] }, { ...corolla, years: [2018, 2019] }] },
+    { id: 2, slug: "other", models: [] },
+  ]);
+  await initial;
+  assert.deepEqual(await models, [{ ...camry, make }, { ...corolla, make }]);
+  assert.deepEqual(await years, [{ year: 2018 }, { year: 2019 }, { year: 2021 }]);
+  assert.deepEqual(await header.getVehicleYears("toyota", "camry"), [{ year: 2019 }, { year: 2021 }]);
+  assert.deepEqual(await catalog.getVehicleYears("1", "24"), [{ year: 2018 }, { year: 2019 }]);
+  assert.deepEqual(await catalog.getVehicleModels("other"), []);
+  assert.deepEqual(await header.getVehicleYears("other"), []);
+  assert.deepEqual(calls, ["/catalog/vehicles/makes/?include_options=true"]);
+});
+
+test("legacy make lists, unknown combinations and make failures retain the separate endpoints", async () => {
+  const calls = [];
+  let fail = false;
+  const c = context(async (path) => {
+    calls.push(path);
+    if (path.includes("/makes/")) {
+      if (fail) throw Error("offline");
+      return [...makes, { id: 2, slug: "other", models: [] }];
+    }
+    return [];
+  });
+  const api = c.api(c.app());
+  await api.getVehicleModels("toyota");
+  await api.getVehicleYears("toyota", "camry");
+  await api.getVehicleYears("other", "camry");
+  await api.getVehicleModels("unknown");
+  c.advance(300000);
+  fail = true;
+  await api.getVehicleYears("toyota");
+  assert.deepEqual(calls, [
+    "/catalog/vehicles/makes/?include_options=true",
+    "/catalog/vehicles/models/?make=toyota",
+    "/catalog/vehicles/years/?make=toyota&model=camry",
+    "/catalog/vehicles/years/?make=other&model=camry",
+    "/catalog/vehicles/models/?make=unknown",
+    "/catalog/vehicles/makes/?include_options=true",
+    "/catalog/vehicles/years/?make=toyota",
+  ]);
+});
 
 test("header and catalog share a pending make request and then reuse its result", async () => {
   const response = deferred();

@@ -62,6 +62,14 @@ const buildQuery = (
   return query.toString();
 };
 
+// Numeric route parameters are IDs, including when a model has a numeric slug.
+const findVehicle = <T extends { id: number; slug: string }>(items: T[], value: string | number) => {
+  const key = String(value).trim();
+  return /^\d+$/.test(key)
+    ? items.find((item) => item.id === Number(key))
+    : items.find((item) => item.slug === key);
+};
+
 export const useCatalogApi = () => {
   const { getVehicleMakes } = useCatalogVehicleMakes();
   const getCatalogProducts = async (params: CatalogListParams = {}) => {
@@ -89,7 +97,21 @@ export const useCatalogApi = () => {
     return apiFetchRaw<CatalogCategoryItem[]>(includeEmpty ? "/catalog/categories/?include_empty=true" : "/catalog/categories/");
   };
 
+  const getMakeOptions = async (make: string | number) => {
+    // Join the initial request on deep links. Keep the dedicated endpoints as
+    // fallback for old servers, unknown route values and failed make requests.
+    const makes = await getVehicleMakes().catch(() => []);
+    return findVehicle(makes, make);
+  };
+
   const getVehicleModels = async (make: string | number) => {
+    const options = await getMakeOptions(make);
+    if (options?.models) {
+      const parent = { id: options.id, name: options.name, slug: options.slug, sort_order: options.sort_order };
+      return options.models.map(({ id, name, slug, sort_order }) => ({
+        id, name, slug, sort_order, make: parent,
+      }));
+    }
     const query = buildQuery({ make });
     return apiFetchRaw<CatalogVehicleModel[]>(
       `/catalog/vehicles/models/?${query}`,
@@ -100,6 +122,13 @@ export const useCatalogApi = () => {
     make: string | number,
     model?: string | number,
   ) => {
+    const options = await getMakeOptions(make);
+    if (options?.models) {
+      const years = model === undefined || model === ""
+        ? [...new Set(options.models.flatMap((item) => item.years))].sort((a, b) => a - b)
+        : findVehicle(options.models, model)?.years;
+      if (years) return years.map((year) => ({ year }));
+    }
     const query = buildQuery({ make, model });
     return apiFetchRaw<CatalogVehicleYear[]>(
       `/catalog/vehicles/years/?${query}`,
