@@ -110,14 +110,30 @@ test("mobile filter apply also honors a cleared header query", async (t) => {
   assert.equal(headerText.value, "");
 });
 
-test("removing a selected category updates API and route conditions together", async (t) => {
-  const c = await catalog(t, "/catalog?categories=lights,mirrors");
-  c.setSelectedCategorySlugs(["mirrors"]);
+test("each active category chip removes only its own filter", async (t) => {
+  const c = await catalog(t, "/catalog?q=part&categories=1,mirrors&page=2");
+  assert.deepEqual(c.activeFilterChips.value, [
+    { key: "category:1", label: "ფარები" },
+    { key: "category:mirrors", label: "სარკეები" },
+  ]);
+
+  await c.handleRemoveActiveFilter("category:1");
+  assert.deepEqual(c.activeFilterChips.value, [{ key: "category:mirrors", label: "სარკეები" }]);
+  assert.deepEqual(c.router.currentRoute.value.query, { q: "part", categories: "mirrors" });
   assert.equal(c.buildParamsFromControls().categories, "mirrors");
-  assert.equal(c.buildRouteQueryFromControls(1).categories, "mirrors");
-  c.setSelectedCategorySlugs([]);
+
+  await c.handleRemoveActiveFilter("category:mirrors");
+  assert.deepEqual(c.activeFilterChips.value, []);
+  assert.deepEqual(c.router.currentRoute.value.query, { q: "part" });
   assert.equal(c.buildParamsFromControls().categories, undefined);
-  assert.equal(c.buildRouteQueryFromControls(1).categories, undefined);
+});
+
+test("a category page chip shows the category name alone and returns to the catalog", async (t) => {
+  const c = await catalog(t, "/catalog/category/lights");
+  assert.deepEqual(c.activeFilterChips.value, [{ key: "category", label: "ფარები" }]);
+  await c.handleRemoveActiveFilter("category");
+  assert.equal(c.router.currentRoute.value.path, "/catalog");
+  assert.deepEqual(c.activeFilterChips.value, []);
 });
 
 test("mobile filter apply preserves category selections and reset clears them", async (t) => {

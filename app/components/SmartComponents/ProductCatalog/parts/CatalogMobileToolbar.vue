@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { AdjustmentsHorizontalIcon, XMarkIcon } from "@heroicons/vue/24/outline";
 
-type ActiveFilterKey = "part" | "vehicle" | "category" | "brand" | "placement" | "side" | "price" | "in_stock" | "on_sale";
+type ActiveFilterKey = "part" | "vehicle" | "category" | `category:${string}` | "brand" | "placement" | "side" | "price" | "in_stock" | "on_sale";
 type ActiveFilter = { key: ActiveFilterKey; label: string; value?: string };
 
 const props = withDefaults(
@@ -96,7 +96,7 @@ const emit = defineEmits<{
       <button
         v-for="filter in activeFilters" :key="filter.key" type="button"
         class="inline-flex min-h-9 min-w-0 max-w-full items-center gap-2 rounded-full border border-border-default bg-accent-soft px-3 py-1 text-left text-xs font-semibold text-accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-primary disabled:opacity-60"
-        :disabled="disabled" :aria-label="`${filter.label}: ${filter.value || filter.label} — მოხსნა`"
+        :disabled="disabled" :aria-label="`${filter.value ? `${filter.label}: ${filter.value}` : filter.label} — მოხსნა`"
         @click="emit('remove-filter', filter.key)"
       >
         <span class="min-w-0 [overflow-wrap:anywhere]">{{ filter.value || filter.label }}</span>

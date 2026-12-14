@@ -11,6 +11,7 @@ type CatalogActiveFilterKey =
   | "part"
   | "vehicle"
   | "category"
+  | `category:${string}`
   | "brand"
   | "placement"
   | "side"

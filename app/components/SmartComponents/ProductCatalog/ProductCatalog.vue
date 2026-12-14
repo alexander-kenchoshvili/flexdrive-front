@@ -48,6 +48,7 @@ type CatalogActiveFilterKey =
   | "part"
   | "vehicle"
   | "category"
+  | `category:${string}`
   | "brand"
   | "placement"
   | "side"
@@ -230,9 +231,13 @@ const pageSubtitle = computed(() => {
   return onModelPage.value ? subtitle.value : selectedCategory.value?.seo?.description || subtitle.value;
 });
 
+const findCategoryByValue = (value: string) => categoriesResponse.value.find(
+  (category) => category.slug === value || String(category.id) === value,
+);
+
 const selectedCategoryLabel = computed(() => {
   if (selectedCategorySlugs.value.length) {
-    return selectedCategorySlugs.value.map((value) => categoriesResponse.value.find((category) => category.slug === value || String(category.id) === value)?.name || value).join(", ");
+    return selectedCategorySlugs.value.map((value) => findCategoryByValue(value)?.name || value).join(", ");
   }
   if (!selectedCategorySlug.value) {
     return "";
@@ -540,12 +545,15 @@ const activeFilterChips = computed<CatalogActiveFilter[]>(() => {
     });
   }
 
-  if (selectedCategoryLabel.value) {
-    chips.push({
-      key: "category",
-      label: "კატეგორია",
-      value: selectedCategoryLabel.value,
-    });
+  if (selectedCategorySlugs.value.length) {
+    for (const value of selectedCategorySlugs.value) {
+      chips.push({
+        key: `category:${value}`,
+        label: findCategoryByValue(value)?.name || value,
+      });
+    }
+  } else if (selectedCategoryLabel.value) {
+    chips.push({ key: "category", label: selectedCategoryLabel.value });
   }
 
   if (selectedBrandLabel.value) {
@@ -1417,6 +1425,9 @@ const handleRemoveActiveFilter = async (key: CatalogActiveFilterKey) => {
     await loadVehicleOptionsForDraft();
   } else if (key === "category") {
     setSelectedCategoryId(null);
+  } else if (key.startsWith("category:")) {
+    const value = key.slice("category:".length);
+    setSelectedCategorySlugs(selectedCategorySlugs.value.filter((selected) => selected !== value));
   } else if (key === "part") {
     selectedPart.value = "";
   } else if (key === "brand") {
