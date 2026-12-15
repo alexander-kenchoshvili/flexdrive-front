@@ -61,26 +61,39 @@ for (const { mobile, inline } of [
       "~/composables/media/useCloudinaryImage": { buildOptimizedCloudinaryUrl: (url) => url, getCloudinaryPresetWidths: () => ({ desktop: 112, tablet: 112, mobile: 112 }) },
     }, globals);
     const button = compile("../app/components/common/BaseButton.vue", {}, globals);
+    const filterSelect = vue.defineComponent({
+      props: ["label", "modelValue"],
+      emits: ["update:modelValue"],
+      setup: (props, { emit }) => () => vue.h("button", {
+        "aria-haspopup": "listbox", "aria-expanded": false, "data-filter": props.label,
+        onClick: () => emit("update:modelValue", props.modelValue === "2018" ? "2019" : "2018"),
+      }),
+    });
+    const filters = compile("../app/components/LAYOUTS/HeaderSearchFilters.vue", {
+      "~/components/common/BaseSelect.vue": { default: filterSelect },
+      "~/components/common/BaseButton.vue": { default: button },
+    }, globals);
     const placeholder = { desktop: "/placeholder.webp", mobile: "/placeholder.webp" };
     const suggestions = Array.from({ length: 5 }, (_, index) => ({
       id: index + 1, name: `Part ${index + 1}`, slug: `part-${index + 1}`, price: "20", in_stock: true,
       fitment_summary: "Subaru Forester 2018", primary_image: { desktop: index ? `/photo-${index}.webp` : null, tablet: null, mobile: null, alt_text: `Photo ${index + 1}` },
     }));
+    const suggestionRequests = [];
     const header = compile("../app/components/LAYOUTS/HeaderSearch.vue", {
       "~/composables/catalog/useVinSearchMarketing": { useVinSearchMarketing: () => ({ track: () => {} }) },
       "~/composables/catalog/useVehicleInterestTracking": { useVehicleInterestTracking: () => ({ capture: async () => {} }) },
     "~/composables/catalog/useCatalogSearchText": { useCatalogSearchText: catalogSearchTextRuntime(useRoute) },
       "@vueuse/core": { onClickOutside() {}, useMediaQuery: () => vue.ref(mobile), useDebounceFn: (fn) => fn },
       "@headlessui/vue": { Dialog: vue.defineComponent({ props: { open: Boolean }, setup: (props, { slots }) => () => props.open ? vue.h("section", slots.default?.()) : null }), DialogPanel: slotComponent, DialogTitle: slotComponent },
-      "./HeaderSearchFilters.vue": { default: vue.defineComponent({ inheritAttrs: false, render: () => null }) },
+      "./HeaderSearchFilters.vue": { default: filters },
       "~/components/common/BasePicture.vue": { default: picture },
-      "~/composables/catalog/useCatalogApi": { useCatalogApi: () => ({ getCatalogCategoriesRaw: async () => [], getCatalogProductSuggestions: async () => suggestions, getVehicleMakes: async () => [{ id: 1, slug: "subaru", name: "Subaru" }], getVehicleModels: async () => [{ id: 1, slug: "forester", name: "Forester" }], getVehicleYears: async () => [{ year: 2018 }] }) },
+      "~/composables/catalog/useCatalogApi": { useCatalogApi: () => ({ getCatalogCategoriesRaw: async () => [], getCatalogProductSuggestions: async (query, params) => { suggestionRequests.push({ query, params }); return suggestions; }, getVehicleMakes: async () => [{ id: 1, slug: "subaru", name: "Subaru" }], getVehicleModels: async () => [{ id: 1, slug: "forester", name: "Forester" }], getVehicleYears: async () => [{ year: 2018 }, { year: 2019 }] }) },
       "~/composables/catalog/useCatalogPlaceholderMedia": { useCatalogPlaceholderMedia: () => ({ cardPlaceholderImage: placeholder }) },
       "~/utils/routePaths": { getCatalogCategorySlugFromPath: () => null },
       "~/utils/pageScrollCoordinator": { waitForPageReady: async () => {} },
     }, globals, (source) => source.replace(/defineExpose\(\{\s*openMobileSheet,/, "defineExpose({\n  openDesktopPanel,\n  openMobileSheet,"));
     const root = node("root");
-    const app = renderer().createApp(header, { inline, hideVehicleFilters: inline });
+    const app = renderer().createApp(header, { inline });
     app.use(router);
     app.component("BaseButton", button);
     app.component("BaseIcon", { render: () => null });
@@ -96,6 +109,30 @@ for (const { mobile, inline } of [
     const input = () => all(root).find((el) => el.tag === "input" && el.props.id.endsWith(`-${surface}`));
     assert.equal(input().props.role, "combobox");
     assert.equal(input().props["aria-expanded"], true);
+    const filterGrid = all(root).find((el) => el.props.onClickCapture && el.props.onKeydownCapture);
+    const target = { closest: () => ({ getAttribute: () => "false" }) };
+    const year = () => all(filterGrid).find((el) => el.props["data-filter"] === "წელი");
+    const requestCount = suggestionRequests.length;
+    filterGrid.props.onKeydownCapture({ key: "Tab", target });
+    await flush();
+    assert.equal(input().props["aria-expanded"], true);
+    if (mobile) filterGrid.props.onClickCapture({ target });
+    else filterGrid.props.onKeydownCapture({ key: "ArrowDown", target });
+    await flush();
+    assert.equal(input().props["aria-expanded"], false);
+    assert.equal(input().props["aria-controls"], undefined);
+    assert.equal(all(root).some((el) => el.props["aria-label"] === "ნაპოვნი პროდუქტები"), false);
+    assert.ok(year(), "Closing suggestions must leave the filters mounted");
+    year().props.onClick();
+    await flush();
+    assert.equal(suggestionRequests.length, requestCount);
+    assert.equal(input().props["aria-expanded"], false);
+    await input().props.onFocus();
+    await flush();
+    assert.equal(input().props["aria-expanded"], true);
+    assert.equal(suggestionRequests.length, requestCount + 1);
+    assert.equal(suggestionRequests.at(-1).query, "part");
+    assert.equal(suggestionRequests.at(-1).params.year, 2019);
     const list = all(root).find((el) => el.props.id === input().props["aria-controls"]);
     assert.equal(list.props.role, "listbox");
     const options = all(list).filter((el) => el.props.role === "option");
@@ -125,7 +162,7 @@ for (const { mobile, inline } of [
     await viewAll.props.onClick({});
     await flush();
     assert.equal(router.currentRoute.value.path, "/catalog");
-    assert.deepEqual(router.currentRoute.value.query, { brand: "tyc", in_stock: "true", q: "part", make: "subaru", model: "forester", year: "2018", categories: "lights,mirrors" });
+    assert.deepEqual(router.currentRoute.value.query, { brand: "tyc", in_stock: "true", q: "part", make: "subaru", model: "forester", year: "2019", categories: "lights,mirrors" });
     await vm[mobile && !inline ? "openMobileSheet" : "openDesktopPanel"]();
     await flush();
     await key("ArrowDown");

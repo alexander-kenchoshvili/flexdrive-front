@@ -486,6 +486,7 @@ const mappedProducts = computed<CatalogProductCardData[]>(() => {
     sku: item.sku,
     manufacturerPartNumber: item.manufacturer_part_number,
     subtitle: item.short_description,
+    card: item.card,
     category: item.category?.name,
     brand: item.brand?.name,
     placement: item.placement_label || (item.placement ? toPlacementLabel(item.placement) : ""),

@@ -26,8 +26,13 @@ const emit = defineEmits<{
   (e: "model", value: string): void;
   (e: "year", value: string): void;
   (e: "categories", value: string[]): void;
-  (e: "search" | "clear" | "retry"): void;
+  (e: "open-filter" | "search" | "clear" | "retry"): void;
 }>();
+const handleFilterActivation = (event: MouseEvent | KeyboardEvent) => {
+  if ("key" in event && !["Enter", " ", "ArrowDown", "ArrowUp"].includes(event.key)) return;
+  const trigger = (event.target as Element | null)?.closest('button[aria-haspopup="listbox"]:not(:disabled)');
+  if (trigger && trigger.getAttribute("aria-expanded") !== "true") emit("open-filter");
+};
 // Empty value is a UI-only reset choice; it never enters catalog filters.
 const categorySelectOptions = computed(() => [
   { label: "ყველა კატეგორია", value: "" },
@@ -48,6 +53,8 @@ const selectedOptions = computed(() => props.selectedCategories.map((value) => (
   <section aria-label="ძიების ფილტრები" class="min-w-0" :class="embedded ? 'max-[767px]:[&_label]:sr-only max-[659px]:[&_[aria-haspopup=listbox]]:min-h-9 max-[659px]:[&_[aria-haspopup=listbox]]:py-2 max-[659px]:[&_[aria-haspopup=listbox]]:text-xs max-[639px]:[&_[aria-haspopup=listbox]]:min-h-7 max-[639px]:[&_[aria-haspopup=listbox]]:py-1 max-[639px]:[&_[aria-haspopup=listbox]]:pl-2.5 max-[639px]:[&_[aria-haspopup=listbox]]:pr-8 max-[639px]:[&_[aria-haspopup=listbox]]:text-[10px] max-[639px]:[&_[aria-haspopup=listbox]_svg]:h-4 max-[639px]:[&_[aria-haspopup=listbox]_svg]:w-4' : ''">
     <div
       class="grid min-w-0 items-start"
+      @click.capture="handleFilterActivation"
+      @keydown.capture="handleFilterActivation"
       :class="embedded ? 'grid-cols-1 gap-3 max-[639px]:gap-2 min-[440px]:grid-cols-2 md:grid-cols-4 md:gap-2.5 min-[1248px]:gap-3' : 'header-search-filter-grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'">
       <BaseSelect
         :model-value="make"

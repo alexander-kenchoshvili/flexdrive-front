@@ -41,6 +41,7 @@ const featuredProducts = computed<CatalogProductCardData[]>(() => {
     slug: item.slug,
     name: item.name,
     subtitle: item.short_description,
+    card: item.card,
     category: item.category?.name,
     price: Number(item.price),
     priceAvailable: item.price_available,

@@ -588,6 +588,7 @@ const relatedProducts = computed<CatalogProductCardData[]>(() =>
     sku: item.sku,
     manufacturerPartNumber: item.manufacturer_part_number,
     subtitle: item.short_description,
+    card: item.card,
     category: item.category?.name,
     brand: item.brand?.name,
     price: Number(item.price),

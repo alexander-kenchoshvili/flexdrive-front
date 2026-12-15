@@ -193,13 +193,19 @@ const analyticsItem = computed(() => ({
       <p
         class="product-card-subtitle mt-1.5 min-[769px]:mt-1 min-h-[36px] text-[12px] font-medium leading-[18px] text-text-secondary sm:text-[13px] sm:leading-5"
       >
-        {{ product.subtitle || " " }}
+        {{ (product.card?.description ?? product.subtitle) || " " }}
       </p>
 
       <div
-        v-if="productMetaItems.length || (vinContext && product.compatibility?.variant)"
+        v-if="product.card?.fitment || productMetaItems.length || (vinContext && product.compatibility?.variant)"
         class="mt-1.5 min-[769px]:mt-2 min-h-[26px] space-y-1"
       >
+        <p v-if="product.card?.fitment" class="text-[13px] font-semibold leading-[18px] text-text-primary">
+          {{ product.card.fitment }}
+          <NuxtLink v-if="product.card.additional_models" :to="productUrl" class="ml-1 inline-block text-[12px] text-text-secondary underline">
+            + კიდევ {{ product.card.additional_models }} მოდელი
+          </NuxtLink>
+        </p>
         <p
           v-if="productMetaItems.length"
           class="truncate text-[12px] font-semibold leading-[18px] text-text-muted"

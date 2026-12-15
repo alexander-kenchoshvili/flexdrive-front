@@ -67,7 +67,7 @@ async function mountSearch(location, options = {}) {
   const app = renderer.createApp({
     setup() {
       search = new Function("require", "exports", ...Object.keys(globals),
-        `${outputText}\nreturn { compactMobileFilters, searchInToolbar, isMobileOpen, selectedVariant, updateYear, vinPending, vinMessage, isVinQuery, searchText, clearFilters, selectedMake, selectedModel, selectedYear, selectedCategories, updateMake, updateModel, models, years, vehiclePending, filterError, ensureFiltersLoaded, handleInputKeydown, submitSearch, goToSuggestion, openDesktopPanel, closeDesktopPanel, openMobileSheet, closeMobileSheet, suggestions, suggestionsPending, suggestionsError, showSuggestionList, showNoResults, lastCompletedQuery };`,
+        `${outputText}\nreturn { compactMobileFilters, searchInToolbar, isMobileOpen, selectedVariant, updateYear, vinPending, vinMessage, isVinQuery, searchText, clearFilters, selectedMake, selectedModel, selectedYear, selectedCategories, updateMake, updateModel, models, years, vehiclePending, filterError, ensureFiltersLoaded, handleInputKeydown, submitSearch, goToSuggestion, openDesktopPanel, closeDesktopPanel, openMobileSheet, closeMobileSheet, dismissSuggestions, suggestions, suggestionsPending, suggestionsError, showSuggestionList, showNoResults, lastCompletedQuery };`,
       )((name) => mocks[name] ?? require(name), {}, ...Object.values(globals));
       return () => null;
     },
@@ -199,7 +199,7 @@ function deferredSearchOptions() {
   const requests = [];
   return {
     queued, requests,
-    debounce: (fn) => (query) => queued.push(() => fn(query)),
+    debounce: (fn) => (...args) => queued.push(() => fn(...args)),
     fetchSuggestions: (query) => new Promise((resolve, reject) => requests.push({ query, resolve, reject })),
   };
 }
@@ -275,6 +275,35 @@ test("closing the search ignores pending and queued requests", async (t) => {
   assert.equal(options.requests.length, 1);
   assert.deepEqual(context.search.suggestions.value, []);
   assert.equal(context.search.suggestionsPending.value, false);
+});
+
+test("filter opening dismisses pending suggestions and refocusing reloads the current draft once", async (t) => {
+  const options = deferredSearchOptions();
+  const context = await mountSearch("/", { ...options, props: { inline: true } });
+  t.after(() => context.app.unmount());
+  await context.search.openDesktopPanel();
+  await context.input("სარკე");
+  options.queued.shift()();
+  await context.input("ფარი");
+  context.search.dismissSuggestions();
+  context.search.updateMake("subaru");
+  options.requests[0].resolve([{ id: 1, name: "სარკე" }]);
+  await flush();
+  assert.equal(context.search.searchText.value, "ფარი");
+  assert.equal(context.search.showSuggestionList.value, false);
+  assert.equal(context.search.suggestionsPending.value, false);
+  assert.equal(options.queued.length, 1);
+
+  await context.search.openDesktopPanel();
+  options.queued.shift()();
+  assert.deepEqual(options.requests.map(({ query }) => query), ["სარკე", "ფარი"]);
+  options.requests[1].resolve([{ id: 2, name: "ფარი" }]);
+  await flush();
+  assert.equal(context.search.showSuggestionList.value, true);
+
+  context.search.dismissSuggestions();
+  await context.search.submitSearch();
+  assert.deepEqual(context.router.currentRoute.value.query, { q: "ფარი", make: "subaru" });
 });
 
 test("older responses and failures cannot overwrite newer completed results", async (t) => {

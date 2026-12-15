@@ -65,6 +65,7 @@ const searchPlaceholder = "მოძებნე ნაწილი, OEM, SKU �
 const searchText = useCatalogSearchText();
 const isDesktopOpen = ref(false);
 const isMobileOpen = ref(false);
+const suggestionsDismissed = ref(false);
 const categories = ref<CatalogCategoryItem[]>([]);
 const categoriesLoaded = ref(false);
 const categoriesPending = ref(false);
@@ -98,6 +99,7 @@ const showDesktopPanel = computed(
 const isSearchSurfaceOpen = computed(
   () => isDesktopOpen.value || isMobileOpen.value,
 );
+const suggestionsEnabled = computed(() => isSearchSurfaceOpen.value && !suggestionsDismissed.value);
 const hasEnoughCharacters = computed(
   () => !isVinQuery.value && normalizedSearchText.value.length >= 2,
 );
@@ -147,6 +149,11 @@ const resetSuggestionsState = () => {
   suggestionsPending.value = false;
   suggestionsError.value = null;
   lastCompletedQuery.value = "";
+};
+
+const dismissSuggestions = () => {
+  suggestionsDismissed.value = true;
+  resetSuggestionsState();
 };
 
 // A catalog refinement must not overwrite a header draft that is not submitted yet.
@@ -279,7 +286,7 @@ const fetchSuggestions = async (query: string) => {
   const normalizedQuery = query.trim();
   // Only suggestions update while typing; applying the full catalog still
   // requires Search/Enter. Ignore a queued request for an obsolete draft.
-  if (normalizedQuery !== normalizedSearchText.value || !isSearchSurfaceOpen.value) return;
+  if (normalizedQuery !== normalizedSearchText.value || !suggestionsEnabled.value) return;
 
   if (isVinQuery.value || normalizedQuery.length < 2) {
     resetSuggestionsState();
@@ -312,9 +319,15 @@ const fetchSuggestions = async (query: string) => {
   }
 };
 
-const fetchSuggestionsDebounced = useDebounceFn((query: string) => {
-  void fetchSuggestions(query);
+const fetchSuggestionsDebounced = useDebounceFn((requestId: number) => {
+  if (requestId === latestSuggestionsRequestId.value) void fetchSuggestions(normalizedSearchText.value);
 }, 300);
+
+const resumeSuggestions = () => {
+  if (!suggestionsDismissed.value) return;
+  suggestionsDismissed.value = false;
+  if (hasEnoughCharacters.value) void fetchSuggestions(normalizedSearchText.value);
+};
 
 const closeDesktopPanel = () => {
   if (isDesktopOpen.value) cancelVinLookup();
@@ -337,8 +350,13 @@ const closeAllSearchSurfaces = () => {
 };
 
 const openDesktopPanel = async () => {
-  if ((!props.inline && isMobileViewport.value) || isDesktopOpen.value) return;
+  if (!props.inline && isMobileViewport.value) return;
+  if (isDesktopOpen.value) {
+    resumeSuggestions();
+    return;
+  }
 
+  suggestionsDismissed.value = false;
   isDesktopOpen.value = true;
   activeSuggestionIndex.value = -1;
   void ensureFiltersLoaded();
@@ -354,6 +372,7 @@ const openDesktopPanel = async () => {
 const openMobileSheet = async () => {
   if (isMobileOpen.value) return;
   emit("open-mobile-search");
+  suggestionsDismissed.value = false;
   isMobileOpen.value = true;
   if (compactMobileFilters.value) isDesktopOpen.value = false;
   activeSuggestionIndex.value = -1;
@@ -572,7 +591,7 @@ watch([normalizedSearchText, filtersKey], ([nextValue]) => {
   cancelVinLookup();
   vinMessage.value = "";
 
-  if (isVinQuery.value || !isSearchSurfaceOpen.value) return;
+  if (isVinQuery.value || !suggestionsEnabled.value) return;
 
   if (nextValue.length < 2) {
     resetSuggestionsState();
@@ -583,7 +602,7 @@ watch([normalizedSearchText, filtersKey], ([nextValue]) => {
   }
 
   suggestionsPending.value = true;
-  fetchSuggestionsDebounced(nextValue);
+  fetchSuggestionsDebounced(latestSuggestionsRequestId.value);
 }, { flush: "sync" });
 
 watch(() => route.fullPath, closeAllSearchSurfaces);
@@ -686,6 +705,7 @@ defineExpose({
             :categories-pending="categoriesPending" :makes-pending="makesPending"
             :vehicle-pending="vehiclePending" :error="filterError" :can-submit="canSubmit"
             :can-clear="canClear"
+            @open-filter="dismissSuggestions"
             @make="updateMake" @model="updateModel" @year="updateYear"
             @categories="selectedCategories = $event" @search="submitSearch"
             @clear="clearFilters" @retry="ensureFiltersLoaded"
@@ -702,7 +722,7 @@ defineExpose({
           <p class="text-warning">{{ vinMessage }}</p>
         </div>
         <div
-          v-if="isDesktopOpen && normalizedSearchText && !isVinQuery"
+          v-if="isDesktopOpen && suggestionsEnabled && normalizedSearchText && !isVinQuery"
           :class="!props.hideVehicleFilters && !compactMobileFilters ? 'max-[767px]:top-12 max-[639px]:top-10' : ''"
           class="header-search-scroll absolute inset-x-0 top-full z-50 mt-3 max-h-[min(28rem,55dvh)] overflow-y-auto overscroll-contain rounded-2xl border border-header-border bg-surface p-3 shadow-[0_24px_60px_-20px_var(--shadow-color)] sm:p-4" aria-live="polite" :aria-busy="suggestionsPending">
           <p v-if="showTypingHint" class="text-sm text-text-muted">ჩაწერე მინიმუმ 2 სიმბოლო.</p>
@@ -787,6 +807,7 @@ defineExpose({
             :categories-pending="categoriesPending" :makes-pending="makesPending"
             :vehicle-pending="vehiclePending" :error="filterError" :can-submit="canSubmit"
             :can-clear="canClear"
+            @open-filter="dismissSuggestions"
             @make="updateMake" @model="updateModel" @year="updateYear"
             @categories="selectedCategories = $event" @search="submitSearch"
             @clear="clearFilters" @retry="ensureFiltersLoaded"
@@ -796,7 +817,7 @@ defineExpose({
             <p class="text-warning">{{ vinMessage }}</p>
 
           </div>
-          <div v-if="normalizedSearchText && !isVinQuery" class="mt-4 border-t border-border-default pt-4" aria-live="polite" :aria-busy="suggestionsPending">
+          <div v-if="suggestionsEnabled && normalizedSearchText && !isVinQuery" class="mt-4 border-t border-border-default pt-4" aria-live="polite" :aria-busy="suggestionsPending">
             <p v-if="showTypingHint" class="text-sm text-text-muted">ჩაწერე მინიმუმ 2 სიმბოლო.</p>
             <p v-else-if="suggestionsPending" class="text-sm text-text-muted">იტვირთება…</p>
             <p v-else-if="suggestionsError" class="text-sm text-warning">{{ suggestionsError }}</p>
@@ -869,7 +890,7 @@ defineExpose({
                 :aria-activedescendant="activeSuggestionId('mobile')"
                 autocomplete="off" spellcheck="false" maxlength="255"
                 class="header-search-input h-12 min-w-0 flex-1 bg-transparent text-base text-text-primary placeholder:text-text-muted placeholder:text-[13px] focus:outline-none"
-                @keydown="handleInputKeydown"
+                @focus="resumeSuggestions" @click="resumeSuggestions" @keydown="handleInputKeydown"
               />
             </form>
           </div>
@@ -881,6 +902,7 @@ defineExpose({
               :categories-pending="categoriesPending" :makes-pending="makesPending"
               :vehicle-pending="vehiclePending" :error="filterError" :can-submit="canSubmit"
               :can-clear="canClear" :hide-actions="compactMobileFilters"
+              @open-filter="dismissSuggestions"
               @make="updateMake" @model="updateModel" @year="updateYear"
               @categories="selectedCategories = $event" @search="submitSearch"
               @clear="clearFilters" @retry="ensureFiltersLoaded"
@@ -890,7 +912,7 @@ defineExpose({
             <p class="text-warning">{{ vinMessage }}</p>
 
           </div>
-          <div v-if="normalizedSearchText && !isVinQuery" class="mt-4 border-t border-border-default pt-4" aria-live="polite" :aria-busy="suggestionsPending">
+          <div v-if="suggestionsEnabled && normalizedSearchText && !isVinQuery" class="mt-4 border-t border-border-default pt-4" aria-live="polite" :aria-busy="suggestionsPending">
               <p v-if="showTypingHint" class="text-sm text-text-muted">ჩაწერე მინიმუმ 2 სიმბოლო.</p>
               <p v-else-if="suggestionsPending" class="text-sm text-text-muted">იტვირთება…</p>
               <p v-else-if="suggestionsError" class="text-sm text-warning">{{ suggestionsError }}</p>

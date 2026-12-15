@@ -32,12 +32,12 @@ const card = component("../app/components/SmartComponents/ProductCatalog/parts/P
 const context = { make: "subaru", model: "forester", year: "2023", variant: "wilderness" };
 const product = { id: 1, slug: "bumper", name: "ბამპერი", price: 100 };
 
-async function renderCard(compatibility, vinContext) {
+async function renderCard(compatibility, vinContext, item = product) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: "/:pathMatch(.*)*", component: stub }],
   });
-  const app = vue.createSSRApp({ render: () => vue.h(card, { product: { ...product, compatibility }, vinContext }) });
+  const app = vue.createSSRApp({ render: () => vue.h(card, { product: { ...item, compatibility }, vinContext }) });
   app.use(router).component("NuxtLink", RouterLink);
   await router.push("/catalog");
   return renderToString(app);
@@ -64,4 +64,20 @@ test("manual searches and universal products have no personalized vehicle badge"
   assert.doesNotMatch(manual, /მოდელი და წელი ემთხვევა/);
   const universal = await renderCard({ matched: true, match_type: "universal" }, context);
   assert.doesNotMatch(universal, /მოდელი და წელი ემთხვევა|კომპლექტაციაა მითითებული/);
+});
+
+test("catalog cards render API vehicle data separately and still accept older list responses", async () => {
+  const mirror = {
+    ...product, slug: "mirror", name: "მარცხენა სარკე", brand: "TYC",
+    subtitle: "მარცხენა სარკე - Subaru Crosstrek - 2018-2023",
+    card: { description: "მარცხენა სარკე", fitment: "Subaru Crosstrek · 2018", additional_models: 1 },
+  };
+  const html = await renderCard(null, undefined, mirror);
+  assert.match(html, /მარცხენა სარკე<\/a><\/h3>.*product-card-subtitle[^>]*>მარცხენა სარკე<\/p>.*Subaru Crosstrek · 2018.*\+ კიდევ 1 მოდელი.*ბრენდი: TYC/);
+  assert.match(html, /href="\/catalog\/mirror"[^>]*>\s*\+ კიდევ 1 მოდელი/);
+  assert.doesNotMatch(html, /2018-2023/);
+
+  const legacy = await renderCard(null, undefined, { ...mirror, card: undefined });
+  assert.match(legacy, /product-card-subtitle[^>]*>მარცხენა სარკე - Subaru Crosstrek - 2018-2023/);
+  assert.doesNotMatch(legacy, /Subaru Crosstrek · 2018/);
 });

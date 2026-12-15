@@ -66,6 +66,12 @@ export interface CatalogProductCompatibility {
   variant?: { status: "mentioned" | "unverified" | "different"; labels: string[] };
 }
 
+export interface CatalogProductCardContent {
+  description: string;
+  fitment: string;
+  additional_models: number;
+}
+
 export interface CatalogProductListItem {
   id: number;
   name: string;
@@ -74,6 +80,7 @@ export interface CatalogProductListItem {
   display_sku?: string;
   manufacturer_part_number: string;
   short_description: string;
+  card?: CatalogProductCardContent;
   price: string;
   old_price: string | null;
   on_sale: boolean;
@@ -239,6 +246,7 @@ export interface CatalogProductCardData {
   sku?: string;
   manufacturerPartNumber?: string;
   subtitle?: string;
+  card?: CatalogProductCardContent;
   category?: string;
   brand?: string;
   placement?: string;
