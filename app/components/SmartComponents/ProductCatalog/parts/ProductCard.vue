@@ -16,6 +16,7 @@ import type { CatalogProductCardData, CatalogVinContext } from "~/types/catalog"
 const props = defineProps<{
   product: CatalogProductCardData;
   vinContext?: CatalogVinContext;
+  compactOnMobile?: boolean;
 }>();
 
 const hasDiscount = computed(
@@ -89,6 +90,9 @@ const availability = computed(() => {
     icon: CheckCircleIcon,
   };
 });
+const description = computed(() => props.product.card?.description ?? props.product.subtitle ?? "");
+const hasDescription = computed(() => Boolean(description.value.trim()));
+
 const productMetaItems = computed(() =>
   [
     props.product.brand ? `ბრენდი: ${props.product.brand}` : "",
@@ -108,6 +112,7 @@ const analyticsItem = computed(() => ({
 
 <template>
   <article
+    :class="{ 'product-card-compact': compactOnMobile }"
     class="product-card-shell group relative flex h-full flex-col overflow-hidden rounded-lg border border-border-default bg-surface shadow-[0_18px_44px_-38px_var(--shadow-color)] transition-[border-color,box-shadow,background-color] duration-200"
   >
     <div class="absolute right-2.5 top-2.5 z-[3]">
@@ -191,14 +196,15 @@ const analyticsItem = computed(() => ({
       </h3>
 
       <p
+        :class="{ 'product-card-subtitle-empty': !hasDescription }"
         class="product-card-subtitle mt-1.5 min-[769px]:mt-1 min-h-[36px] text-[12px] font-medium leading-[18px] text-text-secondary sm:text-[13px] sm:leading-5"
       >
-        {{ (product.card?.description ?? product.subtitle) || " " }}
+        {{ description }}
       </p>
 
       <div
         v-if="product.card?.fitment || productMetaItems.length || (vinContext && product.compatibility?.variant)"
-        class="mt-1.5 min-[769px]:mt-2 min-h-[26px] space-y-1"
+        class="product-card-fitment mt-1.5 min-[769px]:mt-2 min-h-[26px] space-y-1"
       >
         <p v-if="product.card?.fitment" class="text-[13px] font-semibold leading-[18px] text-text-primary">
           {{ product.card.fitment }}
@@ -287,5 +293,22 @@ const analyticsItem = computed(() => ({
 
 .product-card-subtitle {
   -webkit-line-clamp: 2;
+}
+
+@media (width < 560px) {
+  .product-card-compact .product-card-title {
+    display: block;
+    min-height: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .product-card-compact .product-card-fitment,
+  .product-card-compact .product-card-subtitle {
+    min-height: 0;
+  }
+
+  .product-card-compact .product-card-subtitle-empty {
+    display: none;
+  }
 }
 </style>

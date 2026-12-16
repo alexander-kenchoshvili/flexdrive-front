@@ -46,6 +46,7 @@ withDefaults(
         :key="product.id"
         :product="product"
         :vin-context="vinContext"
+        compact-on-mobile
       />
     </div>
 

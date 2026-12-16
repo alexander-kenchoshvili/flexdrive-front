@@ -20,6 +20,8 @@ export type AnalyticsReport = {
     message?: string;
     total: number | null;
     no_results: number | null;
+    no_result_terms?: { term: string; count: number }[];
+    no_result_term_row_count?: number;
     row_count: number;
     terms: { term: string; outcome: "results" | "no_results"; count: number; average_results: number }[];
   };
