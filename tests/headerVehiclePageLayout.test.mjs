@@ -5,7 +5,9 @@ import test from "node:test";
 const require = createRequire(import.meta.url);
 const vue = require("vue");
 const ts = require("typescript");
-const { parse } = require("@vue/compiler-sfc");
+const { parse, compileTemplate } = require("@vue/compiler-sfc");
+const { renderToString } = require("vue/server-renderer");
+const clientOnly = vue.defineComponent({ setup: (_, { slots }) => () => slots.fallback?.() });
 
 function layout(path) {
   const route = vue.reactive({ path });
@@ -16,7 +18,10 @@ function layout(path) {
   const output = ts.transpileModule(prefix, { compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
   } }).outputText;
-  const policy = new Function("computed", "useRoute", "exports", `${output}\nreturn { isSearchOnlyHeader, collapseMobileSearch };`)(vue.computed, () => route, {});
+  const policy = new Function("computed", "useRoute", "require", "exports",
+    `${output}\nreturn { isSearchOnlyHeader, collapseMobileSearch, searchContent };`)(
+    vue.computed, () => route, (name) => name === "#components" ? { ClientOnly: clientOnly } : require(name), {},
+  );
   return { route, ...policy };
 }
 
@@ -47,4 +52,30 @@ test("Back and forward route changes immediately restore the matching header lay
     c.route.path = path;
     assert.equal(c.isSearchOnlyHeader.value, expected, path);
   }
+});
+
+test("the homepage, catalog and categories render header search on the server without replacing it on navigation", async () => {
+  const home = layout("/");
+  const catalog = layout("/catalog");
+  const category = layout("/catalog/category/tsina-farebi");
+  const other = layout("/catalog/product-example");
+  const slots = {
+    default: () => vue.h("form", { role: "search" }, [vue.h("input", { name: "q" })]),
+    fallback: () => vue.h("div", { "aria-hidden": "true" }),
+  };
+  const render = (wrapper) => renderToString(vue.createSSRApp({ render: () => vue.h(wrapper, null, slots) }));
+  assert.match(await render(home.searchContent), /<form role="search"><input name="q"><\/form>/);
+  for (const page of [catalog, category]) {
+    assert.match(await render(page.searchContent), /<form role="search">/);
+  }
+  assert.doesNotMatch(await render(other.searchContent), /<form/);
+  const instance = home.searchContent;
+  home.route.path = "/catalog";
+  assert.equal(home.searchContent, instance);
+
+  const path = new URL("../app/components/LAYOUTS/Header.vue", import.meta.url);
+  const { descriptor } = parse(readFileSync(path, "utf8"));
+  const result = compileTemplate({ source: descriptor.template.content, filename: "Header.vue", id: "header-ssr" });
+  assert.deepEqual(result.errors, []);
+  assert.match(result.code, /resolveDynamicComponent\(_ctx\.searchContent\)/);
 });

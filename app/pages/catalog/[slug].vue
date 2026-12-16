@@ -841,6 +841,8 @@ const handleBuyNow = async () => {
                     :alt="activeImage.alt_text || productTitle"
                     preset="detail"
                     fit="contain"
+                    :fetchpriority="selectedImageIndex === 0 ? 'high' : 'auto'"
+                    :preload-mobile="selectedImageIndex === 0"
                     class="h-full w-full"
                   />
 

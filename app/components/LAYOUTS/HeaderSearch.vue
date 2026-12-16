@@ -30,6 +30,7 @@ const props = withDefaults(
     inline?: boolean;
     hideVehicleFilters?: boolean;
     collapseMobileFilters?: boolean;
+    compactCatalogLayout?: boolean;
   }>(),
   {
     hideMobileTrigger: false,
@@ -47,7 +48,7 @@ const isMobileViewport = useMediaQuery("(max-width: 768px)");
 const isCompactHeader = useMediaQuery("(max-width: 1088px)");
 const compactSearchMounted = ref(false);
 const compactMobileFilters = computed(() => props.inline && props.collapseMobileFilters && isMobileViewport.value);
-const searchInToolbar = computed(() => isCompactHeader.value && (!isMobileViewport.value || props.hideVehicleFilters || compactMobileFilters.value));
+const searchInToolbar = computed(() => compactSearchMounted.value && isCompactHeader.value && (!isMobileViewport.value || props.hideVehicleFilters || compactMobileFilters.value));
 const feedbackInToolbar = computed(() => searchInToolbar.value && (isMobileViewport.value || props.hideVehicleFilters));
 const { getCatalogCategoriesRaw, getCatalogProductSuggestions, getVehicleMakes, getVehicleModels, getVehicleYears, decodeVehicleVin } =
   useCatalogApi();
@@ -690,7 +691,14 @@ defineExpose({
                 class="header-search-input h-full min-w-0 flex-1 bg-transparent text-base text-text-primary placeholder:text-text-muted focus:outline-none sm:text-sm max-[849px]:placeholder:text-[12px] max-[639px]:placeholder:text-xs max-[639px]:text-sm"
                 @focus="openDesktopPanel" @click="openDesktopPanel" @keydown="handleInputKeydown"
               />
-              <BaseButton v-if="compactSearchMounted && searchInToolbar" type="submit" :form="searchInputId + '-form'" :disabled="!canSubmit" class="h-10 !min-h-0 shrink-0 rounded-lg px-3 text-sm max-[849px]:h-8 max-[849px]:!px-2 max-[849px]:!py-1 max-[849px]:text-xs max-[659px]:h-6 max-[659px]:!py-0 max-[659px]:text-[10px]">ძებნა</BaseButton>
+              <BaseButton
+                v-if="searchInToolbar || props.compactCatalogLayout"
+                type="submit"
+                :form="searchInputId + '-form'"
+                :disabled="!canSubmit"
+                class="h-10 !min-h-0 shrink-0 rounded-lg px-3 text-sm max-[849px]:h-8 max-[849px]:!px-2 max-[849px]:!py-1 max-[849px]:text-xs max-[659px]:h-6 max-[659px]:!py-0 max-[659px]:text-[10px]"
+                :class="{ 'min-[769px]:hidden': !searchInToolbar }"
+              >ძებნა</BaseButton>
             </div>
           </div>
         </Teleport>
@@ -710,7 +718,7 @@ defineExpose({
             @categories="selectedCategories = $event" @search="submitSearch"
             @clear="clearFilters" @retry="ensureFiltersLoaded"
           />
-          <div v-show="!compactMobileFilters" class="order-3 grid md:max-[1088px]:hidden max-[659px]:!grid-rows-[2.5rem] max-[639px]:!grid-rows-[2rem]" :class="props.hideVehicleFilters ? 'grid-rows-[3rem]' : 'grid-rows-[3rem] md:grid-rows-[1.25rem_3rem] md:gap-2'">
+          <div v-show="!compactMobileFilters" class="order-3 grid md:max-[1088px]:hidden max-[659px]:!grid-rows-[2.5rem] max-[639px]:!grid-rows-[2rem]" :class="[props.hideVehicleFilters ? 'grid-rows-[3rem]' : 'grid-rows-[3rem] md:grid-rows-[1.25rem_3rem] md:gap-2', { 'max-[768px]:hidden': props.compactCatalogLayout }]">
             <button v-if="canClear && !props.hideVehicleFilters" type="button" class="hidden h-5 items-center justify-start rounded text-sm font-semibold text-text-secondary transition-colors hover:text-accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary min-[1089px]:inline-flex" @click="clearFilters">გასუფთავება</button>
             <BaseButton type="submit" :disabled="!canSubmit" class="h-12 shrink-0 rounded-xl px-4 sm:min-w-[112px] sm:px-6 min-[1248px]:min-w-[132px] min-[1248px]:px-7 max-[767px]:w-full max-[767px]:text-base max-[659px]:h-10 max-[659px]:!min-h-0 max-[659px]:!py-2 max-[659px]:text-sm max-[639px]:h-8 max-[639px]:!py-1 max-[639px]:text-xs" :class="props.hideVehicleFilters ? 'row-start-1' : 'row-start-1 md:row-start-2'">ძებნა</BaseButton>
           </div>

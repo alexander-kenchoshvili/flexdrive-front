@@ -19,7 +19,7 @@ const source = (path) => readFileSync(resolve(root, path), "utf8");
 const stub = vue.defineComponent({ render: () => null });
 function execute(code, globals = {}, mocks = {}) {
   const exports = {};
-  const compiled = ts.transpileModule(code.replaceAll("import.meta.client", "false"), {
+  const compiled = ts.transpileModule(code.replaceAll("import.meta.client", "false").replaceAll("import.meta.dev", "false"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   return new Function("require", "exports", ...Object.keys(globals), `${compiled}\nreturn exports;`)(
@@ -101,7 +101,11 @@ async function page(overrides = {}, initialTab, query = {}) {
     definePageMeta() {}, createError: (data) => Object.assign(new Error(data.statusMessage), data),
     useHead: (input) => headApi.useHead(input, { head }), useSeoMeta: (input) => headApi.useSeoMeta(input, { head }),
   };
+  const picture = component("app/components/common/BasePicture.vue", globals, {
+    "~/composables/media/useCloudinaryImage": execute(source("app/composables/media/useCloudinaryImage.ts")),
+  });
   const mocks = {
+    "~/components/common/BasePicture.vue": { default: picture },
     "~/composables/useSocialImage": socialImageRuntime(globals),
     pinia: { storeToRefs: (store) => store }, "swiper/css": {}, "swiper/vue": { Swiper: stub, SwiperSlide: stub },
     "~/components/catalog/ProductFitments.vue": { default: fitmentsComponent },
@@ -223,4 +227,20 @@ test("legacy vehicle specs remain available when structured fitments are missing
   assert.match(html, /Legacy vehicle/);
   assert.match(html, /Legacy generation/);
   assert.doesNotMatch(html, /product-fitments-title/);
+});
+
+test("product SSR registers only the main gallery mobile image as a high priority preload", async () => {
+  const images = [
+    { id: 1, alt_text: "Photo one", image: { mobile: "/main-mobile.webp", desktop: "/main-desktop.webp" } },
+    { id: 2, alt_text: "Photo two", image: { mobile: "/second-mobile.webp", desktop: "/second-desktop.webp" } },
+  ];
+  const { html, headTags } = await page({ images });
+  const links = headTags.match(/<link\b[^>]*rel="preload"[^>]*>/g) || [];
+  assert.equal(links.length, 1);
+  assert.match(links[0], /href="\/main-mobile\.webp"/);
+  assert.match(links[0], /media="\(max-width: 767px\)"/);
+  assert.match(links[0], /fetchpriority="high"/);
+  assert.match(html, /<source srcset="\/main-mobile\.webp" media="\(max-width: 767px\)">/);
+  assert.match(html, /<img[^>]*src="\/main-desktop\.webp"[^>]*loading="eager"[^>]*fetchpriority="high"/);
+  assert.match(html, /<img[^>]*src="\/second-desktop\.webp"[^>]*loading="lazy"[^>]*fetchpriority="auto"/);
 });

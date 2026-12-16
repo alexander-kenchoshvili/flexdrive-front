@@ -119,7 +119,7 @@ const tabletMedia = computed(() => `(max-width: ${props.tabletBreakpoint}px)`);
 // Use the very same URL and media query as the picture source.
 if (props.preloadMobile) {
   useHead(() => ({
-    link: !props.lazy && mobileSrc.value ? [{
+    link: props.preloadMobile && !props.lazy && mobileSrc.value ? [{
       key: "primary-mobile-image",
       rel: "preload",
       as: "image",

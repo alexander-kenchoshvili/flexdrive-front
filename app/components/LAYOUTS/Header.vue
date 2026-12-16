@@ -1,11 +1,20 @@
 <script setup lang="ts">
 import { MoonIcon, SunIcon, UserCircleIcon } from "@heroicons/vue/24/outline";
-import { Teleport } from "vue";
+import { defineComponent, Teleport } from "vue";
+import { ClientOnly } from "#components";
 import { useMediaQuery } from "@vueuse/core";
 import { canonicalPublicPageLink } from "~/utils/canonicalPages";
 
 const route = useRoute();
 const isCatalogListing = computed(() => /^\/catalog(?:\/category\/[^/]+)?\/?$/.test(route.path));
+// Use the same wrapper for this header instance on SSR, hydration, and client
+// navigation so the search form, refs, and Teleports are never remounted.
+const renderSearchOnServer = route.path === "/" || isCatalogListing.value;
+const SearchWithServerMarkup = defineComponent({
+  setup: (_, { slots }) => () => slots.default?.(),
+});
+const searchContent = renderSearchOnServer ? SearchWithServerMarkup : ClientOnly;
+
 const isVehicleMakePage = computed(() => /^\/vehicles\/[1-9]\d*-[a-z0-9-]+\/?$/.test(route.path));
 const isSearchOnlyHeader = computed(() => isCatalogListing.value || isVehicleMakePage.value);
 const collapseMobileSearch = computed(() => !isSearchOnlyHeader.value && route.path !== "/");
@@ -378,11 +387,23 @@ onBeforeUnmount(() => {
 
     </div>
     <div id="header-mobile-suggestions" class="relative min-[1089px]:hidden" />
-    <ClientOnly>
+    <component :is="searchContent">
       <Teleport to="#header-mobile-filters" :disabled="!headerMounted || !filtersInMobileFlow">
-        <div class="relative z-30 border-t border-header-border bg-header-bg" :class="isSearchOnlyHeader ? 'max-[1088px]:hidden' : ''">
-          <div class="container-fluid px-3 py-2 sm:px-4 sm:py-3 md:py-4">
-            <HeaderSearch inline :collapse-mobile-filters="collapseMobileSearch" :hide-vehicle-filters="isSearchOnlyHeader" :hide-mobile-trigger="true" @open-mobile-search="closeMobileMenu" />
+        <div
+          class="relative z-30 border-t border-header-border bg-header-bg"
+          :class="isCatalogListing && !filtersInMobileFlow
+            ? 'max-[768px]:border-t-0 min-[769px]:max-[1088px]:hidden'
+            : isSearchOnlyHeader ? 'max-[1088px]:hidden' : ''"
+        >
+          <div class="container-fluid px-3 py-2 sm:px-4 sm:py-3 md:py-4" :class="{ 'max-[768px]:!pt-0 max-[768px]:!pb-1.5': isCatalogListing }">
+            <HeaderSearch
+              inline
+              :collapse-mobile-filters="collapseMobileSearch"
+              :hide-vehicle-filters="isSearchOnlyHeader"
+              :compact-catalog-layout="isCatalogListing"
+              :hide-mobile-trigger="true"
+              @open-mobile-search="closeMobileMenu"
+            />
           </div>
         </div>
       </Teleport>
@@ -393,7 +414,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </template>
-    </ClientOnly>
+    </component>
   </header>
 
   <div id="header-mobile-filters" class="relative z-30 min-[769px]:hidden" />
