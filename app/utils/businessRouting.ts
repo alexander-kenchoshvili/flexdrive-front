@@ -4,7 +4,7 @@ export const BUSINESS_SECTIONS = [
   { key: "sales", path: "/business/sales", label: "გაყიდვები", title: "გაყიდვების ანალიტიკა", description: "გადახდილი შეკვეთები, გაყიდული პროდუქტები და პერიოდების შედარება." },
   { key: "carts", path: "/business/carts", label: "კალათები და დაწყებული ყიდვები", title: "კალათები და დაწყებული ყიდვები", description: "კალათის შიგთავსი, დამატებები და გადახდის ეტაპები." },
   { key: "checkout", path: "/business/checkout", label: "დაწყებული ყიდვები", title: "დაწყებული ყიდვები", description: "პროდუქტები, გაფორმების ეტაპები და გადახდის შედეგები." },
-  { key: "finance", path: "/business/finance", label: "ფინანსები", title: "ფინანსური მდგომარეობა", description: "მიღებული და დაბრუნებული თანხები, პროდუქტების ღირებულება და მოგება." },
+  { key: "finance", path: "/business/finance", label: "ფინანსები", title: "ფინანსური მდგომარეობა", description: "საბანკო ნაშთი და ფულის მოძრაობა არჩეულ პერიოდში." },
   { key: "users", path: "/business/users", label: "საიტის ანალიტიკა", title: "Google · საიტის ანალიტიკა", description: "როგორ მოდიან მომხმარებლები, რას ეძებენ და როგორ გადიან ყიდვის გზას." },
   { key: "meta-events", path: "/business/meta-events", label: "საიტის მოვლენები · Pixel", title: "Meta · საიტის მოვლენები", description: "Pixel-ისა და CAPI-ის მოვლენების რაოდენობები, კამპანიის შედეგებისგან გამიჯნულად." },
   { key: "social", path: "/business/social", label: "Facebook და Instagram", title: "Meta · Facebook და Instagram", description: "გვერდებისა და პროფილების აქტივობა." },

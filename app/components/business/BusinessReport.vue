@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BusinessCashFlow from "./BusinessCashFlow.vue";
 import BusinessCourierFinance from "./BusinessCourierFinance.vue";
 import { ArrowPathIcon, CircleStackIcon, InformationCircleIcon, ChartBarIcon, XMarkIcon } from "@heroicons/vue/24/outline";
 import { BUSINESS_SECTIONS } from "~/utils/businessRouting";
@@ -13,7 +14,23 @@ const metrics = computed(() => REPORT_METRICS[props.section]);
 const insights = computed(() => props.section === "overview" && report.value ? buildBusinessInsights(report.value) : null);
 const readPeriod = (): BusinessPeriod => typeof route.query.start === "string" && typeof route.query.end === "string"
   ? { start: route.query.start, end: route.query.end } : businessPreset("month");
-const initial = readPeriod();
+const bankPeriod = ref(readPeriod());
+const customPeriodOpen = ref(false);
+const quickMonths = [{ key: "month", label: "ეს თვე" }, { key: "previous", label: "წინა თვე" }] as const;
+const selectedMonth = computed(() => quickMonths.find(({ key }) => {
+  const period = businessPreset(key);
+  return period.start === bankPeriod.value.start && period.end === bankPeriod.value.end;
+})?.key);
+const bankRevision = ref(0);
+const shopOpen = ref<boolean | null>(null);
+const bankConnected = ref<boolean | null>(null);
+const showShop = computed(() => props.section !== "finance" || (shopOpen.value ?? (bankConnected.value === false)));
+const refreshReports = async () => {
+  bankPeriod.value = readPeriod();
+  bankRevision.value++;
+  await load(bankPeriod.value);
+};
+const initial = bankPeriod.value;
 const start = ref(initial.start);
 const end = ref(initial.end);
 const dateError = ref("");
@@ -26,13 +43,15 @@ const applyPeriod = async (period = { start: start.value, end: end.value }) => {
     return;
   }
   dateError.value = "";
+  customPeriodOpen.value = false;
   start.value = period.start; end.value = period.end;
-  if (route.query.start === period.start && route.query.end === period.end) await load(period);
+  if (route.query.start === period.start && route.query.end === period.end) await refreshReports();
   else await navigateTo({ path: route.path, query: period }, { replace: true });
 };
 onMounted(() => load(readPeriod()));
 watch(() => [route.query.start, route.query.end], () => {
   const period = readPeriod();
+  bankPeriod.value = period;
   start.value = period.start; end.value = period.end;
   void load(period);
 });
@@ -72,34 +91,64 @@ const profitSteps = computed(() => [
 
 <template>
   <section aria-labelledby="business-page-title" :aria-busy="loading">
-    <div class="mb-6 flex flex-col items-start justify-between gap-4 md:flex-row md:gap-6 min-[1200px]:items-end">
+    <div class="flex justify-between gap-4 md:flex-row md:gap-6 min-[1200px]:items-end" :class="section === 'finance' ? 'mb-3 items-center' : 'mb-6 flex-col items-start'">
       <div>
-        <p class="mb-2 text-[11px] font-bold leading-[18px] text-accent-primary">FLEXDRIVE · {{ current.label }}</p>
+        <p v-if="section !== 'finance'" class="mb-2 text-[11px] font-bold leading-[18px] text-accent-primary">FLEXDRIVE · {{ current.label }}</p>
         <h1 id="business-page-title" class="text-[28px] font-extrabold leading-9 min-[1440px]:text-4xl min-[1440px]:leading-[44px]">{{ current.title }}</h1>
-        <p class="mt-2 max-w-[720px] text-[13px] leading-5 text-text-muted">{{ current.description }}</p>
+        <p v-if="section !== 'finance'" class="mt-2 max-w-[720px] text-[13px] leading-5 text-text-muted">{{ current.description }}</p>
       </div>
-      <button ref="dialogTrigger" type="button" class="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg border border-border-default bg-surface px-3.5 py-3 text-[13px] font-semibold text-text-secondary hover:bg-surface-2" @click="dialog?.showModal()"><CircleStackIcon class="h-5 w-5 shrink-0" aria-hidden="true" /> მონაცემების წყაროები</button>
+      <button ref="dialogTrigger" type="button" aria-label="მონაცემების წყაროები" class="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg border border-border-default bg-surface px-3.5 py-3 text-[13px] font-semibold text-text-secondary hover:bg-surface-2" @click="dialog?.showModal()"><CircleStackIcon class="h-5 w-5 shrink-0" aria-hidden="true" /> <span :class="section === 'finance' ? 'hidden md:inline' : ''">მონაცემების წყაროები</span></button>
     </div>
 
-    <form class="rounded-xl border border-border-default bg-surface p-4 md:p-5" @submit.prevent="applyPeriod()">
+    <div v-if="section === 'finance'" class="mb-3 flex flex-wrap items-center gap-1 text-xs font-semibold">
+      <button
+        v-for="month in quickMonths" :key="month.key" type="button" class="min-h-11 rounded-lg px-2.5 sm:px-4"
+        :aria-pressed="selectedMonth === month.key"
+        :class="selectedMonth === month.key ? 'bg-accent-soft text-accent-primary' : 'hover:bg-surface-2'"
+        @click="applyPeriod(businessPreset(month.key))">
+        {{ month.label }}
+      </button>
+      <button
+        type="button" class="min-h-11 rounded-lg px-2 hover:bg-surface-2" :aria-expanded="customPeriodOpen"
+        :class="{ 'text-accent-primary': !selectedMonth }" @click="customPeriodOpen = !customPeriodOpen">
+        {{ selectedMonth ? 'სხვა პერიოდი' : reportDate(bankPeriod.start) + ' – ' + reportDate(bankPeriod.end) }}
+        <span aria-hidden="true">{{ customPeriodOpen ? '▴' : '▾' }}</span>
+      </button>
+      <button type="button" class="ml-auto inline-flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-2" aria-label="არჩეული პერიოდის განახლება" @click="refreshReports">
+        <ArrowPathIcon class="h-5 w-5" aria-hidden="true" />
+      </button>
+    </div>
+    <form v-if="section !== 'finance' || customPeriodOpen" class="rounded-xl border border-border-default bg-surface p-4 md:p-5" @submit.prevent="applyPeriod()">
       <div class="business-period-controls flex flex-wrap items-end gap-3">
         <label class="flex min-w-0 flex-1 flex-col gap-2 text-xs font-semibold text-text-secondary md:flex-none">საწყისი თარიღი<input v-model="start" type="date" required class="min-h-[44px] min-w-0 rounded-lg border border-border-default bg-bg-primary px-3 py-2 text-sm text-text-primary [color-scheme:light] dark:[color-scheme:dark]"></label>
         <label class="flex min-w-0 flex-1 flex-col gap-2 text-xs font-semibold text-text-secondary md:flex-none">საბოლოო თარიღი<input v-model="end" type="date" required class="min-h-[44px] min-w-0 rounded-lg border border-border-default bg-bg-primary px-3 py-2 text-sm text-text-primary [color-scheme:light] dark:[color-scheme:dark]"></label>
         <BaseButton type="submit" :disabled="loading">ჩვენება</BaseButton>
-        <button type="button" class="inline-flex h-11 w-11 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-2 disabled:opacity-60" :disabled="loading" aria-label="არჩეული პერიოდის განახლება" @click="load(report?.period || readPeriod())"><ArrowPathIcon class="h-5 w-5" :class="loading ? 'animate-spin motion-reduce:animate-none' : ''" aria-hidden="true" /></button>
-        <span v-if="report" class="text-[11px] text-text-muted md:ml-auto">განახლდა {{ updated }} · თბილისის დრო</span>
+        <button v-if="section !== 'finance'" type="button" class="inline-flex h-11 w-11 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-2 disabled:opacity-60" :disabled="loading" aria-label="არჩეული პერიოდის განახლება" @click="refreshReports"><ArrowPathIcon class="h-5 w-5" :class="loading ? 'animate-spin motion-reduce:animate-none' : ''" aria-hidden="true" /></button>
+        <span v-if="report && section !== 'finance'" class="text-[11px] text-text-muted md:ml-auto">განახლდა {{ updated }} · თბილისის დრო</span>
       </div>
       <div class="mt-3 flex flex-wrap gap-2">
-        <button v-for="preset in [{ key: 'month', label: 'მიმდინარე თვე' }, { key: 'previous', label: 'წინა თვე' }, { key: '30days', label: 'ბოლო 30 დღე' }] as const" :key="preset.key" type="button" class="min-h-[44px] rounded-lg border border-border-default px-3 text-xs font-semibold text-text-secondary hover:bg-surface-2" @click="applyPeriod(businessPreset(preset.key))">{{ preset.label }}</button>
+        <button v-if="section === 'finance'" type="button" class="min-h-11 rounded-lg border border-border-default px-3 text-xs font-semibold hover:bg-surface-2" @click="applyPeriod(businessPreset('30days'))">ბოლო 30 დღე</button>
+        <template v-else>
+          <button v-for="preset in [{ key: 'month', label: 'მიმდინარე თვე' }, { key: 'previous', label: 'წინა თვე' }, { key: '30days', label: 'ბოლო 30 დღე' }] as const" :key="preset.key" type="button" class="min-h-[44px] rounded-lg border border-border-default px-3 text-xs font-semibold text-text-secondary hover:bg-surface-2" @click="applyPeriod(businessPreset(preset.key))">{{ preset.label }}</button>
+        </template>
       </div>
       <p v-if="dateError" class="mt-3 text-sm text-error" role="alert">{{ dateError }}</p>
     </form>
-    <p v-if="end === businessToday()" class="my-3 text-xs leading-6 text-text-muted">დღევანდელი დღე ჯერ არ დასრულებულა. წყაროს დამუშავებაც შეიძლება დაგვიანდეს; თითოეულ ანგარიშთან დროის სარტყელი მითითებულია.</p>
+    <p v-if="section !== 'finance' && end === businessToday()" class="my-3 text-xs leading-6 text-text-muted">დღევანდელი დღე ჯერ არ დასრულებულა. წყაროს დამუშავებაც შეიძლება დაგვიანდეს; თითოეულ ანგარიშთან დროის სარტყელი მითითებულია.</p>
 
-    <div v-if="errorMessage" class="mt-5 rounded-lg border border-error bg-surface p-4 text-sm text-error" role="alert">{{ errorMessage }} <button type="button" class="ml-2 min-h-[44px] underline underline-offset-4" @click="load(readPeriod())">ხელახლა ცდა</button></div>
-    <div v-if="loading" class="my-6 flex min-h-[240px] items-center justify-center gap-3 text-sm text-text-muted" role="status"><ArrowPathIcon class="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> რეალური მონაცემები იტვირთება…</div>
+    <template v-if="section === 'finance'">
+      <BusinessCashFlow :period="bankPeriod" :revision="bankRevision" @available="bankConnected = $event" />
+      <button
+        type="button" class="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-border-default bg-surface px-4 py-3 text-left text-sm font-bold hover:bg-surface-2"
+        :aria-expanded="showShop" @click="shopOpen = !showShop">
+        მაღაზიის გაყიდვები, მოგება და დაბრუნებები
+        <span aria-hidden="true" class="text-xl text-accent-primary">{{ showShop ? "−" : "+" }}</span>
+      </button>
+    </template>
+    <div v-if="showShop && errorMessage" class="mt-5 rounded-lg border border-error bg-surface p-4 text-sm text-error" role="alert">{{ errorMessage }} <button type="button" class="ml-2 min-h-[44px] underline underline-offset-4" @click="load(readPeriod())">ხელახლა ცდა</button></div>
+    <div v-if="showShop && loading" class="my-6 flex min-h-[240px] items-center justify-center gap-3 text-sm text-text-muted" role="status"><ArrowPathIcon class="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> რეალური მონაცემები იტვირთება…</div>
 
-    <template v-if="report && !loading">
+    <template v-if="showShop && report && !loading">
       <div class="mt-5 flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted">
         <span>{{ reportDate(report.period.start) }} — {{ reportDate(report.period.end) }}</span>
         <span>შედარება: {{ reportDate(report.previous_period.start) }} — {{ reportDate(report.previous_period.end) }}</span>
@@ -228,7 +277,12 @@ const profitSteps = computed(() => [
 
     <dialog ref="dialog" class="m-auto max-h-[calc(100dvh_-_48px)] w-[calc(100%_-_32px)] max-w-[520px] overflow-y-auto rounded-xl border border-border-default bg-surface p-6 text-text-primary backdrop:bg-black/55" aria-labelledby="business-sources-title" @cancel.prevent="closeDialog">
       <div class="flex items-center justify-between gap-4"><h2 id="business-sources-title" class="text-lg font-bold">მონაცემების წყაროები</h2><button type="button" class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-surface-2" aria-label="დახურვა" @click="closeDialog"><XMarkIcon class="h-5 w-5" aria-hidden="true" /></button></div>
-      <div class="mt-5 space-y-3"><article class="rounded-lg border border-border-default p-4"><h3 class="text-sm font-semibold">FlexDrive-ის მონაცემები</h3><p class="mt-2 text-xs leading-5 text-text-muted">დაკავშირებულია: გადახდები, შეკვეთები, შეძენის ისტორიული ღირებულება და დაბრუნებების შემოწმება.</p></article><article class="rounded-lg border border-border-default p-4"><h3 class="text-sm font-semibold">Google Analytics და Meta</h3><p class="mt-2 text-xs leading-5 text-text-muted">Google-ის ვიზიტები და მომხმარებლების წყაროები მომხმარებლების ანგარიშშია; Meta-ს რეკლამის ხარჯი, შედეგები და სოციალური ქსელები — მარკეტინგის ანგარიშში. თითოეულში ჩანს წყაროს მიმდინარე მდგომარეობა და მონაცემების განახლების დრო.</p><div class="mt-2 flex flex-wrap gap-x-5"><NuxtLink :to="{ path: '/business/users', query: report?.period || readPeriod() }" class="inline-flex min-h-[44px] items-center text-xs font-semibold text-accent-primary underline-offset-4 hover:underline">Google Analytics-ის ნახვა →</NuxtLink><NuxtLink :to="{ path: '/business/marketing', query: report?.period || readPeriod() }" class="inline-flex min-h-[44px] items-center text-xs font-semibold text-accent-primary underline-offset-4 hover:underline">Meta-ს ნახვა →</NuxtLink></div></article></div>
+      <div class="mt-5 space-y-3">
+        <article v-if="section === 'finance'" class="rounded-lg border border-border-default p-4">
+          <h3 class="text-sm font-semibold">საქართველოს ბანკი</h3>
+          <p class="mt-2 text-xs leading-5 text-text-muted">ნაშთი და მოძრაობა ამონაწერიდანაა. კატეგორიები განისაზღვრება ავტომატურად. მაღაზიის გადახდები შესაძლოა აქაც ჩანდეს, ამიტომ ამ ორი ანგარიშის თანხები არ ჯამდება.</p>
+        </article>
+        <article class="rounded-lg border border-border-default p-4"><h3 class="text-sm font-semibold">FlexDrive-ის მონაცემები</h3><p class="mt-2 text-xs leading-5 text-text-muted">დაკავშირებულია: გადახდები, შეკვეთები, შეძენის ისტორიული ღირებულება და დაბრუნებების შემოწმება.</p></article><article class="rounded-lg border border-border-default p-4"><h3 class="text-sm font-semibold">Google Analytics და Meta</h3><p class="mt-2 text-xs leading-5 text-text-muted">Google-ის ვიზიტები და მომხმარებლების წყაროები მომხმარებლების ანგარიშშია; Meta-ს რეკლამის ხარჯი, შედეგები და სოციალური ქსელები — მარკეტინგის ანგარიშში. თითოეულში ჩანს წყაროს მიმდინარე მდგომარეობა და მონაცემების განახლების დრო.</p><div class="mt-2 flex flex-wrap gap-x-5"><NuxtLink :to="{ path: '/business/users', query: report?.period || readPeriod() }" class="inline-flex min-h-[44px] items-center text-xs font-semibold text-accent-primary underline-offset-4 hover:underline">Google Analytics-ის ნახვა →</NuxtLink><NuxtLink :to="{ path: '/business/marketing', query: report?.period || readPeriod() }" class="inline-flex min-h-[44px] items-center text-xs font-semibold text-accent-primary underline-offset-4 hover:underline">Meta-ს ნახვა →</NuxtLink></div></article></div>
     </dialog>
   </section>
 </template>
