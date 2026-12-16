@@ -2,16 +2,18 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import test from 'node:test';
+import {pathToFileURL} from 'node:url';
 const require=createRequire(import.meta.url);
 const vue=require('vue'),ts=require('typescript');
 const {parse,compileScript}=require('@vue/compiler-sfc');
 const {renderToString}=require('@vue/server-renderer');
+const {createHead,renderSSRHead}=await import(pathToFileURL(require.resolve('@unhead/vue/server')));
 const swiper=await import('swiper/vue');
 const swiperModules=await import('swiper/modules');
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-const execute=(source,mocks={})=>new Function('require','exports',...Object.keys(vue),
-  ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText+';return exports;')(
-    name=>mocks[name]??require(name),{},...Object.values(vue));
+const execute=(source,mocks={},globals=vue)=>new Function('require','exports',...Object.keys(globals),
+  ts.transpileModule(source.replaceAll('import.meta.dev','false'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText+';return exports;')(
+    name=>mocks[name]??require(name),{},...Object.values(globals));
 const heroUtils=execute(read('app/utils/hero.ts'));
 function component(name,mocks={}){
   const {descriptor}=parse(read('app/components/SmartComponents/HeroSection/'+name+'.vue'));
@@ -25,9 +27,9 @@ const catalog=component('HeroCatalogSlide');
 const hero=component('HeroSection',{'./HeroLegacySlide.vue':{default:legacy},'./HeroCatalogSlide.vue':{default:catalog}});
 const data={title:'შეიძინე განვადებით',subtitle:'არსებული აღწერა',buttonText:'ყველა პროდუქტი',image:{desktop:'/old-desktop.webp',tablet:'/old-tablet.webp',mobile:'/old-mobile.webp'}};
 const slide={id:1,title:'შეარჩიე ნაწილი შენი ავტომობილისთვის',subtitle:'მოძებნე მარკის მიხედვით.',buttonText:'მოძებნე ნაწილი',buttonUrl:'/catalog',image:{desktop:'/new-desktop.webp',tablet:'/new-tablet.webp',mobile:'/new-mobile.webp'}};
-async function render(c,props){
+async function render(c,props,picture){
   const app=vue.createSSRApp(c,props);
-  app.component('BasePicture',{props:['data','alt','lazy','fetchpriority'],setup:(p)=>()=>vue.h('img',{src:p.data.desktop,alt:p.alt,loading:p.lazy?'lazy':'eager',fetchpriority:p.fetchpriority})});
+  app.component('BasePicture',picture??{props:['data','alt','lazy','fetchpriority'],setup:(p)=>()=>vue.h('img',{src:p.data.desktop,alt:p.alt,loading:p.lazy?'lazy':'eager',fetchpriority:p.fetchpriority})});
   app.component('BaseButton',{props:['to'],setup:(p,{slots})=>()=>vue.h('a',{href:p.to},slots.default?.())});
   return renderToString(app);
 }
@@ -57,4 +59,28 @@ test('the second banner contains no duplicated financing panel or unsafe CTA',as
   const html=await render(catalog,{slide:{...slide,buttonUrl:'//outside.test'}});
   assert.doesNotMatch(html,/credo|dayavi|<h1\b|outside\.test/);
   assert.match(html,/href="\/catalog"/);
+});
+
+test('SSR preloads the first banner mobile source only and uses the same URL as its picture',async()=>{
+  const media=execute(read('app/composables/media/useCloudinaryImage.ts'));
+  const pictureSource=read('app/components/common/BasePicture.vue');
+  const {descriptor}=parse(pictureSource);
+  const head=createHead({disableDefaults:true});
+  const picture=execute(compileScript(descriptor,{id:'picture-preload',inlineTemplate:true}).content,{
+    '~/composables/media/useCloudinaryImage':media,
+  },{
+    ...vue,useRuntimeConfig:()=>({public:{}}),useHead:input=>head.push(input()),
+  }).default;
+  const source='https://res.cloudinary.com/demo/image/upload/v1/hero.webp';
+  const markup=await render(hero,{data:{...data,image:{desktop:source},slides:[slide]}},picture);
+  const {headTags}=await renderSSRHead(head);
+  const expected=media.buildOptimizedCloudinaryUrl(source,640);
+  const preload=/<link\b[^>]*rel="preload"[^>]*>/g;
+  const links=headTags.match(preload)||[];
+  assert.equal(links.length,1);
+  assert.ok(links[0].includes('href="'+expected+'"'));
+  assert.match(links[0],/media="\(max-width: 767px\)"/);
+  assert.match(links[0],/fetchpriority="high"/);
+  assert.ok(markup.includes('<source srcset="'+expected+'" media="(max-width: 767px)">'));
+  assert.doesNotMatch(headTags,/new-mobile\.webp|w_1440/);
 });

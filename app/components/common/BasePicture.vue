@@ -34,6 +34,7 @@ const props = withDefaults(
     optimize?: boolean;
     widths?: BasePictureWidthOverrides;
     productImage?: boolean;
+    preloadMobile?: boolean;
   }>(),
   {
     data: null,
@@ -114,6 +115,21 @@ const imageStyle = computed(() => ({
 
 const mobileMedia = computed(() => `(max-width: ${props.mobileBreakpoint}px)`);
 const tabletMedia = computed(() => `(max-width: ${props.tabletBreakpoint}px)`);
+
+// Use the very same URL and media query as the picture source.
+if (props.preloadMobile) {
+  useHead(() => ({
+    link: !props.lazy && mobileSrc.value ? [{
+      key: "primary-mobile-image",
+      rel: "preload",
+      as: "image",
+      href: mobileSrc.value,
+      media: mobileMedia.value,
+      fetchpriority: "high",
+      tagPriority: "high",
+    }] : [],
+  }));
+}
 </script>
 
 <template>

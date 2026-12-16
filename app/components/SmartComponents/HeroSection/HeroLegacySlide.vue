@@ -39,6 +39,7 @@ const heroImageAlt = computed(() => heroTitle.value || "FlexDrive hero image");
       position="center center"
       :lazy="false"
       fetchpriority="high"
+      preload-mobile
       class="hero-image absolute inset-0 -z-20 h-full w-full max-[767px]:[&_img]:!object-bottom"
     />
 
