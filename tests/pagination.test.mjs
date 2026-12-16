@@ -298,7 +298,7 @@ test("category SSR retains filter params and ancestry without extra subcategory 
 });
 
 test("category tree SSR expands selected ancestry and does not duplicate the selected leaf", async () => {
-  const tree = component("app/components/SmartComponents/ProductCatalog/parts/CatalogCategoryTree.vue");
+  const tree = component("app/components/SmartComponents/ProductCatalog/parts/CatalogCategoryTree.vue", {}, { "~/utils/routePaths": paths });
   const app = vue.createSSRApp({ render: () => vue.h(tree, { categories: [
     { id: 1, parent: null, slug: "root", name: "Exterior root", count: 12 },
     { id: 2, parent: 1, slug: "child", name: "Only child", count: 12 },
@@ -320,7 +320,7 @@ const categoryUiRows = [
 ];
 
 test("desktop and mobile keep the same category tree for path IDs, query selections and cleared zero-count filters", async () => {
-  const tree = component("app/components/SmartComponents/ProductCatalog/parts/CatalogCategoryTree.vue");
+  const tree = component("app/components/SmartComponents/ProductCatalog/parts/CatalogCategoryTree.vue", {}, { "~/utils/routePaths": paths });
   for (const file of ["CatalogFilters.vue", "CatalogMobileFilterSheet.vue"]) {
     const filters = component(`app/components/SmartComponents/ProductCatalog/parts/${file}`, {}, {
       "./CatalogCategoryTree.vue": { default: tree },
@@ -342,6 +342,26 @@ test("desktop and mobile keep the same category tree for path IDs, query selecti
         assert.doesNotMatch(html, /aria-pressed="true"/);
       }
     }
+  }
+});
+
+test("category navigation emits SSR anchors for roots and children while multi-select remains buttons", async () => {
+  const tree = component("app/components/SmartComponents/ProductCatalog/parts/CatalogCategoryTree.vue", {}, { "~/utils/routePaths": paths });
+  const router = await routerAt("/catalog/category/bumpers");
+  for (const selection of [{ selectedId: 3 }, { selectedSlugs: ["bumpers", "mounts"] }]) {
+    const app = vue.createSSRApp({ render: () => vue.h(tree, {
+      categories: categoryUiRows, linksToCategoryPages: true, ...selection,
+    }) });
+    app.use(router).component("NuxtLink", RouterLink).component("CatalogCategoryTree", tree);
+    const html = await renderToString(app);
+    if (selection.selectedSlugs) {
+      assert.deepEqual(rawLinks(html), []);
+      assert.equal((html.match(/aria-pressed="true"/g) || []).length, 2);
+      continue;
+    }
+    const links = rawLinks(html);
+    assert.deepEqual(links.map(link => link.href), categoryUiRows.map(row => paths.buildCatalogCategoryPath(row.slug)));
+    assert.match(links.find(link => link.href.endsWith("/bumpers")).attrs, /aria-current="page"/);
   }
 });
 

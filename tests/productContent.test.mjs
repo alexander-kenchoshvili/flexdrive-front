@@ -77,7 +77,7 @@ test("fitment text is escaped and complete lists are not cut down to the first m
   assert.match(html, /&lt;img/);
 });
 
-async function page(overrides = {}, initialTab = "description", query = {}) {
+async function page(overrides = {}, initialTab, query = {}) {
   const head = createHead({ disableDefaults: true });
   const router = createRouter({ history: createMemoryHistory(), routes: [
     { path: "/catalog/:slug", component: stub }, { path: "/:pathMatch(.*)*", component: stub },
@@ -94,7 +94,7 @@ async function page(overrides = {}, initialTab = "description", query = {}) {
   };
   const requests = [];
   const globals = {
-    ref: (initial) => vue.ref(initial === "description" ? initialTab : initial),
+    ref: (initial) => vue.ref(initial === "specs" && initialTab ? initialTab : initial),
     useRoute: () => router.currentRoute.value, useRuntimeConfig: () => ({ public: { siteUrl: "https://flexdrive.ge" } }),
     useGlobalStore: () => ({ setCurrentMenu() {} }), useSiteSettings: () => ({ settings: vue.ref({ site_name: "FlexDrive" }) }),
     useCartStore: () => ({ items: [], itemCount: 0, totalPrice: 0 }), useEcommerceAnalytics: () => ({ trackAddToCart() {}, trackViewItem() {} }),
@@ -142,15 +142,21 @@ test("product detail requests VIN context and renders the same assessment withou
   assert.doesNotMatch(manual.html, /განსხვავებული კომპლექტაციაა მითითებული/);
 });
 
-test("actual default-description SSR has no separate fitment block and preserves SEO metadata", async () => {
+test("default product view opens specifications above delivery and preserves SEO metadata", async () => {
   const { html, headTags, productSchema } = await page();
   assert.doesNotMatch(html, /OEM \/ ნაწილის ნომერი:/);
-  assert.doesNotMatch(html, /91059-SG000/);
-  assert.doesNotMatch(html, /product-fitments-title/);
+  assert.match(html, /91059-SG000/);
+  assert.match(html, /product-fitments-title/);
   assert.match(html, /Subaru Forester/);
   assert.match(headTags, /2012–2018/);
-  assert.match(html, /მარჯვენა სარკის ხუფი/);
-  assert.doesNotMatch(html, /<span[^>]*>\s*OEM\s*<\/span>/); // The specifications tab is still closed.
+  assert.doesNotMatch(html, /მარჯვენა სარკის ხუფი/);
+  assert.match(html, /<span[^>]*>\s*OEM\s*<\/span>/);
+  assert.match(html, /<button[^>]*bg-accent-primary[^>]*>\s*მახასიათებლები\s*<\/button>\s*<button[^>]*>\s*აღწერა\s*<\/button>/);
+  assert.ok(html.indexOf('id="product-fitments-title"') < html.indexOf('href="/delivery"'));
+  assert.match(html, /id="product-fitments-title"[\s\S]+href="\/delivery"[\s\S]+href="\/returns"/);
+  const description = await page({}, "description");
+  assert.match(description.html, /მარჯვენა სარკის ხუფი/);
+  assert.doesNotMatch(description.html, /product-fitments-title/);
   assert.equal(productSchema.mpn, "91059-SG000");
   assert.match(html, /<button[^>]*aria-label="რაოდენობის შემცირება"/);
   assert.match(html, /<button[^>]*aria-label="რაოდენობის გაზრდა"/);

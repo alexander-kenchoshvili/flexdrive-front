@@ -999,6 +999,12 @@ const buildRouteQueryFromControls = (page: number): Record<string, string> => {
   return query;
 };
 
+const linksToCategoryPages = computed(() =>
+  !onModelPage.value
+  && (route.path === "/catalog" || Boolean(getCatalogCategorySlugFromPath(route.path)))
+  && Object.keys(buildRouteQueryFromControls(1)).length === 0,
+);
+
 const buildRoutePathFromControls = () => {
   if (keepsModelPage()) return modelContext.value!.url;
   if (selectedCategorySlug.value) {
@@ -1663,6 +1669,7 @@ useSeoMeta({
             :selected-category-id="selectedCategoryId"
             :selected-category-slug="selectedCategorySlug"
             :selected-category-slugs="selectedCategorySlugs"
+            :links-to-category-pages="linksToCategoryPages"
             :selected-brand="selectedBrand"
             :selected-placement="selectedPlacement"
             :selected-side="selectedSide"

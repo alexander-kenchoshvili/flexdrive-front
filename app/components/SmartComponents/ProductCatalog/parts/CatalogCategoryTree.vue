@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { CatalogFilterCategory } from "~/types/catalog";
+import { buildCatalogCategoryPath } from "~/utils/routePaths";
 
 const props = withDefaults(defineProps<{
   categories: CatalogFilterCategory[];
@@ -9,6 +10,7 @@ const props = withDefaults(defineProps<{
   selectedSlug?: string | null;
   selectedSlugs?: string[];
   disabled?: boolean;
+  linksToCategoryPages?: boolean;
 }>(), { parentId: null, trail: () => [], selectedId: null, selectedSlug: null, selectedSlugs: () => [], disabled: false });
 const emit = defineEmits<{ (event: "select", id: number): void }>();
 const nodes = computed(() => props.categories.filter(category => !props.trail.includes(category.id)
@@ -16,6 +18,20 @@ const nodes = computed(() => props.categories.filter(category => !props.trail.in
 const hasChildren = (id: number) => props.categories.some(item => item.parent === id && !props.trail.includes(item.id));
 const isSelected = (category: CatalogFilterCategory) => category.id === props.selectedId || category.slug === props.selectedSlug
   || props.selectedSlugs.includes(category.slug) || props.selectedSlugs.includes(String(category.id));
+const showLinks = computed(() => props.linksToCategoryPages && !props.disabled && !props.selectedSlugs.length);
+const parentClass = "mb-1 block w-full rounded-lg px-3 py-2 text-left text-xs font-semibold text-accent-primary disabled:opacity-50";
+const leafClass = "flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-primary disabled:opacity-50";
+const leafState = (category: CatalogFilterCategory) => isSelected(category)
+  ? "border-accent-primary/45 bg-accent-primary/10 text-accent-primary"
+  : "border-transparent text-text-secondary hover:border-border-default";
+
+const selectFromLink = (event: MouseEvent, id: number) => {
+  // Keep native link behavior for modified clicks and the existing filter/scroll flow for regular clicks.
+  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  emit("select", id);
+};
+
 const containsSelection = (id: number) => {
   return props.categories.filter(isSelected).some(selected => {
     let category: CatalogFilterCategory | undefined = selected;
@@ -38,20 +54,35 @@ const containsSelection = (id: number) => {
           <span class="break-words">{{ category.name }}</span>
           <span class="ml-1 text-xs font-normal text-text-muted">{{ category.count }}</span>
         </summary>
+        <NuxtLink v-if="showLinks" v-slot="{ href }" :to="buildCatalogCategoryPath(category.slug)" custom no-prefetch>
+          <a
+            :href="href" :aria-current="isSelected(category) ? 'page' : undefined"
+            :class="[parentClass, { 'bg-accent-primary/10': isSelected(category) }]"
+            @click="selectFromLink($event, category.id)">
+            <span class="sr-only">{{ category.name }} — </span>ყველა ნაწილი
+          </a>
+        </NuxtLink>
         <button
-          type="button" :disabled="disabled" :aria-pressed="isSelected(category)"
-          class="mb-1 w-full rounded-lg px-3 py-2 text-left text-xs font-semibold text-accent-primary disabled:opacity-50"
-          :class="{ 'bg-accent-primary/10': isSelected(category) }" @click="emit('select', category.id)">
+          v-else type="button" :disabled="disabled" :aria-pressed="isSelected(category)"
+          :class="[parentClass, { 'bg-accent-primary/10': isSelected(category) }]"
+          @click="emit('select', category.id)">
           ყველა ნაწილი
         </button>
         <CatalogCategoryTree
           :categories="categories" :parent-id="category.id" :trail="[...trail, category.id]"
-          :selected-id="selectedId" :selected-slug="selectedSlug" :selected-slugs="selectedSlugs" :disabled="disabled" @select="emit('select', $event)" />
+          :selected-id="selectedId" :selected-slug="selectedSlug" :selected-slugs="selectedSlugs" :disabled="disabled" :links-to-category-pages="linksToCategoryPages" @select="emit('select', $event)" />
       </details>
+      <NuxtLink v-else-if="showLinks" v-slot="{ href }" :to="buildCatalogCategoryPath(category.slug)" custom no-prefetch>
+        <a
+          :href="href" :aria-current="isSelected(category) ? 'page' : undefined"
+          :class="[leafClass, leafState(category)]" @click="selectFromLink($event, category.id)">
+          <span class="min-w-0 break-words">{{ category.name }}</span>
+          <span class="shrink-0 text-xs text-text-muted">{{ category.count }}</span>
+        </a>
+      </NuxtLink>
       <button
         v-else type="button" :disabled="disabled" :aria-pressed="isSelected(category)"
-        class="flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-primary disabled:opacity-50"
-        :class="isSelected(category) ? 'border-accent-primary/45 bg-accent-primary/10 text-accent-primary' : 'border-transparent text-text-secondary hover:border-border-default'"
+        :class="[leafClass, leafState(category)]"
         @click="emit('select', category.id)">
         <span class="min-w-0 break-words">{{ category.name }}</span>
         <span class="shrink-0 text-xs text-text-muted">{{ category.count }}</span>

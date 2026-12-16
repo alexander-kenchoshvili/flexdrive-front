@@ -75,7 +75,7 @@ const cartFeedbackTone = ref<"success" | "error" | null>(null);
 const buyNowFeedback = ref<string | null>(null);
 const buyNowFeedbackTone = ref<"warning" | "error" | null>(null);
 const selectedQuantity = ref(1);
-const activeTab = ref<"description" | "specs">("description");
+const activeTab = ref<"description" | "specs">("specs");
 const selectedImageIndex = ref(0);
 const galleryMainTriggerRef = ref<HTMLButtonElement | null>(null);
 const lightboxImageIndex = ref(0);
@@ -96,6 +96,7 @@ let desktopZoomMediaQuery: MediaQueryList | null = null;
 let thumbnailHoverTimer: ReturnType<typeof setTimeout> | null = null;
 
 const slug = computed(() => String(route.params.slug || ""));
+watch(slug, () => { activeTab.value = "specs"; });
 const vinContext = computed<CatalogVinContext | undefined>(() => {
   const { make, model, year, variant } = route.query;
   if (typeof make === "string" && make && typeof model === "string" && model
@@ -1235,31 +1236,7 @@ const handleBuyNow = async () => {
             </div>
 
             <div
-              class="grid gap-3 rounded-[24px] border border-border-default bg-surface p-4 shadow-[0_24px_60px_-38px_var(--shadow-color)] sm:grid-cols-2"
-            >
-              <NuxtLink
-                to="/delivery"
-                class="rounded-[18px] border border-border-default bg-surface-2 px-4 py-4 transition-colors duration-200 hover:border-accent-primary hover:bg-surface"
-              >
-                <p class="text-sm font-bold text-text-primary">მიწოდება</p>
-                <p class="mt-1 text-xs leading-6 text-text-secondary">
-                  წესები და ვადები
-                </p>
-              </NuxtLink>
-
-              <NuxtLink
-                to="/returns"
-                class="rounded-[18px] border border-border-default bg-surface-2 px-4 py-4 transition-colors duration-200 hover:border-accent-primary hover:bg-surface"
-              >
-                <p class="text-sm font-bold text-text-primary">დაბრუნება</p>
-                <p class="mt-1 text-xs leading-6 text-text-secondary">
-                  პირობები და პროცესი
-                </p>
-              </NuxtLink>
-            </div>
-
-            <div
-              class="rounded-[24px] border border-border-default bg-surface p-6 shadow-[0_24px_60px_-38px_var(--shadow-color)] md:p-7"
+              class="rounded-[24px] border border-border-default bg-surface p-4 shadow-[0_24px_60px_-38px_var(--shadow-color)] sm:p-6 md:p-7"
             >
               <div
                 class="flex flex-wrap gap-2 border-b border-border-default pb-4"
@@ -1267,20 +1244,7 @@ const handleBuyNow = async () => {
                 <button
                   type="button"
                   :class="[
-                    'rounded-full border px-4 py-2 text-sm font-semibold transition-colors duration-200',
-                    activeTab === 'description'
-                      ? 'border-accent-primary bg-accent-primary text-text-invert'
-                      : 'border-border-default bg-surface text-text-secondary hover:border-accent-primary hover:text-accent-primary',
-                  ]"
-                  @click="activeTab = 'description'"
-                >
-                  აღწერა
-                </button>
-
-                <button
-                  type="button"
-                  :class="[
-                    'rounded-full border px-4 py-2 text-sm font-semibold transition-colors duration-200',
+                    'rounded-full border px-2.5 py-2 text-sm font-semibold transition-colors duration-200 sm:px-4',
                     activeTab === 'specs'
                       ? 'border-accent-primary bg-accent-primary text-text-invert'
                       : 'border-border-default bg-surface text-text-secondary hover:border-accent-primary hover:text-accent-primary',
@@ -1288,6 +1252,19 @@ const handleBuyNow = async () => {
                   @click="activeTab = 'specs'"
                 >
                   მახასიათებლები
+                </button>
+
+                <button
+                  type="button"
+                  :class="[
+                    'rounded-full border px-2.5 py-2 text-sm font-semibold transition-colors duration-200 sm:px-4',
+                    activeTab === 'description'
+                      ? 'border-accent-primary bg-accent-primary text-text-invert'
+                      : 'border-border-default bg-surface text-text-secondary hover:border-accent-primary hover:text-accent-primary',
+                  ]"
+                  @click="activeTab = 'description'"
+                >
+                  აღწერა
                 </button>
               </div>
 
@@ -1332,6 +1309,30 @@ const handleBuyNow = async () => {
                   მახასიათებლები მალე დაემატება.
                 </p>
               </div>
+            </div>
+
+            <div
+              class="grid gap-3 rounded-[24px] border border-border-default bg-surface p-4 shadow-[0_24px_60px_-38px_var(--shadow-color)] sm:grid-cols-2"
+            >
+              <NuxtLink
+                to="/delivery"
+                class="rounded-[18px] border border-border-default bg-surface-2 px-4 py-4 transition-colors duration-200 hover:border-accent-primary hover:bg-surface"
+              >
+                <p class="text-sm font-bold text-text-primary">მიწოდება</p>
+                <p class="mt-1 text-xs leading-6 text-text-secondary">
+                  წესები და ვადები
+                </p>
+              </NuxtLink>
+
+              <NuxtLink
+                to="/returns"
+                class="rounded-[18px] border border-border-default bg-surface-2 px-4 py-4 transition-colors duration-200 hover:border-accent-primary hover:bg-surface"
+              >
+                <p class="text-sm font-bold text-text-primary">დაბრუნება</p>
+                <p class="mt-1 text-xs leading-6 text-text-secondary">
+                  პირობები და პროცესი
+                </p>
+              </NuxtLink>
             </div>
           </div>
         </div>

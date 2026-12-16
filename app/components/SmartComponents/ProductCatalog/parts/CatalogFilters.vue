@@ -45,6 +45,7 @@ const props = withDefaults(
     selectedCategoryId?: number | null;
     selectedCategorySlug?: string | null;
     selectedCategorySlugs?: string[];
+    linksToCategoryPages?: boolean;
     selectedBrand?: string;
     selectedPlacement?: string;
     selectedSide?: string;
@@ -342,7 +343,7 @@ watch([minPriceModel, maxPriceModel], () => {
       <CatalogCategoryTree
         class="catalog-filter-scroll mt-3 max-h-[420px] overflow-y-auto"
         :categories="categories" :selected-id="selectedCategoryId" :selected-slug="selectedCategorySlug"
-        :selected-slugs="selectedCategorySlugs"
+        :selected-slugs="selectedCategorySlugs" :links-to-category-pages="linksToCategoryPages"
         :disabled="disabled" @select="toggleCategory" />
     </section>
 
