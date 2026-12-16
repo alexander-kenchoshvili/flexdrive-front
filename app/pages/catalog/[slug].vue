@@ -581,7 +581,7 @@ const breadcrumbItems = computed<BreadcrumbItem[]>(() => {
 });
 
 const relatedProducts = computed<CatalogProductCardData[]>(() =>
-  (product.value?.related_products || []).map((item) => ({
+  (product.value?.related_products || []).filter((item) => item.in_stock).map((item) => ({
     id: item.id,
     slug: item.slug,
     name: item.name,
@@ -1347,7 +1347,7 @@ const handleBuyNow = async () => {
               მსგავსი პროდუქტები
             </h2>
             <p class="subtitle-under-xs text-sm text-text-secondary">
-              იმავე კატეგორიიდან შერჩეული პროდუქტები.
+              მარაგში არსებული სხვა ვარიანტები.
             </p>
           </div>
 
