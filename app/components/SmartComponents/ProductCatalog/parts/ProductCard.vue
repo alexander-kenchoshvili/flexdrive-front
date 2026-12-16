@@ -17,6 +17,7 @@ const props = defineProps<{
   product: CatalogProductCardData;
   vinContext?: CatalogVinContext;
   compactOnMobile?: boolean;
+  priorityImage?: boolean;
 }>();
 
 const hasDiscount = computed(
@@ -137,7 +138,8 @@ const analyticsItem = computed(() => ({
           preset="card"
           fit="contain"
           class="h-full w-full"
-          lazy
+          :lazy="!priorityImage"
+          :fetchpriority="priorityImage ? 'high' : 'auto'"
         />
 
         <div

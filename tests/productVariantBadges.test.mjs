@@ -26,6 +26,14 @@ function component(path, mocks = {}) {
 
 const badge = component("../app/components/catalog/ProductCompatibilityBadge.vue");
 const card = component("../app/components/SmartComponents/ProductCatalog/parts/ProductCard.vue", {
+  "~/components/common/BasePicture.vue": {
+    default: vue.defineComponent({
+      props: ["data", "lazy", "fetchpriority"],
+      setup: (props) => () => vue.h("img", {
+        src: props.data.desktop, loading: props.lazy ? "lazy" : "eager", fetchpriority: props.fetchpriority,
+      }),
+    }),
+  },
   "~/components/catalog/ProductCompatibilityBadge.vue": { default: badge },
   "~/composables/catalog/useCatalogPlaceholderMedia": { useCatalogPlaceholderMedia: () => ({ cardPlaceholderImage: {} }) },
 });
@@ -80,4 +88,30 @@ test("catalog cards render API vehicle data separately and still accept older li
   const legacy = await renderCard(null, undefined, { ...mirror, card: undefined });
   assert.match(legacy, /product-card-subtitle[^>]*>მარცხენა სარკე - Subaru Crosstrek - 2018-2023/);
   assert.doesNotMatch(legacy, /Subaru Crosstrek · 2018/);
+});
+
+test("the first catalog image gets priority after changing the product order", async () => {
+  const grid = component("../app/components/SmartComponents/ProductCatalog/parts/ProductGrid.vue", {
+    "./ProductCard.vue": { default: card },
+  });
+  const items = [
+    { ...product, image: { desktop: "/first.webp" } },
+    { ...product, id: 2, slug: "mirror", image: { desktop: "/second.webp" } },
+  ];
+  for (const products of [items, [...items].reverse()]) {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: "/:pathMatch(.*)*", component: stub }],
+    });
+    await router.push("/catalog");
+    const app = vue.createSSRApp({ render: () => vue.h(grid, { products }) });
+    app.use(router).component("NuxtLink", RouterLink);
+    const html = await renderToString(app);
+    const [first, second] = html.match(/<img\b[^>]*>/g);
+    assert.ok(first.includes(products[0].image.desktop));
+    assert.match(first, /loading="eager" fetchpriority="high"/);
+    assert.ok(second.includes(products[1].image.desktop));
+    assert.match(second, /loading="lazy" fetchpriority="auto"/);
+  }
+  assert.match(await renderCard(null, undefined, items[0]), /loading="lazy" fetchpriority="auto"/);
 });

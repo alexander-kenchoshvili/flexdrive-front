@@ -42,10 +42,11 @@ withDefaults(
       :class="loading ? 'opacity-30' : 'opacity-100'"
     >
       <ProductCard
-        v-for="product in products"
+        v-for="(product, index) in products"
         :key="product.id"
         :product="product"
         :vin-context="vinContext"
+        :priority-image="index === 0"
         compact-on-mobile
       />
     </div>
