@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BusinessPeriodAnalysis from "~/components/business/BusinessPeriodAnalysis.vue";
 import { BUSINESS_SECTIONS } from "~/utils/businessRouting";
 
 definePageMeta({ layout: "business", middleware: "business-auth", skipCmsLoader: true, key: (route) => route.path });
@@ -11,7 +12,10 @@ useSeoMeta({ title: () => `${section.value?.label || "ბიზნესპა�
 </script>
 
 <template>
-  <BusinessReport v-if="section && (section.key === 'sales' || section.key === 'finance')" :key="`report:${section.key}`" :section="section.key" />
+  <BusinessPeriodPage v-if="section?.key === 'period-analysis'" title="პერიოდის ანალიზი" source="მაღაზია, ბანკი, Google და Meta" description="რა შეიცვალა, რაში დაიხარჯა ფული და რას მივაქციოთ ყურადღება.">
+    <template #default="{ period, refreshKey }"><BusinessPeriodAnalysis :key="refreshKey" :period="period" /></template>
+  </BusinessPeriodPage>
+  <BusinessReport v-else-if="section && (section.key === 'sales' || section.key === 'finance')" :key="`report:${section.key}`" :section="section.key" />
   <BusinessMetaEvents v-else-if="section?.key === 'meta-events'" key="meta-events" />
   <BusinessSocial v-else-if="section?.key === 'social'" key="social" />
   <BusinessDiagnostics v-else-if="section?.key === 'diagnostics'" key="diagnostics" />

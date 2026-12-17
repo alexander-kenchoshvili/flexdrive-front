@@ -1,5 +1,6 @@
 export const BUSINESS_SECTIONS = [
   { key: "overview", path: "/business", label: "მიმოხილვა", title: "ბიზნესის მიმოხილვა", description: "გაყიდვები, ფინანსები და საქმიანობის მნიშვნელოვანი მაჩვენებლები ერთ სივრცეში." },
+  { key: "period-analysis", path: "/business/period-analysis", label: "პერიოდის ანალიზი", title: "პერიოდის ანალიზი", description: "გაყიდვები, ხარჯები, მარკეტინგი და მომხმარებლის მოთხოვნა არჩეულ პერიოდში." },
   { key: "google-search", path: "/business/google-search", label: "საძიებო სისტემა", title: "Google · საძიებო სისტემა", description: "Google Search Console-ის საძიებო სიტყვები, გვერდები და შედეგები." },
   { key: "sales", path: "/business/sales", label: "გაყიდვები", title: "გაყიდვების ანალიტიკა", description: "გადახდილი შეკვეთები, გაყიდული პროდუქტები და პერიოდების შედარება." },
   { key: "carts", path: "/business/carts", label: "კალათები და დაწყებული ყიდვები", title: "კალათები და დაწყებული ყიდვები", description: "კალათის შიგთავსი, დამატებები და გადახდის ეტაპები." },
@@ -31,7 +32,7 @@ export const businessReturnPath = (value: unknown) => {
 };
 
 export const BUSINESS_GROUPS = [
-  { label: "მიმოხილვა", keys: ["overview"] },
+  { label: "მიმოხილვა", keys: ["overview", "period-analysis"] },
   { label: "ჩვენი მაღაზია", keys: ["sales", "finance", "carts", "payments", "vehicle-demand", "operations"] },
   { label: "Google", keys: ["users", "google-search"] },
   { label: "Meta", keys: ["marketing", "meta-events", "social"] },

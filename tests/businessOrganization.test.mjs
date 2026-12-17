@@ -27,6 +27,30 @@ const render = async (name, props, resources = {}) => {
   return renderToString(app);
 };
 
+test("period analysis shows external bank outflows and Google clicks from the same selection", async () => {
+  const html = await render("BusinessPeriodAnalysis", { period }, {
+    "/business/period-analysis/": {
+      previous_period: { start: "2026-10-01", end: "2026-10-25" },
+      shop: { net_received: "140.00", paid_orders: 2, product_cost_net: null },
+      previous_shop: { net_received: "100.00", paid_orders: 1 },
+      net_received_change: "40.00", events: [{ date: "2026-11-03", kind: "peak_receipts", amount: "140.00" }],
+    },
+    "/business/cash-flow/": { status: "ready",
+      incoming: { groups: [{ label: "საიტიდან ჩარიცხვები", total: "100.00" }, { label: "შიდა გადარიცხვები", total: "900.00" }] },
+      outgoing: { groups: [{ label: "რეკლამა", total: "130.00" }, { label: "შიდა გადარიცხვები", total: "800.00" }] },
+    },
+    "/business/analytics/": { status: "ready", search: { status: "ready", no_results: 4, no_result_terms: [{ term: "Corolla ფარი", count: 4 }] } },
+    "/business/search-console/": { status: "ready", period, summary: { clicks: 8 }, queries: { status: "ready", rows: [
+      { query: "Corolla ნათურა", clicks: 8, impressions: 120 }, { query: "Only impression", clicks: 0, impressions: 25 },
+    ] } },
+  });
+  for (const content of ["გასული თანხა შემოსულს აღემატება", utils["~/utils/businessReport"].reportMoney(30), "Corolla ნათურა", "8 დაწკაპუნება Google-ის ძიებიდან", "Corolla ფარი", "03.11.2026"]) {
+    assert.ok(html.includes(content), content);
+  }
+  assert.ok(!html.includes("Only impression"));
+  assert.ok(!html.includes("შიდა გადარიცხვები"));
+});
+
 test("checkout renders concrete field reasons, origin, payment and unknown legacy errors", async () => {
   const checkout = {
     period, products: [{ id: 1, name: "Part", sku: "FD-TEST-1", started: 1, unfinished: 1,

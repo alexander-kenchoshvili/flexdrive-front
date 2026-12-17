@@ -140,6 +140,7 @@ const analyticsItem = computed(() => ({
           class="h-full w-full"
           :lazy="!priorityImage"
           :fetchpriority="priorityImage ? 'high' : 'auto'"
+          :preload-mobile="priorityImage"
         />
 
         <div
