@@ -655,7 +655,7 @@ defineExpose({
 </script>
 
 <template>
-  <div ref="rootRef" class="w-full min-w-0">
+  <div ref="rootRef" class="w-full min-w-0" data-clarity-mask="true">
 
     <div v-if="props.inline" class="relative min-w-0">
       <form
@@ -675,7 +675,7 @@ defineExpose({
               @click="openMobileSheet"
             >
               <BaseIcon name="search" :size="18" class="shrink-0 text-text-muted" aria-hidden="true" />
-              <span class="min-w-0 truncate" :class="normalizedSearchText ? 'text-text-primary' : 'text-text-muted'">{{ normalizedSearchText || "ნაწილი ან VIN კოდი" }}</span>
+              <span data-clarity-mask="true" class="min-w-0 truncate" :class="normalizedSearchText ? 'text-text-primary' : 'text-text-muted'">{{ normalizedSearchText || "ნაწილი ან VIN კოდი" }}</span>
             </button>
             <div v-else class="header-search-control flex h-12 min-w-0 items-center gap-2 rounded-xl border border-header-border bg-header-surface px-3 transition-colors focus-within:border-accent-primary focus-within:bg-surface max-[639px]:h-10 max-[639px]:gap-1.5 max-[639px]:px-2.5" :class="searchInToolbar ? 'max-[1088px]:pr-1' : ''">
               <BaseIcon name="search" :size="18" class="shrink-0 text-text-muted" aria-hidden="true" />
@@ -820,7 +820,7 @@ defineExpose({
             @categories="selectedCategories = $event" @search="submitSearch"
             @clear="clearFilters" @retry="ensureFiltersLoaded"
           />
-          <div v-if="isVinQuery && vinMessage" class="mt-4 space-y-2 border-t border-border-default pt-4 text-sm" role="status" aria-live="polite">
+          <div data-clarity-mask="true" v-if="isVinQuery && vinMessage" class="mt-4 space-y-2 border-t border-border-default pt-4 text-sm" role="status" aria-live="polite">
 
             <p class="text-warning">{{ vinMessage }}</p>
 
@@ -915,7 +915,7 @@ defineExpose({
               @categories="selectedCategories = $event" @search="submitSearch"
               @clear="clearFilters" @retry="ensureFiltersLoaded"
             />
-            <div v-if="isVinQuery && vinMessage" class="mt-4 space-y-2 border-t border-border-default pt-4 text-sm" role="status" aria-live="polite">
+            <div data-clarity-mask="true" v-if="isVinQuery && vinMessage" class="mt-4 space-y-2 border-t border-border-default pt-4 text-sm" role="status" aria-live="polite">
 
             <p class="text-warning">{{ vinMessage }}</p>
 

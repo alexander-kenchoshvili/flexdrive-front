@@ -166,3 +166,100 @@ test("local, staging and temporary production hosts never initialize tracking, e
     assert.deepEqual(ctx.scripts(), [], hostname);
   }
 });
+
+
+function clarityContext(t, { hostname = "flexdrive.ge", path = "/catalog", granted = false } = {}) {
+  const analyticsConsentGranted = vue.ref(granted);
+  const scripts = [];
+  const cookies = [];
+  const events = {};
+  let before;
+  let after;
+  let reloads = 0;
+  const scope = vue.effectScope();
+  t.after(() => scope.stop());
+  const location = {
+    hostname, pathname: path, search: "", hash: "",
+    reload: () => { reloads++; },
+  };
+  const window = {
+    location,
+    addEventListener: (type, listener) => { events[type] = listener; },
+  };
+  const document = {
+    createElement: () => ({ remove() { this.removed = true; } }),
+    head: { append: (script) => scripts.push(script) },
+    set cookie(value) { cookies.push(value); },
+  };
+  const router = {
+    beforeEach: (guard) => { before = guard; },
+    afterEach: (hook) => { after = hook; },
+  };
+  const plugin = execute("app/plugins/microsoft-clarity.client.ts", {
+    ...vue, window, document,
+    defineNuxtPlugin: (plugin) => plugin,
+    useCookieConsent: () => ({ analyticsConsentGranted }),
+    useRouter: () => router,
+  }, { "~/utils/trackingHost": trackingHost }).default;
+  scope.run(() => plugin.setup());
+  return { analyticsConsentGranted, window, scripts, cookies, events, location,
+    reloads: () => reloads, before: (...args) => before(...args), after: (...args) => after(...args) };
+}
+
+test("Clarity waits for analytics alone and queues consent before requesting the tag", async (t) => {
+  const c = clarityContext(t);
+  assert.equal(c.scripts.length, 0);
+  c.analyticsConsentGranted.value = true;
+  await vue.nextTick();
+  assert.equal(c.scripts.length, 1);
+  assert.equal(c.scripts[0].src, "https://www.clarity.ms/tag/zw21kzmgye");
+  assert.deepEqual(c.window.clarity.q, [
+    ["consentv2", { analytics_Storage: "granted", ad_Storage: "denied" }],
+  ]);
+  c.after();
+  assert.equal(c.scripts.length, 1);
+});
+
+test("Clarity excludes private routes, arbitrary query values, and preview hosts", (t) => {
+  for (const path of ["/profile", "/checkout", "/cart", "/business", "/catalog?q=private"]) {
+    const c = clarityContext(t, { granted: true });
+    c.location.pathname = path;
+    c.before({ fullPath: path });
+    assert.equal(c.scripts[0].removed, true);
+    assert.deepEqual(c.window.clarity.q, [["stop"]]);
+    assert.equal(clarityContext(t, { path, granted: true }).scripts.length, 0);
+  }
+  assert.equal(clarityContext(t, { hostname: "staging.flexdrive.ge", granted: true }).scripts.length, 0);
+});
+
+test("Clarity stops before protected navigation and resumes with a fresh document on return", (t) => {
+  const c = clarityContext(t, { path: "/catalog/category/brakes", granted: true });
+  c.location.pathname = "/profile/orders";
+  c.events.popstate();
+  assert.equal(c.scripts[0].removed, true);
+  c.after();
+  assert.equal(c.reloads(), 0);
+  c.location.pathname = "/catalog/example-product";
+  c.after(null, null, new Error("aborted"));
+  assert.equal(c.reloads(), 0);
+  c.after();
+  assert.equal(c.reloads(), 1);
+});
+
+test("revocation removes the pending grant and expires first-party cookies even on a late load", async (t) => {
+  const c = clarityContext(t, { granted: true });
+  c.analyticsConsentGranted.value = false;
+  await vue.nextTick();
+  const denied = ["consentv2", { analytics_Storage: "denied", ad_Storage: "denied" }];
+  assert.deepEqual(c.window.clarity.q, [denied, ["stop"]]);
+  assert.equal(c.scripts[0].removed, true);
+  assert.equal(c.cookies.length, 4);
+  const calls = [];
+  c.window.clarity = (...args) => calls.push(args);
+  c.scripts[0].onload();
+  assert.deepEqual(calls, [denied, ["stop"]]);
+  assert.equal(c.reloads(), 0);
+  c.analyticsConsentGranted.value = true;
+  await vue.nextTick();
+  assert.equal(c.reloads(), 1);
+});

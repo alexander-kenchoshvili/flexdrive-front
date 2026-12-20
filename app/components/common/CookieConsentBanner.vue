@@ -2,7 +2,7 @@
 import type { CookieConsentDraft } from "~/composables/useCookieConsent";
 
 type ConsentOption = {
-  key: "preferences" | "functionality" | "tracking";
+  key: "preferences" | "functionality" | "analytics" | "marketing";
   label: string;
   description: string;
 };
@@ -21,7 +21,8 @@ const { isDark } = useTheme();
 const draft = reactive({
   preferences: false,
   functionality: false,
-  tracking: false,
+  analytics: false,
+  marketing: false,
 });
 
 const isHydrated = ref(false);
@@ -42,17 +43,22 @@ const optionalOptions: ConsentOption[] = [
     description: "გვეხმარება საიტის კომფორტული ფუნქციების მუშაობაში.",
   },
   {
-    key: "tracking",
-    label: "ანალიტიკა და რეკლამა",
-    description: "გვაჩვენებს პროდუქტებს და რეკლამის მიზნობრიობას.",
+    key: "analytics",
+    label: "ანალიტიკა",
+    description: "Microsoft Clarity ვიზიტებს იწერს, რათა საიტის გამოყენება გავამარტივოთ.",
+  },
+  {
+    key: "marketing",
+    label: "რეკლამა",
+    description: "გვეხმარება რეკლამის შედეგების გაზომვასა და შესაბამისი შეთავაზებების ჩვენებაში.",
   },
 ];
 
 const syncDraft = () => {
   draft.preferences = consent.value?.preferences === true;
   draft.functionality = consent.value?.functionality === true;
-  draft.tracking =
-    consent.value?.analytics === true && consent.value?.marketing === true;
+  draft.analytics = consent.value?.analytics === true;
+  draft.marketing = consent.value?.marketing === true;
 };
 
 watch(
@@ -95,8 +101,8 @@ const savePreferences = () => {
   const nextConsent: CookieConsentDraft = {
     preferences: draft.preferences,
     functionality: draft.functionality,
-    analytics: draft.tracking,
-    marketing: draft.tracking,
+    analytics: draft.analytics,
+    marketing: draft.marketing,
   };
 
   saveConsent(nextConsent);
