@@ -57,7 +57,12 @@ export default defineNuxtConfig({
     "@pinia/nuxt",
     "@nuxtjs/tailwindcss",
     "@nuxt/eslint",
+    "@sentry/nuxt/module",
   ],
+  sentry: {
+    telemetry: false,
+    sourcemaps: { upload: false, injectDebugIds: false },
+  },
   css: ["~/assets/css/main.css", "~/assets/css/design-system.css"],
   routeRules: {
     "/business": { ssr: false, prerender: false, headers: { "cache-control": "private, no-store", "x-robots-tag": "noindex, nofollow", "referrer-policy": "no-referrer" } },
