@@ -226,6 +226,7 @@ const handleFacebookError = (message: string) => {
 
       <div class="order-1 lg:order-2 lg:justify-self-end">
         <form
+          data-clarity-mask="true"
           class="mx-auto w-full max-w-[420px] rounded-[24px] border border-border-default bg-surface p-4 shadow-[0_26px_70px_-44px_var(--shadow-color)] sm:p-6 lg:p-7"
           novalidate
           @submit.prevent="loginUser"

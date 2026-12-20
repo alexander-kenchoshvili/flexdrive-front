@@ -80,6 +80,7 @@ onBeforeUnmount(() => {
       >
         <section
           id="header-account-dialog"
+          data-clarity-mask="true"
           role="dialog"
           aria-modal="true"
           aria-labelledby="header-account-dialog-title"

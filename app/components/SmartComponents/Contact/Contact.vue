@@ -378,6 +378,7 @@ const submitContactForm = handleSubmit(
           </div>
 
           <form
+            data-clarity-mask="true"
             class="mt-5 grid gap-3.5 sm:gap-4 md:grid-cols-2"
             novalidate
             @submit.prevent="submitContactForm"

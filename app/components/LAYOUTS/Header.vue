@@ -302,6 +302,7 @@ onBeforeUnmount(() => {
             :aria-label="accountButtonLabel"
             :aria-expanded="isAccountDialogOpen"
             aria-controls="header-account-dialog"
+            data-clarity-mask="true"
             :disabled="!isAuthResolved"
             class="header-icon-button relative disabled:cursor-wait disabled:opacity-60"
             @click="openAccountDialog"

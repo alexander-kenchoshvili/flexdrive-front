@@ -702,7 +702,7 @@ useNoindexPage({
 </script>
 
 <template>
-  <main class="checkout-page py-4 pb-16 md:py-10 md:pb-36 lg:pb-12">
+  <main data-clarity-mask="true" class="checkout-page py-4 pb-16 md:py-10 md:pb-36 lg:pb-12">
     <div class="container-fluid">
       <div class="space-y-4 md:space-y-8">
         <AppBreadcrumbs
@@ -776,7 +776,7 @@ useNoindexPage({
               </div>
 
               <p v-if="activeCredoApplicationPath" class="mb-4 rounded-xl border border-border-default bg-surface p-4 text-sm text-text-primary">
-                <NuxtLink :to="activeCredoApplicationPath" class="font-semibold underline underline-offset-4">კრედოს განაცხადის ნახვა</NuxtLink>
+                <button type="button" class="font-semibold underline underline-offset-4" @click="navigateTo(activeCredoApplicationPath)">კრედოს განაცხადის ნახვა</button>
               </p>
               <CheckoutFormSections
                 v-model:buyer-type="buyerType"

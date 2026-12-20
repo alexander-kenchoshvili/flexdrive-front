@@ -168,7 +168,7 @@ test("local, staging and temporary production hosts never initialize tracking, e
 });
 
 
-function clarityContext(t, { hostname = "flexdrive.ge", path = "/catalog", granted = false } = {}) {
+function clarityContext(t, { hostname = "flexdrive.ge", path = "/catalog", granted = false, referrer = "" } = {}) {
   const analyticsConsentGranted = vue.ref(granted);
   const scripts = [];
   const cookies = [];
@@ -187,6 +187,7 @@ function clarityContext(t, { hostname = "flexdrive.ge", path = "/catalog", grant
     addEventListener: (type, listener) => { events[type] = listener; },
   };
   const document = {
+    referrer,
     createElement: () => ({ remove() { this.removed = true; } }),
     head: { append: (script) => scripts.push(script) },
     set cookie(value) { cookies.push(value); },
@@ -221,7 +222,13 @@ test("Clarity waits for analytics alone and queues consent before requesting the
 });
 
 test("Clarity excludes private routes, arbitrary query values, and preview hosts", (t) => {
-  for (const path of ["/profile", "/checkout", "/cart", "/business", "/catalog?q=private"]) {
+  for (const path of [
+    "/profile", "/profile/orders/order-token", "/business", "/%62usiness/finance",
+    "/reset-password/reset-token", "/confirm-email/activation-token", "/activate/activation-token",
+    "/checkout/success/order-token", "/checkout/credo/application-token", "/checkout/payment/success",
+    "/catalog?q=private", "/catalog?toString=private", "/catalog?make=JF1GPAA60G8310591",
+    "/catalog/a#secret", "/buy-now/checkout?return_to=%2Fprofile%2Forders%2Fsecret",
+  ]) {
     const c = clarityContext(t, { granted: true });
     c.location.pathname = path;
     c.before({ fullPath: path });
@@ -230,6 +237,26 @@ test("Clarity excludes private routes, arbitrary query values, and preview hosts
     assert.equal(clarityContext(t, { path, granted: true }).scripts.length, 0);
   }
   assert.equal(clarityContext(t, { hostname: "staging.flexdrive.ge", granted: true }).scripts.length, 0);
+});
+
+test("Clarity records public pages, structured filters and masked checkout screens", (t) => {
+  for (const path of [
+    "/", "/contact", "/vehicles/1-subaru", "/catalog?page=2&make=subaru&categories=body,lights",
+    "/cart", "/wishlist", "/checkout", "/buy-now/checkout?return_to=%2Fcatalog%2Fexample",
+  ]) {
+    assert.equal(clarityContext(t, { path, granted: true }).scripts.length, 1, path);
+  }
+});
+
+test("Clarity skips unsafe referrers and loads on a fresh document after leaving private content", (t) => {
+  const c = clarityContext(t, { path: "/profile", granted: true });
+  c.location.pathname = "/catalog";
+  c.after();
+  assert.equal(c.scripts.length, 0);
+  assert.equal(c.reloads(), 1);
+  for (const referrer of ["https://flexdrive.ge/checkout/success/secret", "https://flexdrive.ge/catalog?q=private"]) {
+    assert.equal(clarityContext(t, { granted: true, referrer }).scripts.length, 0);
+  }
 });
 
 test("Clarity stops before protected navigation and resumes with a fresh document on return", (t) => {

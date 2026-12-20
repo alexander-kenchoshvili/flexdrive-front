@@ -2,9 +2,52 @@ import { isProductionTrackingHost } from "~/utils/trackingHost";
 
 type Clarity = ((...args: unknown[]) => void) & { q?: unknown[][] };
 
-// Query strings can contain arbitrary search text or legacy identifiers.
-const isRecordedPage = (url: string) =>
-  /^\/catalog(?:\/(?:category\/)?[a-z0-9_-]+)?\/?$/i.test(url);
+// Clarity can capture page, referrer and clicked URLs independently of DOM masking.
+const privatePath = /^\/(?:admin|api|business|profile|activate|confirm-email|reset-password|checkout\/(?:credo|success|payment))(?:\/|$)/i;
+const storefrontPath = /^\/(?:[\p{L}\p{N}_-]+(?:\/[\p{L}\p{N}_-]+)*\/?)?$/u;
+const catalogProductPath = /^\/catalog\/[a-z0-9_-]+\/?$/i;
+const slugValue = /^[a-z0-9_-]{1,80}$/i;
+const catalogFilters: Readonly<Record<string, RegExp>> = {
+  make: slugValue,
+  model: slugValue,
+  engine: slugValue,
+  variant: slugValue,
+  category: slugValue,
+  categories: /^[a-z0-9_-]+(?:,[a-z0-9_-]+)*$/i,
+  part: slugValue,
+  brand: slugValue,
+  placement: slugValue,
+  side: slugValue,
+  year: /^(?:19|20)\d{2}$/,
+  page: /^\d{1,6}$/,
+  ordering: slugValue,
+  min_price: /^\d{1,8}(?:\.\d{1,2})?$/,
+  max_price: /^\d{1,8}(?:\.\d{1,2})?$/,
+  in_stock: /^(?:true|false|[01])$/,
+  on_sale: /^(?:true|false|[01])$/,
+};
+const vinLike = /(?:^|[^a-z0-9])(?=[a-z0-9]{17}(?:$|[^a-z0-9]))(?=[a-z0-9]*[a-z])(?=[a-z0-9]*\d)[a-z0-9]{17}/i;
+
+const isRecordedPage = (url: string, isCheckoutReturn = false): boolean => {
+  if (!url.startsWith("/") || url.includes("#")) return false;
+  const [rawPath = "", search] = url.split(/\?(.*)/s, 2);
+  let path: string;
+  try {
+    path = decodeURIComponent(rawPath);
+  } catch {
+    return false;
+  }
+
+  if (!storefrontPath.test(path) || privatePath.test(path) || vinLike.test(path)) return false;
+  if (isCheckoutReturn && !catalogProductPath.test(path)) return false;
+  return Array.from(new URLSearchParams(search)).every(([key, value]) => {
+    if (key === "return_to" && /^\/buy-now\/checkout\/?$/.test(path) && !isCheckoutReturn) {
+      return isRecordedPage(value, true);
+    }
+    const filter = Object.hasOwn(catalogFilters, key) ? catalogFilters[key] : undefined;
+    return filter !== undefined && filter.test(value) && !vinLike.test(value);
+  });
+};
 
 export default defineNuxtPlugin({
   name: "microsoft-clarity",
@@ -20,6 +63,12 @@ export default defineNuxtPlugin({
 
     const browserPath = () =>
       window.location.pathname + window.location.search + window.location.hash;
+
+    let needsFreshDocument = !isRecordedPage(browserPath());
+    const referrer = document.referrer ? new URL(document.referrer) : null;
+    const unsafeReferrer = referrer && !isRecordedPage(
+      referrer.pathname + referrer.search + referrer.hash,
+    );
 
     const sendConsent = (granted: boolean) => {
       browser.clarity?.("consentv2", {
@@ -51,8 +100,8 @@ export default defineNuxtPlugin({
     };
 
     const sync = () => {
-      if (!analyticsConsentGranted.value || !isRecordedPage(browserPath())) return;
-      if (retired) {
+      if (!analyticsConsentGranted.value || unsafeReferrer || !isRecordedPage(browserPath())) return;
+      if (retired || needsFreshDocument) {
         // Clarity's hosted tag is initialized once per document.
         window.location.reload();
         return;
@@ -88,7 +137,12 @@ export default defineNuxtPlugin({
     }, { capture: true });
 
     router.afterEach((_to, _from, failure) => {
-      if (!failure) sync();
+      if (failure) return;
+      if (!isRecordedPage(browserPath())) {
+        needsFreshDocument = true;
+        return;
+      }
+      sync();
     });
 
     watch(analyticsConsentGranted, (granted) => {
