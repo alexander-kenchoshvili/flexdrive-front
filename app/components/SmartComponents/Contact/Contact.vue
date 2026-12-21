@@ -213,7 +213,7 @@ const shortcutsIntroNotice = computed(
 );
 
 const breadcrumbItems = computed(() => [
-  { label: "მთავარი", to: locale.value ? `/${locale.value}` : "/" },
+  { label: t("მთავარი"), to: locale.value ? `/${locale.value}` : "/" },
   { label: t("კონტაქტი") },
 ]);
 

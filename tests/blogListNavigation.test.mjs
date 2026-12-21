@@ -1,3 +1,4 @@
+import { catalogLocaleModules } from "./helpers/catalogLocale.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -43,7 +44,7 @@ async function start(t, { path = "/blogs", fetcher, delayedNuxtRoute = false } =
     } }) },
   };
   const setup = new AsyncFunction("require", "exports", ...Object.keys(globals), `${code}\nreturn { postsResponse, postsError, postsPending, searchTerm, retryLoad, handleCategoryUpdate, handleSortUpdate };`)(
-    (name) => mocks[name] ?? {}, {}, ...Object.values(globals),
+    (name) => mocks[name] ?? catalogLocaleModules[name] ?? {}, {}, ...Object.values(globals),
   );
   const unmount = () => { for (const fn of hooks) fn(); };
   t.after(() => { unmount(); for (const stop of stops) stop(); });

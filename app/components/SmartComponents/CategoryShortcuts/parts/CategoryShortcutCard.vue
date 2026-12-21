@@ -28,7 +28,7 @@ const imageAsset = computed(() => {
   return cardPlaceholderImage;
 });
 const imageAlt = computed(
-  () => props.category.image?.alt_text?.trim() || props.category.name,
+  () => props.locale ? props.category.name : props.category.image?.alt_text?.trim() || props.category.name,
 );
 </script>
 

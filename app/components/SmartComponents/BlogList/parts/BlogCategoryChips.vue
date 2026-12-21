@@ -56,7 +56,7 @@ const isActiveCategory = (name: string | null) =>
       ]"
       @click="emit('update:selectedCategory', category.name)"
     >
-      {{ t(category.name) }}
+      {{ category.label || t(category.name) }}
     </button>
   </div>
 </template>

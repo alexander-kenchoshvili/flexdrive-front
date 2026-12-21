@@ -47,7 +47,7 @@ const articleCategory = computed(
   () => sanitizeText(translated.value?.category ?? article.value.blog_meta?.category) || t("ბლოგი"),
 );
 const authorName = computed(
-  () => sanitizeText(article.value.blog_meta?.author_name) || "FlexDrive",
+  () => sanitizeText(translated.value?.author_name || article.value.blog_meta?.author_name) || "FlexDrive",
 );
 const authorRole = computed(
   () => sanitizeText(translated.value?.author_role ?? article.value.blog_meta?.author_role) || t("რედაქცია"),

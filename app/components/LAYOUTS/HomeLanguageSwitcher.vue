@@ -91,7 +91,7 @@ watch(current, close);
     @focusout="leave"
   >
     <summary
-      aria-label="ენის შეცვლა / Change language / Выбрать язык"
+      :aria-label="uiText(locale, 'ენის შეცვლა')"
       class="flex h-10 min-w-10 cursor-pointer list-none items-center justify-center gap-1 rounded-[10px] border border-header-border px-2 text-xs font-bold uppercase text-text-secondary hover:border-accent-primary hover:bg-header-hover hover:text-accent-primary focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] max-[399px]:h-[34px] max-[399px]:min-w-[34px] max-[399px]:px-1 [&::-webkit-details-marker]:hidden"
     >
       <GlobeAltIcon class="hidden h-5 w-5 sm:block" aria-hidden="true" />

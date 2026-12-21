@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { vehicleCopy, vehicleLocale, vehicleLocalePath, vehicleSourcePath } from "~/utils/vehicleLocale";
 import { catalogCopy } from "~/utils/catalogCopy";
+import { uiText } from "~/utils/uiLocale";
 import { catalogLocale, catalogLocalePath, catalogSourcePath } from "~/utils/catalogLocale";
 import { markPagePending, markPageReady } from "~/utils/pageScrollCoordinator";
 import { useMediaQuery } from "@vueuse/core";
@@ -401,7 +402,7 @@ const categorySeoTitle = computed(() => {
   if (onModelPage.value) return currentPage.value > 1 ? `${title.value} - ${copy.value.page} ${currentPage.value}` : undefined;
   if (selectedCategory.value) {
     const baseTitle =
-      selectedCategorySeo.value?.title ||
+      (locale.value ? selectedCategory.value.name : selectedCategorySeo.value?.title) ||
       `${selectedCategory.value.name} კატეგორია`;
     return currentPage.value > 1
       ? `${baseTitle} - ${copy.value.page} ${currentPage.value}`
@@ -412,7 +413,7 @@ const categorySeoTitle = computed(() => {
     return `${title.value} - ${copy.value.page} ${currentPage.value}`;
   }
 
-  return undefined;
+  return locale.value ? title.value : undefined;
 });
 const categorySeoDescription = computed(() => {
   if (onModelPage.value) return undefined;
@@ -422,7 +423,8 @@ const categorySeoDescription = computed(() => {
 
   return (
     selectedCategorySeo.value?.description ||
-    `დაათვალიერე ${selectedCategory.value.name} კატეგორიის ხარისხიანი ავტონაწილები FlexDrive-ზე.`
+    (locale.value ? copy.value.catalogSubtitle
+      : `დაათვალიერე ${selectedCategory.value.name} კატეგორიის ხარისხიანი ავტონაწილები FlexDrive-ზე.`)
   );
 });
 const { robots: categoryRobots } = useIndexingPolicy({
@@ -1636,7 +1638,7 @@ useSeoMeta({
         <span
           class="inline-flex items-center rounded-full bg-accent-primary/10 px-3 py-1 font-semibold text-accent-primary"
         >
-          ძიება: {{ normalizedSearchQuery }}
+          {{ uiText(locale, "ძიება:") }} {{ normalizedSearchQuery }}
         </span>
         <button
           type="button"

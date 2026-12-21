@@ -8,7 +8,8 @@ import { storeToRefs } from "pinia";
 import { resolveCmsCollectionSeoPolicy } from "~/utils/cmsCollectionSeo";
 import { useIndexingPolicy } from "~/composables/useIndexingPolicy";
 import { catalogLocale, catalogSourcePath } from "~/utils/catalogLocale";
-import { heroPreviewLocale, isHeroPreview } from "~/utils/russianHeroPreview";
+import { uiLocaleFromPath, uiText } from "~/utils/uiLocale";
+import { isHeroPreview } from "~/utils/russianHeroPreview";
 
 definePageMeta({
   key: false,
@@ -73,10 +74,12 @@ const robots = computed(() => {
   return collectionSeoPolicy.value?.robots || defaultRobots.value;
 });
 
+const locale = computed(() => uiLocaleFromPath(route.path));
 const localizedSeo = computed(() => {
-  const locale = supportLocale(route.path) ?? blogLocale(route.path) ?? vehicleLocale(route.path);
-  const component = Object.values(globalStore.components || {})[0];
-  return locale ? component?.data.home_translations?.[locale] : undefined;
+  const language = locale.value;
+  if (!language) return undefined;
+  const copies = Object.values(globalStore.components || {}).map(({ data }) => data.home_translations?.[language]);
+  return copies.find((copy) => copy?.seo_title || copy?.seo_description) ?? copies.find(Boolean);
 });
 const localizedVehicleTitle = computed(() => {
   const locale = supportLocale(route.path) ? undefined : vehicleLocale(route.path);
@@ -89,19 +92,35 @@ const localizedVehicleTitle = computed(() => {
   return data?.vehicle?.make.name ? copy.heading.replace("{name}", data.vehicle.make.name)
     : data?.home_translations?.[locale]?.title;
 });
-const seoTitle = computed(() => localizedVehicleTitle.value ? localizedVehicleTitle.value + " | " + siteName.value : localizedSeo.value?.seo_title
-  ? `${localizedSeo.value.seo_title} | ${siteName.value}` : pageSeo.value?.title || undefined);
-const seoDescription = computed(() => localizedSeo.value?.seo_description || localizedSeo.value?.description || pageSeo.value?.description || undefined);
+const seoTitle = computed(() => {
+  const language = locale.value;
+  const source = pageSeo.value?.title;
+  if (!language) return source || undefined;
+  const suffix = ` | ${siteName.value}`;
+  const base = source?.endsWith(suffix) ? source.slice(0, -suffix.length) : source;
+  const localizedTitle = localizedVehicleTitle.value || localizedSeo.value?.seo_title
+    || (base ? uiText(language, base) : undefined);
+  return localizedTitle ? localizedTitle + suffix : undefined;
+});
+const seoDescription = computed(() => {
+  const language = locale.value;
+  const source = pageSeo.value?.description;
+  if (!language) return source || undefined;
+  const model = Object.values(globalStore.components || {}).find(({ data }) => data.vehicle_model);
+  return localizedSeo.value?.seo_description || localizedSeo.value?.description
+    || (model ? vehicleCopy[language].modelSubtitle : undefined)
+    || (source ? uiText(language, source) : undefined);
+});
 // A CMS SEO image may override the common banner only for a real blog article.
 const articleSeoImage = computed(() => {
   const isArticle = globalStore.isSingleView && Object.values(globalStore.components || {})
     .some((component) => component.conf.componentName === "BlogInner");
   return isArticle ? pageSeo.value?.image : undefined;
 });
-useSocialImage(articleSeoImage, () => pageSeo.value?.title);
+useSocialImage(articleSeoImage, seoTitle);
 
 useHead(() => ({
-  htmlAttrs: { lang: heroPreviewLocale(route.path) ?? catalogLocale(route.path) ?? accountLocale(route.path) ?? supportLocale(route.path) ?? blogLocale(route.path) ?? vehicleLocale(route.path) ?? "ka" },
+  htmlAttrs: { lang: locale.value ?? "ka" },
   link: [{ rel: "canonical", href: canonicalUrl.value }],
 }));
 

@@ -15,6 +15,13 @@ const props = defineProps<{
 const t = (value: string) => blogText(props.locale, value);
 
 
+const getPostTitle = (post: ContentItemData) => props.locale
+  ? post.home_translations?.[props.locale]?.title || post.title
+  : post.title;
+const getPostCategory = (post: ContentItemData) => props.locale
+  ? post.home_translations?.[props.locale]?.category || post.blog_meta?.category
+  : post.blog_meta?.category;
+
 const getPostUrl = (post: ContentItemData) => blogLocalePath(getSingleViewUrl(post), props.locale);
 
 const getPostImage = (post: ContentItemData): ImageAsset | null => {
@@ -60,7 +67,7 @@ const getReadTimeLabel = (post: ContentItemData) => {
           <BasePicture
             v-if="getPostImage(post)"
             :data="getPostImage(post)"
-            :alt="sanitizeText(locale ? post.home_translations?.[locale]?.title ?? post.title : post.title)"
+            :alt="sanitizeText(getPostTitle(post))"
             class="relative z-[1] h-full w-full"
             preset="thumb"
             lazy
@@ -69,16 +76,16 @@ const getReadTimeLabel = (post: ContentItemData) => {
 
         <div class="min-w-0 flex-1">
           <p
-            v-if="post.blog_meta?.category"
+            v-if="getPostCategory(post)"
             class="text-xs font-semibold uppercase tracking-[0.08em] text-accent-primary"
           >
-            {{ post.blog_meta?.category }}
+            {{ getPostCategory(post) }}
           </p>
 
           <h3
             class="mt-1 text-[14px] font-bold leading-[22px] text-text-primary transition-colors duration-200 group-hover:text-accent-primary"
           >
-            {{ post.title }}
+            {{ getPostTitle(post) }}
           </h3>
 
           <div

@@ -302,6 +302,11 @@ const formattedCartTotal = computed(() => {
   const amount = Number(cartStore.total || 0);
   return Number.isNaN(amount) ? "0.00" : amount.toFixed(2);
 });
+const cartSummaryLabel = computed(() =>
+  tUi("კალათაშია {count} ცალი • ჯამი {total} GEL")
+    .replace("{count}", String(cartStore.itemCount))
+    .replace("{total}", formattedCartTotal.value),
+);
 const productAnalyticsItem = computed(() => {
   if (!product.value) {
     return null;
@@ -627,11 +632,11 @@ const relatedProducts = computed<CatalogProductCardData[]>(() =>
 
 const primarySeoImage = computed(() => productSchemaImage(product.value));
 const productSeoTitle = computed(
-  () => sanitizeText(product.value?.seo?.title) || productTitle.value,
+  () => (locale.value ? productTitle.value : sanitizeText(product.value?.seo?.title)) || productTitle.value,
 );
 const productSeoDescription = computed(
   () =>
-    sanitizeText(product.value?.seo?.description) ||
+    (locale.value ? "" : sanitizeText(product.value?.seo?.description)) ||
     productLead.value ||
     productDescription.value ||
     undefined,
@@ -1062,8 +1067,7 @@ const handleBuyNow = async () => {
                   {{ copy.contactUs }}
                 </p>
                 <p v-else class="mt-3 text-sm text-warning">
-                  ფასი მომწოდებელთან დასაზუსტებელია. პროდუქტი ჩანს კატალოგში,
-                  მაგრამ შეძენა დროებით გამორთულია.
+                  {{ tUi("ფასი მომწოდებელთან დასაზუსტებელია. პროდუქტი ჩანს კატალოგში, მაგრამ შეძენა დროებით გამორთულია.") }}
                 </p>
               </div>
 
@@ -1083,14 +1087,13 @@ const handleBuyNow = async () => {
                       {{ copy.nextStep }}
                     </p>
                     <p class="mt-1 text-sm leading-6 text-text-secondary">
-                      კალათაშია {{ cartStore.itemCount }} ცალი • ჯამი
-                      {{ formattedCartTotal }} GEL
+                      {{ cartSummaryLabel }}
                     </p>
 
                     <div class="mt-3">
                       <BaseButton
                         as="nuxt-link"
-                        to="/cart"
+                        :to="commerceLocalePath('/cart', locale)"
                         variant="primary"
                         class="px-5 py-3 text-sm upper"
                         full-width
@@ -1144,7 +1147,7 @@ const handleBuyNow = async () => {
                   class="w-fit rounded-lg border border-warning/25 bg-warning/10 px-3 py-2 text-xs font-semibold text-warning"
                   role="status"
                 >
-                  ხელმისაწვდომია მაქსიმუმ {{ maxSelectableQuantity }} ერთეული
+                  {{ tUi("ხელმისაწვდომია მაქსიმუმ {count} ერთეული").replace("{count}", String(maxSelectableQuantity)) }}
                 </p>
 
                 <p
@@ -1158,8 +1161,7 @@ const handleBuyNow = async () => {
                   v-else-if="priceAvailable && quantityAlreadyInCart > 0"
                   class="text-sm text-text-secondary"
                 >
-                  კალათაში უკვე გაქვს {{ quantityAlreadyInCart }} ცალი. დამატებით
-                  შეგიძლია მაქსიმუმ {{ remainingAddableQuantity }} ცალი.
+                  {{ tUi("კალათაში უკვე გაქვს {count} ცალი. დამატებით შეგიძლია მაქსიმუმ {remaining} ცალი.").replace("{count}", String(quantityAlreadyInCart)).replace("{remaining}", String(remainingAddableQuantity)) }}
                 </p>
 
                 <p v-if="!priceAvailable" class="text-sm text-warning">
@@ -1237,14 +1239,13 @@ const handleBuyNow = async () => {
                       {{ copy.nextStep }}
                     </p>
                     <p class="mt-1 text-sm leading-6 text-text-secondary">
-                      კალათაშია {{ cartStore.itemCount }} ცალი • ჯამი
-                      {{ formattedCartTotal }} GEL
+                      {{ cartSummaryLabel }}
                     </p>
 
                     <div class="mt-3">
                       <BaseButton
                         as="nuxt-link"
-                        to="/cart"
+                        :to="commerceLocalePath('/cart', locale)"
                         variant="primary"
                         class="px-5 py-3 text-sm upper"
                         full-width
@@ -1429,14 +1430,14 @@ const handleBuyNow = async () => {
             </span>
           </div>
           <p class="product-mobile-purchase-quantity mt-0.5 text-xs font-medium text-[#d7e2cc]">
-            რაოდენობა: {{ selectedQuantity }} ც.
+            {{ tUi("რაოდენობა: {count} ც.").replace("{count}", String(selectedQuantity)) }}
           </p>
           <p
             v-if="isAtSelectableStockLimit && remainingAddableQuantity > 0"
             class="product-mobile-stock-limit mt-1 w-fit rounded-md border border-warning/25 bg-warning/10 px-2 py-1 text-[11px] font-semibold leading-tight text-warning"
             role="status"
           >
-            მაქსიმუმ {{ maxSelectableQuantity }} ერთეულია ხელმისაწვდომი
+            {{ tUi("მაქსიმუმ {count} ერთეულია ხელმისაწვდომი").replace("{count}", String(maxSelectableQuantity)) }}
           </p>
         </div>
 

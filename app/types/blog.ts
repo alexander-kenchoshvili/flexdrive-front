@@ -20,6 +20,7 @@ export type BlogListItem = ContentItemData & {
 
 export interface BlogCategoryFacet {
   name: string;
+  label?: string;
   count: number;
 }
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { blogLocale, blogLocalePath } from "~/utils/blogLocale";
+import { blogLocale, blogLocalePath, blogText, isBlogListPath } from "~/utils/blogLocale";
 import { isVehicleDirectoryPath, vehicleLocale, vehicleLocalePath } from "~/utils/vehicleLocale";
 import { supportLocale, supportLocalePath } from "~/utils/supportLocale";
 import { accountLocale } from "~/utils/accountLocale";
@@ -64,7 +64,7 @@ const menuItems = computed(() =>
       const finalUrl = canonicalPublicPageLink(item.final_url);
       return {
         ...item,
-        name: (language && item.localized_names?.[language]) || item.name,
+        name: (language && item.localized_names?.[language]) || (isBlogListPath(finalUrl) ? blogText(language, item.name) : item.name),
         final_url: finalUrl === "/" ? homePath.value : (/^\/catalog\/?$/.test(finalUrl) && language) ? catalogLocalePath("/catalog", language) : isVehicleDirectoryPath(finalUrl)
           ? vehicleLocalePath(finalUrl, language)
           : blogLocalePath(supportLocalePath(finalUrl, language), language),

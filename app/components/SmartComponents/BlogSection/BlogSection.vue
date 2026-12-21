@@ -29,17 +29,12 @@ const {
   page: 1,
 });
 
-const sectionTitle = computed(
-  () => sanitizeText(props.data?.title) || copy.value.articles,
-);
-const sectionSubtitle = computed(
-  () =>
-    sanitizeText(props.data?.subtitle) ||
-    copy.value.articlesSubtitle,
-);
-const ctaLabel = computed(
-  () => sanitizeText(props.data?.buttonText) || copy.value.allArticles,
-);
+const sectionCopy = computed(() => locale.value
+  ? props.data?.home_translations?.[locale.value]
+  : props.data);
+const sectionTitle = computed(() => sanitizeText(sectionCopy.value?.title) || copy.value.articles);
+const sectionSubtitle = computed(() => sanitizeText(sectionCopy.value?.subtitle) || copy.value.articlesSubtitle);
+const ctaLabel = computed(() => sanitizeText(sectionCopy.value?.buttonText) || copy.value.allArticles);
 
 const posts = computed<BlogListItem[]>(() => {
   const items = blogResponse.value?.results;
