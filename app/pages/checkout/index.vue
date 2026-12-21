@@ -37,6 +37,7 @@ type BreadcrumbItem = {
 };
 
 definePageMeta({
+  key: "cart-checkout",
   skipCmsLoader: true,
   alias: ["/en/checkout", "/ru/checkout"],
   middleware: "checkout-access",

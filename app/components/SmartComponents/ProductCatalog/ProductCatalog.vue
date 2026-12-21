@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { vehicleCopy, vehicleLocale, vehicleLocalePath, vehicleSourcePath } from "~/utils/vehicleLocale";
 import { catalogCopy } from "~/utils/catalogCopy";
-import { uiText } from "~/utils/uiLocale";
+import { enabledStorefrontLocales, uiText } from "~/utils/uiLocale";
 import { catalogLocale, catalogLocalePath, catalogSourcePath } from "~/utils/catalogLocale";
 import { markPagePending, markPageReady } from "~/utils/pageScrollCoordinator";
 import { useMediaQuery } from "@vueuse/core";
@@ -14,6 +14,7 @@ import { useCatalogApi } from "~/composables/catalog/useCatalogApi";
 import { useVehicleInterestTracking } from "~/composables/catalog/useVehicleInterestTracking";
 import { useCatalogSearchText } from "~/composables/catalog/useCatalogSearchText";
 import { useCatalogSearchAnalytics } from "~/composables/catalog/useCatalogSearchAnalytics";
+import { languageAlternateLinks, localizedCanonical } from "~/utils/seoIndexing";
 import { resolveCmsCollectionSeoPolicy } from "~/utils/cmsCollectionSeo";
 import {
   buildCatalogCategoryPath,
@@ -224,18 +225,6 @@ const hasInvalidDraftVehicle = computed(
 );
 
 const normalizeUrl = (value: string) => value.replace(/\/+$/, "");
-const toAbsoluteUrl = (siteUrl: string, pathOrUrl: string) => {
-  if (/^https?:\/\//i.test(pathOrUrl)) {
-    return pathOrUrl;
-  }
-
-  const normalizedSiteUrl = normalizeUrl(siteUrl);
-  const normalizedPath = pathOrUrl.startsWith("/")
-    ? pathOrUrl
-    : `/${pathOrUrl}`;
-  return `${normalizedSiteUrl}${normalizedPath}`;
-};
-
 const title = computed(() => {
   if (onModelPage.value && modelContext.value && locale.value) {
     const model = modelContext.value;
@@ -395,9 +384,7 @@ const categoryCanonicalPath = computed(() => {
 const siteUrl = computed(() =>
   normalizeUrl(String(config.public.siteUrl || "https://localhost:3000")),
 );
-const categoryCanonicalUrl = computed(() =>
-  toAbsoluteUrl(siteUrl.value, categoryCanonicalPath.value),
-);
+const categoryCanonicalUrl = computed(() => localizedCanonical(siteUrl.value, categoryCanonicalPath.value, locale.value));
 const categorySeoTitle = computed(() => {
   if (onModelPage.value) return currentPage.value > 1 ? `${title.value} - ${copy.value.page} ${currentPage.value}` : undefined;
   if (selectedCategory.value) {
@@ -427,9 +414,12 @@ const categorySeoDescription = computed(() => {
       : `დაათვალიერე ${selectedCategory.value.name} კატეგორიის ხარისხიანი ავტონაწილები FlexDrive-ზე.`)
   );
 });
-const { robots: categoryRobots } = useIndexingPolicy({
-  pageNoindex: computed(() => Boolean(locale.value || selectedCategorySeo.value?.noindex) || selectedCategory.value?.product_count === 0),
-});
+const indexableCategoryLocales = computed(() => selectedCategory.value?.indexable_locales ?? []);
+const categoryNoindex = computed(() => Boolean(selectedCategory.value && (
+  selectedCategorySeo.value?.noindex || selectedCategory.value.product_count === 0
+  || (locale.value && !indexableCategoryLocales.value.includes(locale.value))
+)));
+const { robots: categoryRobots } = useIndexingPolicy({ pageNoindex: categoryNoindex });
 const breadcrumbSchema = computed(() =>
   buildBreadcrumbStructuredData({
     items: breadcrumbItems.value,
@@ -1601,7 +1591,14 @@ useHead(() => {
   }
 
   return {
-    link: [{ rel: "canonical", href: categoryCanonicalUrl.value }],
+    link: [
+      { rel: "canonical", href: categoryCanonicalUrl.value },
+      ...(selectedCategory.value && categoryRobots.value === "index, follow"
+        && collectionSeoPolicy.value?.robots !== "noindex, follow" ? languageAlternateLinks(
+          siteUrl.value, categoryCanonicalUrl.value, indexableCategoryLocales.value,
+          enabledStorefrontLocales(config.public.storefrontLocales, import.meta.dev),
+        ) : []),
+    ],
     script: scripts,
   };
 });
@@ -1610,7 +1607,7 @@ useSeoMeta({
   title: () => categorySeoTitle.value,
   description: () => categorySeoDescription.value,
   robots: () =>
-    !onModelPage.value && (selectedCategorySeo.value?.noindex || selectedCategory.value?.product_count === 0) ? categoryRobots.value : undefined,
+    !onModelPage.value && categoryNoindex.value ? categoryRobots.value : undefined,
   ogTitle: () => categorySeoTitle.value,
   ogDescription: () => categorySeoDescription.value,
   ogUrl: () => categoryCanonicalUrl.value,

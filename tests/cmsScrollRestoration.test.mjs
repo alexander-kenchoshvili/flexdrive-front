@@ -142,3 +142,11 @@ test("content mounted before route commit waits for the committed route scroll t
   await c.paint();
   assert.equal(c.contentVisible.value, true);
 });
+
+test("checkout language changes preserve the current scroll position", (t) => {
+  const { options } = runtime(t);
+  for (const path of ["/checkout", "/buy-now/checkout"]) {
+    assert.equal(options.scrollBehavior({ path: `/en${path}` }, { path }, null), false);
+    assert.equal(options.scrollBehavior({ path: `/ru${path}` }, { path: `/en${path}` }, null), false);
+  }
+});

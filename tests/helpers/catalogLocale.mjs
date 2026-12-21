@@ -11,5 +11,5 @@ const load = (name) => {
 };
 
 export const catalogLocaleModules = Object.fromEntries(
-  ["catalogLocale", "catalogCopy", "catalogDetailsCopy", "russianHeroPreview", "commerceLocale", "commerceCopy", "accountLocale", "accountCopy", "supportLocale", "supportCopy", "paymentCopy", "vehicleLocale", "blogLocale", "homeCopy", "uiLocale"].map((name) => [`~/utils/${name}`, load(name)]),
+  ["catalogLocale", "catalogCopy", "catalogDetailsCopy", "russianHeroPreview", "commerceLocale", "commerceCopy", "accountLocale", "accountCopy", "supportLocale", "supportCopy", "paymentCopy", "vehicleLocale", "blogLocale", "homeCopy", "uiLocale", "seoIndexing"].map((name) => [`~/utils/${name}`, load(name)]),
 );

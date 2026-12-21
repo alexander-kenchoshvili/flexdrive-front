@@ -56,8 +56,42 @@ export const normalizeSeoPath = (value: string) => {
   return sanitized || "/";
 };
 
+export const sourceSeoPath = (path: string) =>
+  path.replace(/^\/(?:en|ru)(?=\/|\?|$)/, "") || "/";
+
+export const localizedSeoPath = (path: string, language?: "en" | "ru") => {
+  const source = sourceSeoPath(path);
+  return language ? `/${language}${source === "/" ? "" : source}` : source;
+};
+
+export const localizedCanonical = (siteUrl: string, canonical: string, locale?: "en" | "ru") => {
+  const site = new URL(siteUrl);
+  const path = /^https?:\/\//i.test(canonical) ? canonical : "/" + canonical.replace(/^\/+/, "");
+  const url = new URL(path, site);
+  if (!locale || url.origin !== site.origin) return url.href;
+  return url.origin + localizedSeoPath(normalizeSeoPath(url.pathname), locale) + url.search;
+};
+
+export const languageAlternateLinks = (
+  siteUrl: string,
+  canonical: string,
+  available: readonly string[],
+  enabled: readonly string[],
+) => {
+  const url = new URL(canonical, siteUrl);
+  if (url.origin !== new URL(siteUrl).origin || url.search || url.hash) return [];
+  const path = normalizeSeoPath(sourceSeoPath(url.pathname));
+  const languages = (["en", "ru"] as const).filter((locale) => available.includes(locale) && enabled.includes(locale));
+  if (!languages.length || isForcedNoindexPath(path)) return [];
+  return [
+    { rel: "alternate", hreflang: "ka", href: url.origin + path },
+    ...languages.map((language) => ({ rel: "alternate", hreflang: language, href: url.origin + localizedSeoPath(path, language) })),
+    { rel: "alternate", hreflang: "x-default", href: url.origin + path },
+  ];
+};
+
 export const isForcedNoindexPath = (path: string) => {
-  const normalizedPath = normalizeSeoPath(path).replace(/^\/(?:en|ru)(?=\/(?:cart|checkout|buy-now|wishlist|profile|login|register|forgot-password|resend-activation|reset-password|activate|confirm-email|order-status)(?:\/|$))/, "");
+  const normalizedPath = sourceSeoPath(normalizeSeoPath(path));
 
   if (ALWAYS_NOINDEX_EXACT_PATHS.has(normalizedPath)) {
     return true;

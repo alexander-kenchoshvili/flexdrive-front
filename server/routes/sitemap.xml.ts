@@ -1,10 +1,12 @@
 import { createError, defineEventHandler, setHeader } from "h3";
-import { isForcedNoindexPath } from "../../app/utils/seoIndexing";
+import { enabledStorefrontLocales } from "../../app/utils/uiLocale";
+import { isForcedNoindexPath, localizedCanonical } from "../../app/utils/seoIndexing";
 import { canIndexRequest } from "../utils/seoPolicy";
 
 type SitemapEntry = {
   loc: string;
   lastmod?: string | null;
+  locales?: string[];
 };
 
 type SitemapEntriesResponse = {
@@ -96,35 +98,31 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 502, statusMessage: "Invalid sitemap data" });
   }
 
+  const enabled = enabledStorefrontLocales(config.public.storefrontLocales, false);
   const seen = new Set<string>();
-  const mappedEntries = (payload.entries || [])
-    .map((entry) => {
+  const entries = payload.entries.flatMap((entry) => {
       let absoluteUrl: string | null;
-      try { absoluteUrl = resolveEntryUrl(siteUrl, entry.loc); } catch { return null; }
-      if (!absoluteUrl) return null;
+      try { absoluteUrl = resolveEntryUrl(siteUrl, entry.loc); } catch { return []; }
+      if (!absoluteUrl) return [];
 
       const url = new URL(absoluteUrl);
       const normalizedPath = `${url.pathname}${url.search}`;
 
       if (isForcedNoindexPath(normalizedPath)) {
-        return null;
+        return [];
       }
 
-      if (seen.has(absoluteUrl)) {
-        return null;
-      }
-
-      seen.add(absoluteUrl);
-      return {
-        loc: absoluteUrl,
-        lastmod: entry.lastmod && Number.isFinite(Date.parse(entry.lastmod))
-          ? new Date(entry.lastmod).toISOString() : null,
-      };
+      const lastmod = entry.lastmod && Number.isFinite(Date.parse(entry.lastmod))
+        ? new Date(entry.lastmod).toISOString() : null;
+      const supported = enabled.filter((locale) => entry.locales?.includes(locale));
+      return [absoluteUrl, ...supported.map((locale) => localizedCanonical(siteUrl, absoluteUrl, locale))]
+        .filter((loc) => {
+          if (seen.has(loc)) return false;
+          seen.add(loc);
+          return true;
+        })
+        .map((loc) => ({ loc, lastmod }));
     });
-
-  const entries = mappedEntries.filter(
-    (entry): entry is { loc: string; lastmod: string | null } => entry !== null,
-  );
 
   return buildSitemapXml(entries);
 });

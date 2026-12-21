@@ -152,6 +152,7 @@ export interface CatalogListResponse {
 export interface CatalogCategoryItem {
   localized_names?: Partial<Record<"en" | "ru", string>>;
   available_locales?: Array<"en" | "ru">;
+  indexable_locales?: Array<"en" | "ru">;
   ancestors?: Array<{ id: number; name: string; slug: string; url: string }>;
   id: number;
   name: string;

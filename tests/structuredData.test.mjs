@@ -47,7 +47,7 @@ const collection = execute("app/utils/cmsCollectionSeo.ts", {}, {
   "~/utils/seoIndexing": indexing, "~/utils/routePaths": paths,
 });
 
-function context(t, path, { query = {}, props = {}, client = false } = {}) {
+function context(t, path, { query = {}, props = {}, client = false, allowIndexing = false, storefrontLocales = "" } = {}) {
   // Matches Nuxt's current non-legacy server head configuration.
   const head = client
     ? createClientHead({ document: { head: { querySelector: () => null } }, domOptions: { render() {} } })
@@ -59,7 +59,7 @@ function context(t, path, { query = {}, props = {}, client = false } = {}) {
   const disposers = [];
   const globals = {
     ...vue, useRoute: () => route, useRouter: () => ({ currentRoute: vue.ref(route) }),
-    useRuntimeConfig: () => ({ public: { siteUrl: "https://flexdrive.ge", allowIndexing: false, siteName: "FlexDrive" } }),
+    useRuntimeConfig: () => ({ public: { siteUrl: "https://flexdrive.ge", allowIndexing, storefrontLocales, siteName: "FlexDrive" } }),
     useSiteSettings: () => settingsStore, useGlobalStore: () => globalStore,
     definePageMeta() {}, defineProps: () => props,
     useHead: (input) => scope.run(() => headApi.useHead(input, { head })),
@@ -413,4 +413,25 @@ test("initial article HTML keeps the API-selected photo while a non-blog single 
     assertSocialPreview((await schemas(c.head)).headTags,
       article ? "https://flexdrive.ge/api-article-photo.webp" : `https://flexdrive.ge${socialImages.DEFAULT_SOCIAL_IMAGE.path}`, !article);
   }
+});
+
+test("localized published article renders indexable SSR with its own canonical and reciprocal alternatives", async (t) => {
+  const contextData = context(t, "/en/blogs/1-article", { allowIndexing: true, storefrontLocales: "en,ru" });
+  contextData.globals.useGlobalStore = () => ({
+    isSingleView: true,
+    pageSeo: vue.ref({ title: "სტატია", canonical: "/blogs/1-article", noindex: false }),
+    components: { article: {
+      conf: { componentName: "BlogInner" },
+      data: { home_translations: {
+        en: { title: "Article", excerpt: "Summary", editor: "<p>Article</p>", seo_title: "Article" },
+        ru: { title: "Статья", excerpt: "Обзор", editor: "<p>Статья</p>" },
+      } },
+    } },
+  });
+  await setup("app/pages/[...slug].vue", contextData.globals, contextData.mocks);
+  const { headTags } = await schemas(contextData.head);
+  assert.match(headTags, /name="robots" content="index, follow"/);
+  assert.match(headTags, /rel="canonical" href="https:\/\/flexdrive.ge\/en\/blogs\/1-article"/);
+  assert.match(headTags, /hreflang="ru" href="https:\/\/flexdrive.ge\/ru\/blogs\/1-article"/);
+  assert.match(headTags, /hreflang="ka" href="https:\/\/flexdrive.ge\/blogs\/1-article"/);
 });

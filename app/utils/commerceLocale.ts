@@ -9,6 +9,8 @@ export const commerceLocale = (path: string): HomeLocale | undefined => {
   return locale === "en" || locale === "ru" ? locale : undefined;
 };
 
+export const commerceSourcePath = (path: string) => commerceLocale(path) ? path.slice(3) : path;
+
 export const commerceLocalePath = (path: string, locale?: HomeLocale) => {
   if (!locale) return path;
   return path === "/" ? `/${locale}` : `/${locale}${path}`;

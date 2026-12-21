@@ -5,7 +5,7 @@ import { isVehicleDirectoryPath, vehicleLocalePath, vehicleSourcePath } from "~/
 import { isSupportPath, supportLocalePath, supportSourcePath } from "~/utils/supportLocale";
 import { accountLocalePath, accountSourcePath, isAccountPath } from "~/utils/accountLocale";
 import { GlobeAltIcon } from "@heroicons/vue/24/outline";
-import { commerceLocale, commerceLocalePath, isCommercePath } from "~/utils/commerceLocale";
+import { commerceLocalePath, commerceSourcePath, isCommercePath } from "~/utils/commerceLocale";
 import { catalogLocalePath, catalogSourcePath } from "~/utils/catalogLocale";
 import { homeHeroTranslations, type HeroPreviewLocale } from "~/utils/russianHeroPreview";
 
@@ -13,7 +13,8 @@ const props = defineProps<{ locale?: HeroPreviewLocale }>();
 const store = useGlobalStore();
 const route = useRoute();
 const previewAvailability = useState<{ path: string; locales: string[] } | null>("catalog-preview-availability", () => null);
-const sourcePath = computed(() => catalogSourcePath(route.path).replace(/\/+$/, "") || "/");
+const sourceCatalogPath = (path: string) => catalogSourcePath(path).replace(/\/+$/, "") || "/";
+const sourcePath = computed(() => sourceCatalogPath(route.path));
 const inVehicle = computed(() => isVehicleDirectoryPath(vehicleSourcePath(route.path))
   || Object.values(store.components || {}).some((component) => component.data.vehicle_model?.url === vehicleSourcePath(route.path)));
 const inBlog = computed(() => isBlogPath(route.path));
@@ -22,7 +23,9 @@ const inAccount = computed(() => isAccountPath(route.path));
 const inCommerce = computed(() => isCommercePath(route.path));
 const inCatalog = computed(() => /^\/catalog(?:\/|$)/.test(sourcePath.value));
 const catalogLocales = computed(() => sourcePath.value === "/catalog" ? ["en", "ru"] :
-  previewAvailability.value?.path === route.path ? previewAvailability.value.locales : []);
+  previewAvailability.value && sourceCatalogPath(previewAvailability.value.path) === sourcePath.value
+    ? previewAvailability.value.locales
+    : []);
 const control = ref<HTMLDetailsElement>();
 const config = useRuntimeConfig();
 const languages = [
@@ -47,29 +50,30 @@ const available = computed(() => {
   if (!/^\/(?:en\/?|ru\/?)?$/.test(route.path)) return [];
   return enabled.filter(({ code }) => code === "ka" || translations?.[code]);
 });
+const current = computed(() => props.locale ?? "ka");
 const languageTarget = (language: (typeof languages)[number]) => {
   const locale = language.code === "ka" ? undefined : language.code;
-  const query = route.query;
+  const query = { ...route.query };
+  let path: string = language.path;
+
   if (inBlog.value) {
-    const blogQuery = { ...query };
-    if (isBlogListPath(route.path)) delete blogQuery.page;
-    return { path: blogLocalePath(blogSourcePath(route.path), locale), query: blogQuery };
+    path = blogLocalePath(blogSourcePath(route.path), locale);
+    if (language.code !== current.value && isBlogListPath(route.path)) delete query.page;
+  } else if (inSupport.value) {
+    path = supportLocalePath(supportSourcePath(route.path), locale);
+  } else if (inAccount.value) {
+    path = accountLocalePath(accountSourcePath(route.path), locale);
+  } else if (inCommerce.value) {
+    path = commerceLocalePath(commerceSourcePath(route.path), locale);
+  } else if (inVehicle.value) {
+    path = vehicleLocalePath(vehicleSourcePath(route.path), locale);
+  } else if (inCatalog.value) {
+    path = catalogLocalePath(sourcePath.value, locale);
   }
-  if (inSupport.value) {
-    return { path: supportLocalePath(supportSourcePath(route.path), locale), query, hash: route.hash };
-  }
-  if (inAccount.value) {
-    return { path: accountLocalePath(accountSourcePath(route.path), locale), query };
-  }
-  if (inCommerce.value) {
-    const sourcePath = commerceLocale(route.path) ? route.path.slice(3) : route.path;
-    return { path: commerceLocalePath(sourcePath, locale), query };
-  }
-  if (inVehicle.value) return { path: vehicleLocalePath(vehicleSourcePath(route.path), locale), query, hash: route.hash };
-  if (inCatalog.value) return { path: catalogLocalePath(sourcePath.value, locale), query };
-  return language.path;
+
+  // Vue Router treats aliases with the same params, query and hash as duplicates.
+  return { path, query, hash: route.hash, force: language.code !== current.value };
 };
-const current = computed(() => props.locale ?? "ka");
 const close = () => { if (control.value) control.value.open = false; };
 const escape = () => {
   if (!control.value?.open) return;
@@ -103,7 +107,7 @@ watch(current, close);
         :key="language.code"
         :to="languageTarget(language)"
         :lang="language.code"
-        :aria-current="current === language.code ? 'page' : undefined"
+        :aria-current="current === language.code ? 'page' : 'false'"
         class="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-text-primary hover:bg-header-hover focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] aria-[current=page]:text-accent-primary"
         @click="close"
       >

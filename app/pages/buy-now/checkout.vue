@@ -39,6 +39,7 @@ type BreadcrumbItem = {
 };
 
 definePageMeta({
+  key: "buy-now-checkout",
   skipCmsLoader: true,
   alias: ["/en/buy-now/checkout", "/ru/buy-now/checkout"],
 });

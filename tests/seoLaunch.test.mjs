@@ -23,9 +23,9 @@ const policy = load("server/utils/seoPolicy.ts", { "../../app/utils/seoIndexing"
 const access = load("server/utils/storefrontAccess.ts", {
   "../../app/utils/storefrontPreview": load("app/utils/storefrontPreview.ts"),
 });
-let publicOpen, healthy, enabled, allowIndexing, sitemapHealthy, malformed, calls;
+let publicOpen, healthy, enabled, allowIndexing, storefrontLocales, sitemapHealthy, malformed, calls;
 let api, front, apiURL, frontURL;
-const config = () => ({ public: { allowIndexing, siteUrl: "https://flexdrive.ge" }, apiBaseUrl: apiURL });
+const config = () => ({ public: { allowIndexing, storefrontLocales, siteUrl: "https://flexdrive.ge" }, apiBaseUrl: apiURL });
 const listen = (server) => new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(`http://127.0.0.1:${server.address().port}`)));
 before(async () => {
   api = createServer((req, res) => {
@@ -37,11 +37,11 @@ before(async () => {
     } else if (req.url === "/api/pages/sitemap/") {
       res.statusCode = sitemapHealthy ? 200 : 503;
       res.end(JSON.stringify(malformed ? { unexpected: [] } : { entries: [
-        { loc: "/", lastmod: "2026-11-15T00:00:00Z" },
-        { loc: "/catalog/part-fd-01-0001", lastmod: "2026-11-14T13:00:00Z" },
+        { loc: "/", lastmod: "2026-11-15T00:00:00Z", locales: ["en", "ru"] },
+        { loc: "/catalog/part-fd-01-0001", lastmod: "2026-11-14T13:00:00Z", locales: ["en"] },
         { loc: "https://flexdrive.ge/catalog/part-fd-01-0001/" },
         { loc: "/catalog/category/bumper", lastmod: "invalid" },
-        { loc: "/business/finance" }, { loc: "/order-status" }, { loc: "/auth/google/callback" },
+        { loc: "/business/finance", locales: ["en", "ru"] }, { loc: "/order-status" }, { loc: "/auth/google/callback" },
         { loc: "/__preview" }, { loc: "/checkout/payment/success" },
         { loc: "/catalog?q=search" }, { loc: "/catalog?page=2" },
         { loc: "https://flexdrive.ge/catalog?make=toyota" },
@@ -58,6 +58,7 @@ before(async () => {
   }, globals).default;
   const sitemap = load("server/routes/sitemap.xml.ts", {
     "../../app/utils/seoIndexing": indexing, "../utils/seoPolicy": policy,
+    "../../app/utils/uiLocale": load("app/utils/uiLocale.ts"),
   }, { ...globals, $fetch }).default;
   const hooks = [];
   load("server/plugins/seo-indexing.ts", { "../utils/seoPolicy": policy }, {
@@ -75,7 +76,7 @@ before(async () => {
   front = createServer(h3.toNodeListener(app));
   frontURL = await listen(front);
 });
-beforeEach(() => { publicOpen = false; healthy = true; enabled = true; allowIndexing = true; sitemapHealthy = true; malformed = false; calls = []; });
+beforeEach(() => { publicOpen = false; healthy = true; enabled = true; allowIndexing = true; storefrontLocales = ""; sitemapHealthy = true; malformed = false; calls = []; });
 after(async () => { await Promise.all([api, front].map((s) => new Promise((resolve) => { s.closeAllConnections(); s.close(resolve); }))); });
 const visit = (path, { host = "flexdrive.ge", method = "GET", headers = {} } = {}) => new Promise((resolve, reject) => {
   const req = request(`${frontURL}${path}`, { method, headers: { host, ...headers }, signal: AbortSignal.timeout(5000) }, (res) => {
@@ -175,4 +176,30 @@ test("backend sitemap failures are errors instead of a successful fabricated emp
   assert.equal((await visit("/sitemap.xml")).status, 500);
   sitemapHealthy = true; malformed = true;
   assert.equal((await visit("/sitemap.xml")).status, 502);
+});
+
+test("localized public sitemap entries require both a published translation and an enabled language", async () => {
+  publicOpen = true;
+  storefrontLocales = "en,ru";
+  const response = await visit("/sitemap.xml");
+  assert.equal(response.status, 200);
+  for (const path of ["/", "/en", "/ru", "/catalog/part-fd-01-0001", "/en/catalog/part-fd-01-0001"]) {
+    assert.ok(response.body.includes(`<loc>https://flexdrive.ge${path}</loc>`), path);
+  }
+  for (const path of ["/ru/catalog/part-fd-01-0001", "/en/business/finance", "/ru/business/finance"]) {
+    assert.ok(!response.body.includes(`<loc>https://flexdrive.ge${path}</loc>`), path);
+  }
+});
+
+test("language alternates are reciprocal on indexable canonical URLs only", () => {
+  const site = "https://flexdrive.ge";
+  const source = "/catalog/category/lights";
+  const expected = ["ka", "en", "ru", "x-default"];
+  for (const locale of [undefined, "en", "ru"]) {
+    const canonical = indexing.localizedCanonical(site, source, locale);
+    assert.deepEqual(indexing.languageAlternateLinks(site, canonical, ["en", "ru"], ["en", "ru"])
+      .map(({ hreflang }) => hreflang), expected);
+  }
+  assert.deepEqual(indexing.languageAlternateLinks(site, "/en/catalog?page=2", ["en"], ["en"]), []);
+  assert.deepEqual(indexing.languageAlternateLinks(site, "/ru/checkout", ["ru"], ["ru"]), []);
 });

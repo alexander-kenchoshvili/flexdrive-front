@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { presentError, uiText } from "~/utils/uiLocale";
+import { enabledStorefrontLocales, presentError, uiText } from "~/utils/uiLocale";
 import { commerceLocalePath } from "~/utils/commerceLocale";
 import { catalogCopy } from "~/utils/catalogCopy";
 import { catalogLocale, catalogLocalePath } from "~/utils/catalogLocale";
@@ -23,6 +23,7 @@ import ProductImageLightbox from "~/components/catalog/ProductImageLightbox.vue"
 import WishlistToggleButton from "~/components/commerce/WishlistToggleButton.vue";
 import ProductCard from "~/components/SmartComponents/ProductCatalog/parts/ProductCard.vue";
 import { useSocialImage } from "~/composables/useSocialImage";
+import { languageAlternateLinks, localizedCanonical } from "~/utils/seoIndexing";
 import { useIndexingPolicy } from "~/composables/useIndexingPolicy";
 import { useCatalogApi } from "~/composables/catalog/useCatalogApi";
 import { useProductGalleryPreload } from "~/composables/catalog/useProductGalleryPreload";
@@ -118,15 +119,6 @@ const vinContext = computed<CatalogVinContext | undefined>(() => {
 });
 
 const normalizeUrl = (value: string) => value.replace(/\/+$/, "");
-const toAbsoluteUrl = (siteUrl: string, pathOrUrl: string) => {
-  if (!pathOrUrl) return "";
-  if (/^https?:\/\//i.test(pathOrUrl)) return pathOrUrl;
-
-  const normalizedSiteUrl = normalizeUrl(siteUrl);
-  const normalizedPath = pathOrUrl.startsWith("/") ? pathOrUrl : `/${pathOrUrl}`;
-  return `${normalizedSiteUrl}${normalizedPath}`;
-};
-
 const resolveStatusCode = (error: unknown): number | null => {
   const normalized = error as
     | { statusCode?: number; status?: number; response?: { status?: number } }
@@ -648,11 +640,11 @@ const productCanonicalPath = computed(
   () => product.value?.seo?.canonical || `/catalog/${slug.value}`,
 );
 const productCanonicalUrl = computed(() =>
-  toAbsoluteUrl(siteUrl.value, productCanonicalPath.value),
+  localizedCanonical(siteUrl.value, productCanonicalPath.value, locale.value),
 );
 const productSeoImage = useSocialImage(primarySeoImage, productSeoTitle);
 const { robots: productRobots } = useIndexingPolicy({
-  pageNoindex: computed(() => Boolean(locale.value || product.value?.seo?.noindex)),
+  pageNoindex: computed(() => Boolean(product.value?.seo?.noindex)),
 });
 const siteName = computed(
   () => settings.value?.site_name || String(config.public.siteName || "FlexDrive"),
@@ -687,7 +679,13 @@ const productSchema = computed(() => {
 
 useHead(() => ({
   htmlAttrs: { lang: locale.value ?? "ka" },
-  link: [{ rel: "canonical", href: productCanonicalUrl.value }],
+  link: [
+    { rel: "canonical", href: productCanonicalUrl.value },
+    ...(productRobots.value === "index, follow" ? languageAlternateLinks(
+      siteUrl.value, productCanonicalUrl.value, product.value?.available_locales ?? [],
+      enabledStorefrontLocales(config.public.storefrontLocales, import.meta.dev),
+    ) : []),
+  ],
   script: [
     ...(breadcrumbSchema.value
       ? [

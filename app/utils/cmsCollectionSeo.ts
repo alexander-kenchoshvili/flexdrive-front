@@ -2,7 +2,7 @@ import type { LocationQuery, LocationQueryValue } from "vue-router";
 import {
   getCatalogCategorySlugFromPath,
 } from "~/utils/routePaths";
-import { normalizeSeoPath } from "~/utils/seoIndexing";
+import { normalizeSeoPath, sourceSeoPath } from "~/utils/seoIndexing";
 
 type CmsCollectionSeoPolicy = {
   canonicalPath: string;
@@ -80,16 +80,17 @@ export const resolveCmsCollectionSeoPolicy = (
   vehicleModelCatalog = false,
 ): CmsCollectionSeoPolicy | null => {
   const normalizedPath = normalizeSeoPath(path);
+  const sourcePath = sourceSeoPath(normalizedPath);
   const normalizedQuery = normalizeQuery(query);
 
   if (
-    vehicleModelCatalog || normalizedPath === "/catalog" ||
+    vehicleModelCatalog || sourcePath === "/catalog" ||
     getCatalogCategorySlugFromPath(normalizedPath)
   ) {
     return resolveCollectionPolicy(normalizedPath, normalizedQuery);
   }
 
-  if (normalizedPath === "/blogs") {
+  if (sourcePath === "/blogs") {
     return resolveCollectionPolicy(normalizedPath, normalizedQuery);
   }
 

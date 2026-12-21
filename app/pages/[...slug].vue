@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { blogLocale, blogSourcePath } from "~/utils/blogLocale";
-import { vehicleCopy, vehicleLocale, vehicleSourcePath } from "~/utils/vehicleLocale";
-import { supportLocale, supportSourcePath } from "~/utils/supportLocale";
+import { hasBlogTranslation, isBlogPath } from "~/utils/blogLocale";
+import { isVehicleDirectoryPath, vehicleCopy, vehicleLocale } from "~/utils/vehicleLocale";
+import { isSupportPath, supportLocale } from "~/utils/supportLocale";
 import { accountLocale, accountSourcePath } from "~/utils/accountLocale";
 import { useSocialImage } from "~/composables/useSocialImage";
 import { storeToRefs } from "pinia";
 import { resolveCmsCollectionSeoPolicy } from "~/utils/cmsCollectionSeo";
 import { useIndexingPolicy } from "~/composables/useIndexingPolicy";
-import { catalogLocale, catalogSourcePath } from "~/utils/catalogLocale";
-import { uiLocaleFromPath, uiText } from "~/utils/uiLocale";
-import { isHeroPreview } from "~/utils/russianHeroPreview";
+import { enabledStorefrontLocales, uiLocaleFromPath, uiText } from "~/utils/uiLocale";
+import { homeHeroTranslations } from "~/utils/russianHeroPreview";
+import { getCatalogCategorySlugFromPath } from "~/utils/routePaths";
+import { languageAlternateLinks, localizedCanonical, normalizeSeoPath, sourceSeoPath } from "~/utils/seoIndexing";
 
 definePageMeta({
   key: false,
@@ -24,15 +25,6 @@ const config = useRuntimeConfig();
 
 const normalizeUrl = (value: string) => value.replace(/\/+$/, "");
 
-const toAbsoluteUrl = (siteUrl: string, pathOrUrl: string) => {
-  if (!pathOrUrl) return "";
-  if (/^https?:\/\//i.test(pathOrUrl)) return pathOrUrl;
-
-  const normalizedSiteUrl = normalizeUrl(siteUrl);
-  const normalizedPath = pathOrUrl.startsWith("/") ? pathOrUrl : `/${pathOrUrl}`;
-  return `${normalizedSiteUrl}${normalizedPath}`;
-};
-
 const siteUrl = computed(() =>
   normalizeUrl(String(config.public.siteUrl || "https://localhost:3000")),
 );
@@ -45,26 +37,37 @@ const isModelCatalog = computed(() => Object.values(globalStore.components || {}
 const collectionSeoPolicy = computed(() =>
   resolveCmsCollectionSeoPolicy(route.path || "/", route.query, isModelCatalog.value),
 );
-const canonicalPath = computed(
-  () => {
-    if (isHeroPreview(route.path)) return "/";
-    if (catalogLocale(route.path)) return catalogSourcePath(route.path);
-    if (supportLocale(route.path)) return supportSourcePath(route.path);
-    if (accountLocale(route.path)) return accountSourcePath(route.path);
-    if (blogLocale(route.path)) return blogSourcePath(route.path);
-    if (vehicleLocale(route.path)) return vehicleSourcePath(route.path);
-    if (hasCollectionQuery.value) {
-      return collectionSeoPolicy.value?.canonicalPath || route.path || "/";
-    }
-
-    return pageSeo.value?.canonical || route.path || "/";
-  },
-);
-const canonicalUrl = computed(() =>
-  toAbsoluteUrl(siteUrl.value, canonicalPath.value),
-);
+const locale = computed(() => uiLocaleFromPath(route.path));
+const sourcePath = computed(() => sourceSeoPath(normalizeSeoPath(route.path)));
+const isCategory = computed(() => Boolean(getCatalogCategorySlugFromPath(route.path)));
+const availableLocales = computed(() => {
+  const path = sourcePath.value;
+  const components = globalStore.components || {};
+  if (path === "/") return Object.keys(homeHeroTranslations(components) ?? {});
+  if (path === "/catalog" || path === "/blogs" || isSupportPath(path) || isVehicleDirectoryPath(path)) {
+    return ["en", "ru"];
+  }
+  const entries = Object.values(components);
+  if (isBlogPath(path)) {
+    const article = entries.find(({ conf }) => conf.componentName === "BlogInner");
+    return (["en", "ru"] as const).filter((language) => hasBlogTranslation(article?.data.home_translations?.[language]));
+  }
+  const model = entries.find(({ data }) => data.vehicle_model)?.data.vehicle_model;
+  return model ? (model.part ? Object.keys(model.localized_part_names ?? {}) : ["en", "ru"]) : [];
+});
+const canonicalPath = computed(() => {
+  if (accountLocale(route.path)) return accountSourcePath(route.path);
+  if (hasCollectionQuery.value) {
+    return collectionSeoPolicy.value?.canonicalPath || route.path || "/";
+  }
+  return pageSeo.value?.canonical || route.path || "/";
+});
+const canonicalUrl = computed(() => localizedCanonical(siteUrl.value, canonicalPath.value,
+  accountLocale(route.path) ? undefined : locale.value));
 const { robots: defaultRobots } = useIndexingPolicy({
-  pageNoindex: computed(() => isHeroPreview(route.path) || Boolean(catalogLocale(route.path)) || Boolean(supportLocale(route.path)) || Boolean(blogLocale(route.path)) || Boolean(vehicleLocale(route.path)) || Boolean(pageSeo.value?.noindex)),
+  pageNoindex: computed(() => Boolean(pageSeo.value?.noindex) || Boolean(
+    locale.value && !isCategory.value && !availableLocales.value.includes(locale.value),
+  )),
 });
 const robots = computed(() => {
   if (defaultRobots.value.startsWith("noindex")) {
@@ -74,7 +77,6 @@ const robots = computed(() => {
   return collectionSeoPolicy.value?.robots || defaultRobots.value;
 });
 
-const locale = computed(() => uiLocaleFromPath(route.path));
 const localizedSeo = computed(() => {
   const language = locale.value;
   if (!language) return undefined;
@@ -121,7 +123,13 @@ useSocialImage(articleSeoImage, seoTitle);
 
 useHead(() => ({
   htmlAttrs: { lang: locale.value ?? "ka" },
-  link: [{ rel: "canonical", href: canonicalUrl.value }],
+  link: [
+    { rel: "canonical", href: canonicalUrl.value },
+    ...(!isCategory.value && robots.value === "index, follow" ? languageAlternateLinks(
+      siteUrl.value, canonicalUrl.value, availableLocales.value,
+      enabledStorefrontLocales(config.public.storefrontLocales, import.meta.dev),
+    ) : []),
+  ],
 }));
 
 useSeoMeta({

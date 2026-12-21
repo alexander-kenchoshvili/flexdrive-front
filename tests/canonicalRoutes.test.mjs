@@ -172,3 +172,18 @@ test("both production language codes activate independently of the development b
   await c.middleware(route("/catalog"), route("/ru/delivery"));
   assert.deepEqual(c.calls.map(({ options }) => options.body), [{ slug: "login" }, { slug: "delivery" }, { slug: "catalog" }]);
 });
+
+test("localized filtered and paginated URLs use the Georgian indexing rules", () => {
+  const policy = execute("app/utils/cmsCollectionSeo.ts", {}, { "~/utils/seoIndexing": indexing, "~/utils/routePaths": paths });
+  for (const path of ["/catalog", "/catalog/category/lights", "/blogs", "/parts/subaru/forester/2010/headlight-0123456789ab"]) {
+    const model = path.startsWith("/parts");
+    for (const language of ["en", "ru"]) {
+      for (const query of [{}, { page: "2" }, { make: "subaru", year: "2010" }, { ordering: "price" }, { q: "search" }]) {
+        const source = policy.resolveCmsCollectionSeoPolicy(path, query, model);
+        assert.deepEqual(policy.resolveCmsCollectionSeoPolicy(`/${language}${path}`, query, model), {
+          ...source, canonicalPath: `/${language}${source.canonicalPath}`,
+        });
+      }
+    }
+  }
+});

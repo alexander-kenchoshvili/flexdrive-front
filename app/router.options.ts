@@ -1,4 +1,5 @@
 import type { RouterConfig } from "@nuxt/schema";
+import { commerceSourcePath, isCommercePath } from "~/utils/commerceLocale";
 import { waitForPageReady } from "~/utils/pageScrollCoordinator";
 
 const CATALOG_ROOT_PATH = "/catalog";
@@ -30,7 +31,10 @@ export default {
       });
     }
 
-    if (to.path === from.path) {
+    if (to.path === from.path || (
+      isCommercePath(to.path) && isCommercePath(from.path)
+      && commerceSourcePath(to.path) === commerceSourcePath(from.path)
+    )) {
       return false;
     }
 
