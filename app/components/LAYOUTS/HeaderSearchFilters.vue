@@ -104,7 +104,7 @@ const selectedOptions = computed(() => props.selectedCategories.map((value) => (
         :empty-text="copy.noCategories"
         multiple
         :inline-options="!embedded"
-        :disabled="categoriesPending"
+        :busy="categoriesPending"
         @update:selected-values="updateCategories"
       />
     </div>

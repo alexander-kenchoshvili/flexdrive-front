@@ -35,6 +35,7 @@ type BaseSelectProps = {
   id?: string;
   name?: string;
   disabled?: boolean;
+  busy?: boolean;
   error?: string;
   hint?: string;
   emptyText?: string;
@@ -57,6 +58,7 @@ const props = withDefaults(defineProps<BaseSelectProps>(), {
   id: "",
   name: "",
   disabled: false,
+  busy: false,
   error: "",
   hint: "",
   emptyText: "არჩევანი არ არის",
@@ -82,12 +84,13 @@ const searchInput = ref<HTMLInputElement | null>(null);
 const searchQuery = ref("");
 
 const selectId = computed(() => props.id || props.name || `select-${uid}`);
+const interactionDisabled = computed(() => props.disabled || props.busy);
 
 const showClear = computed(() => props.clearable && !props.multiple
   && props.modelValue !== null && props.modelValue !== undefined && props.modelValue !== "");
 
 const clearSelection = () => {
-  if (!showClear.value || props.disabled) return;
+  if (!showClear.value || interactionDisabled.value) return;
   searchQuery.value = "";
   emit("update:modelValue", "");
   // Keep keyboard focus on the stable control after its clear button disappears.
@@ -135,11 +138,14 @@ const rootStyle = computed(() => (attrs.style as any) ?? undefined);
 
 const controlClasses = computed(() => {
   const base =
-    "relative min-h-11 w-full rounded-lg border bg-surface py-3 pl-3 pr-10 text-left text-sm text-text-primary shadow-[0_1px_0_rgba(17,24,39,0.03)] transition-[border-color,background-color,box-shadow] duration-200 ease-out disabled:cursor-not-allowed disabled:bg-bg-muted disabled:text-text-muted disabled:opacity-80 focus:outline-none focus-visible:outline-none";
+    "relative min-h-11 w-full rounded-lg border bg-surface py-3 pl-3 pr-10 text-left text-sm text-text-primary shadow-[0_1px_0_rgba(17,24,39,0.03)] transition-[border-color,background-color,box-shadow] duration-200 ease-out focus:outline-none focus-visible:outline-none";
   const withError = "border-error focus-visible:border-error";
   const normal =
     "border-border-default hover:border-border-muted focus-visible:border-accent-primary";
-  return `${base} ${props.error ? withError : normal}`;
+  const appearance = props.disabled
+    ? "disabled:cursor-not-allowed disabled:bg-bg-muted disabled:text-text-muted disabled:opacity-80"
+    : props.busy ? "cursor-wait" : "";
+  return `${base} ${props.error ? withError : normal} ${appearance}`;
 });
 
 const optionsPanelClasses = computed(() =>
@@ -169,6 +175,7 @@ const optionLabelClasses = (selected: boolean) =>
   selected ? "block truncate font-semibold" : "block truncate font-normal";
 
 const updateValue = (value: string | number | Array<string | number>) => {
+  if (interactionDisabled.value) return;
   if (props.multiple && Array.isArray(value)) {
     emit("update:selectedValues", value);
     return;
@@ -179,7 +186,7 @@ const updateValue = (value: string | number | Array<string | number>) => {
 };
 
 const prepareSearch = () => {
-  if (!props.searchable || props.disabled) {
+  if (!props.searchable || interactionDisabled.value) {
     return;
   }
 
@@ -205,7 +212,7 @@ const handleSearchKeydown = (event: KeyboardEvent) => {
     <Listbox
       :model-value="multiple ? selectedValues : modelValue"
       :multiple="multiple"
-      :disabled="disabled"
+      :disabled="interactionDisabled"
       @update:model-value="updateValue"
     >
       <div class="relative">
@@ -222,6 +229,7 @@ const handleSearchKeydown = (event: KeyboardEvent) => {
             :id="selectId"
             :name="name || undefined"
             :class="controlClasses"
+            :aria-busy="busy || undefined"
             :style="showClear ? { paddingRight: '4.5rem' } : undefined"
             @click="prepareSearch"
             @keydown.enter="prepareSearch"
@@ -237,7 +245,7 @@ const handleSearchKeydown = (event: KeyboardEvent) => {
             v-if="showClear"
             type="button"
             class="absolute right-8 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded border-0 bg-transparent p-0 text-text-muted transition-colors hover:text-accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-primary disabled:cursor-not-allowed disabled:opacity-50 max-[767px]:h-5 max-[767px]:w-5"
-            :disabled="disabled"
+            :disabled="interactionDisabled"
             :aria-label="t(clearLabel)"
             :title="t(clearLabel)"
             @click.stop="clearSelection"

@@ -59,7 +59,7 @@ async function mountSearch(location, options = {}) {
   const globals = {
     ...vue, useRoute, useRouter,
     defineEmits: () => () => {}, defineProps: () => (options.props ?? {}),
-    withDefaults: (props, defaults) => ({ ...defaults, ...props }), defineExpose() {},
+    withDefaults: (props, defaults) => ({ ...defaults, ...props, get locale() { return props.locale ?? defaults.locale; } }), defineExpose() {},
     useEcommerceAnalytics: () => ({ trackSearch: (q) => trackedSearches.push(q), trackSearchSelection: (...args) => trackedSelections.push(args) }),
     navigateTo: (path) => router.push(path),
     useCookieConsent: () => ({ functionalityConsentGranted: vue.ref(false) }),
@@ -70,7 +70,7 @@ async function mountSearch(location, options = {}) {
   const app = renderer.createApp({
     setup() {
       search = new Function("require", "exports", ...Object.keys(globals),
-        `${outputText}\nreturn { compactMobileFilters, searchInToolbar, isMobileOpen, selectedVariant, updateYear, vinPending, vinMessage, isVinQuery, searchText, clearFilters, selectedMake, selectedModel, selectedYear, selectedCategories, updateMake, updateModel, models, years, vehiclePending, filterError, ensureFiltersLoaded, handleInputKeydown, submitSearch, goToSuggestion, openDesktopPanel, closeDesktopPanel, openMobileSheet, closeMobileSheet, dismissSuggestions, suggestions, suggestionsPending, suggestionsError, showSuggestionList, showNoResults, lastCompletedQuery };`,
+        `${outputText}\nreturn { compactMobileFilters, searchInToolbar, isMobileOpen, selectedVariant, updateYear, vinPending, vinMessage, isVinQuery, searchText, clearFilters, selectedMake, selectedModel, selectedYear, selectedCategories, updateMake, updateModel, models, years, vehiclePending, filterError, categoryOptions, categoriesPending, ensureFiltersLoaded, handleInputKeydown, submitSearch, goToSuggestion, openDesktopPanel, closeDesktopPanel, openMobileSheet, closeMobileSheet, dismissSuggestions, suggestions, suggestionsPending, suggestionsError, showSuggestionList, showNoResults, lastCompletedQuery };`,
       )((name) => mocks[name] ?? catalogLocaleModules[name] ?? require(name), {}, ...Object.values(globals));
       return () => null;
     },
@@ -919,4 +919,32 @@ test("compact checkout VIN uses the existing decoder once and opens the same fil
   await c.search.submitSearch();
   assert.equal(decodes, 1); assert.equal(c.router.currentRoute.value.path, "/catalog");
   assert.deepEqual(c.router.currentRoute.value.query, matchedVin.filters);
+});
+
+test("header keeps the previous category options until the new locale's options arrive", async (t) => {
+  const props = vue.reactive({ locale: "en" });
+  let finish;
+  const fetches = [];
+  const context = await mountSearch("/", {
+    props,
+    fetchCategories: async (_includeEmpty, locale) => {
+      fetches.push(locale);
+      if (locale === "en") return [{ slug: "lights", name: "Lights" }];
+      return new Promise((resolve) => { finish = resolve; });
+    },
+  });
+  t.after(() => context.app.unmount());
+  const { search } = context;
+  await search.ensureFiltersLoaded();
+  search.selectedCategories.value = ["lights"];
+  props.locale = "ru";
+  await flush();
+  assert.deepEqual(fetches, ["en", "ru"]);
+  assert.equal(search.categoriesPending.value, true);
+  assert.deepEqual(search.categoryOptions.value, [{ value: "lights", label: "Lights" }]);
+  finish([{ slug: "lights", name: "Освещение" }]);
+  await flush();
+  assert.deepEqual(search.categoryOptions.value, [{ value: "lights", label: "Освещение" }]);
+  assert.deepEqual(search.selectedCategories.value, ["lights"]);
+  assert.equal(search.categoriesPending.value, false);
 });

@@ -115,3 +115,20 @@ test("real clear control is a separate named non-submit button with reserved tex
     }
   }
 });
+
+test("a busy select blocks interaction and keeps the normal surface and text colors", async () => {
+  const component = execute(compileScript(descriptor, { id: "busy-select-test", inlineTemplate: true }).content, { ...vue }).default;
+  const render = (props) => renderToString(vue.createSSRApp({ render: () => vue.h(component, {
+    options, modelValue: "lights", ...props,
+  }) }));
+  const busy = await render({ busy: true });
+  assert.match(busy, /<button[^>]* aria-busy="true"/);
+  assert.match(busy, /<button[^>]*\bdisabled\b/);
+  assert.match(busy, /\bbg-surface\b/);
+  assert.doesNotMatch(busy, /disabled:bg-bg-muted|disabled:text-text-muted|disabled:opacity-80/);
+  assert.match(await render({ disabled: true }), /disabled:bg-bg-muted/);
+  const control = select({ modelValue: "lights", busy: true, clearable: true });
+  control.updateValue("mirrors");
+  control.clearSelection();
+  assert.deepEqual(control.emitted, []);
+});

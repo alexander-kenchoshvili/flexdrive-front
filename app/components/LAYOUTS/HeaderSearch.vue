@@ -209,9 +209,8 @@ const searchLocale = computed(() => props.locale === "ka" ? undefined : props.lo
 const filtersKey = computed(() => JSON.stringify([filterParams.value, searchLocale.value]));
 let categoryRequest = 0;
 watch(searchLocale, () => {
-  const refresh = categoriesLoaded.value || categoriesPending.value;
+  const refresh = categoriesLoaded.value || categoriesPending.value || categories.value.length > 0;
   categoryRequest += 1;
-  categories.value = [];
   categoriesPending.value = false;
   categoriesLoaded.value = false;
   if (refresh) void ensureCategoriesLoaded();
