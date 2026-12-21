@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { homeInterface, homeCountLabel } from "~/utils/homeCopy";
 import type { ContentItemData, SmartComponentData } from "~/types/page";
 import HowItWorksCardItem from "./parts/HowItWorksCardItem.vue";
 import HowItWorksStepItem from "./parts/HowItWorksStepItem.vue";
@@ -29,6 +30,8 @@ type FlowItem = {
 const props = defineProps<{
   data?: SmartComponentData;
 }>();
+const locale = computed(() => props.data?.displayLocale);
+const copy = computed(() => homeInterface[locale.value ?? "ka"]);
 
 const stepIconOrder: Record<FlowKey, HowItWorksStepIcon[]> = {
   guest: ["search", "cart", "details", "confirm"],
@@ -68,16 +71,16 @@ const byOrder = (a: FlowItem, b: FlowItem) =>
 const sectionTitle = computed(
   () =>
     sanitizeText(props.data?.title) ||
-    "აირჩიე გზა შეკვეთამდე Flex[[Drive]]-ზე",
+    copy.value.howTitle,
 );
 const sectionSubtitle = computed(() => sanitizeText(props.data?.subtitle));
 
 const titleParts = computed(() => splitAutoMateTitleParts(sectionTitle.value));
 
-const tabs = [
-  { key: "guest" as FlowKey, label: "სტუმარი" },
-  { key: "registered" as FlowKey, label: "რეგისტრირებული" },
-];
+const tabs = computed(() => [
+  { key: "guest" as FlowKey, label: copy.value.guest },
+  { key: "registered" as FlowKey, label: copy.value.registered },
+]);
 const activeFlow = ref<FlowKey>("guest");
 
 const steps = computed(() =>
@@ -109,7 +112,7 @@ const mappedCards = computed(() =>
 );
 
 const activeTabLabel = computed(
-  () => tabs.find((tab) => tab.key === activeFlow.value)?.label || "",
+  () => tabs.value.find((tab) => tab.key === activeFlow.value)?.label || "",
 );
 </script>
 
@@ -148,7 +151,7 @@ const activeTabLabel = computed(
           <div
             class="grid w-full gap-2 rounded-md border border-border-default bg-surface p-1.5 shadow-[0_18px_48px_-40px_var(--shadow-color)] sm:grid-cols-2 lg:max-w-[520px]"
             role="tablist"
-            aria-label="შეკვეთის გზა"
+            :aria-label="copy.orderFlow"
           >
             <button
               v-for="(tab, tabIndex) in tabs"
@@ -200,7 +203,7 @@ const activeTabLabel = computed(
                 v-if="mappedSteps.length"
                 class="rounded-full border border-border-default bg-surface px-3 py-1 text-xs font-bold text-text-secondary"
               >
-                {{ mappedSteps.length }} {{ activeFlow === 'registered' ? 'უპირატესობა' : 'ნაბიჯი' }}
+                {{ mappedSteps.length }} {{ homeCountLabel(locale, mappedSteps.length, activeFlow === "registered" ? "benefit" : "step") }}
               </span>
             </div>
 
@@ -209,6 +212,7 @@ const activeTabLabel = computed(
               class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4"
             >
               <HowItWorksStepItem
+                :locale="locale"
                 v-for="(step, index) in mappedSteps"
                 :key="`${activeFlow}-step-${step.id}`"
                 :item="step"
@@ -220,7 +224,7 @@ const activeTabLabel = computed(
               v-else
               class="rounded-md border border-dashed border-border-default bg-surface p-6 text-center text-sm text-text-muted"
             >
-              ნაბიჯები დროებით არ არის დამატებული.
+              {{ copy.noSteps }}
             </div>
           </div>
 
@@ -232,6 +236,7 @@ const activeTabLabel = computed(
             ]"
           >
             <HowItWorksCardItem
+              :locale="locale"
               v-for="card in mappedCards"
               :key="`${activeFlow}-card-${card.id}`"
               :item="card"

@@ -1,4 +1,11 @@
 <script setup lang="ts">
+import { accountText } from "~/utils/accountCopy";
+import { accountLocale, accountLocalePath } from "~/utils/accountLocale";
+const route = useRoute();
+const locale = computed(() => accountLocale(route.path));
+const localPath = (path: string) => accountLocalePath(path, locale.value);
+const t = (value: string) => accountText(locale.value, value);
+useHead(() => ({ htmlAttrs: { lang: locale.value ?? "ka" } }));
 import { translateAuthError } from "~/utils/authErrors";
 import { ExclamationTriangleIcon } from "@heroicons/vue/24/outline";
 import { toTypedSchema } from "@vee-validate/zod";
@@ -20,6 +27,7 @@ type AccountFieldErrors = Partial<
 >;
 
 definePageMeta({
+  alias: ["/en/profile", "/ru/profile"],
   skipCmsLoader: true,
   middleware: "auth-required",
 });
@@ -304,7 +312,7 @@ const submitProfileForm = handleSubmit(async (submittedValues) => {
       ...(submittedValues.email.trim() !== profile.value?.email
         ? { current_password: currentPassword.value }
         : {}),
-    });
+    }, { locale: locale.value });
 
     profileData.value = updatedProfile;
 
@@ -325,7 +333,7 @@ const submitProfileForm = handleSubmit(async (submittedValues) => {
     if (!Object.keys(nextFieldErrors).length) {
       formError.value = normalizeApiErrorMessage(
         submitError,
-        "პროფილის განახლება ვერ მოხერხდა. გთხოვ სცადო ხელახლა.",
+        t("პროფილის განახლება ვერ მოხერხდა. გთხოვ სცადო ხელახლა."),
       );
     }
   } finally {
@@ -348,7 +356,7 @@ const deleteAccount = async () => {
   } catch (deleteAccountError) {
     deleteError.value = normalizeApiErrorMessage(
       deleteAccountError,
-      "ანგარიშის გაუქმება ვერ მოხერხდა. გთხოვ სცადო ხელახლა.",
+      t("ანგარიშის გაუქმება ვერ მოხერხდა. გთხოვ სცადო ხელახლა."),
     );
   } finally {
     deletePending.value = false;
@@ -356,19 +364,19 @@ const deleteAccount = async () => {
 };
 
 useNoindexPage({
-  title: "პროფილი",
+  title: t("პროფილი"),
   description:
-    "მართე პირადი ინფორმაცია და ძირითადი მიწოდების მისამართი FlexDrive-ის პროფილის გვერდიდან.",
+    t("მართე პირადი ინფორმაცია და ძირითადი მიწოდების მისამართი FlexDrive-ის პროფილის გვერდიდან."),
 });
 </script>
 
 <template>
-  <ProfileShell
+  <ProfileShell :locale="locale"
     active-section="info"
-    title="ანგარიშის ინფორმაცია"
-    eyebrow="ანგარიში"
+    :title="t('ანგარიშის ინფორმაცია')"
+    :eyebrow="t('ანგარიში')"
     compact-mobile
-    subtitle="აქ შეგიძლია შეცვალო პირადი და ძირითადი მიწოდების ინფორმაცია."
+    :subtitle="t('აქ შეგიძლია შეცვალო პირადი და ძირითადი მიწოდების ინფორმაცია.')"
   >
     <ProfileInfoSkeleton v-if="isInitialLoading" />
 
@@ -377,17 +385,17 @@ useNoindexPage({
       class="rounded-[24px] border border-error/30 bg-surface p-4 text-sm text-text-secondary shadow-[0_24px_60px_-38px_var(--shadow-color)] sm:rounded-[28px] sm:p-6"
     >
       <p class="text-base font-semibold text-text-primary">
-        პროფილის მონაცემების ჩატვირთვა ვერ მოხერხდა.
+        {{ t("პროფილის მონაცემების ჩატვირთვა ვერ მოხერხდა.") }}
       </p>
       <p class="mt-2">
-        გთხოვ სცადო თავიდან ან მოგვიანებით დაბრუნდე ამ გვერდზე.
+        {{ t("გთხოვ სცადო თავიდან ან მოგვიანებით დაბრუნდე ამ გვერდზე.") }}
       </p>
       <div class="mt-4 flex flex-col gap-3 sm:flex-row">
         <BaseButton type="button" variant="primary" @click="retryLoad">
-          თავიდან ცდა
+          {{ t("თავიდან ცდა") }}
         </BaseButton>
-        <BaseButton as="nuxt-link" to="/" variant="secondary">
-          მთავარზე დაბრუნება
+        <BaseButton as="nuxt-link" :to="localPath('/')" variant="secondary">
+          {{ t("მთავარზე დაბრუნება") }}
         </BaseButton>
       </div>
     </section>
@@ -397,10 +405,10 @@ useNoindexPage({
         v-if="profile?.pending_email"
         class="mb-4 rounded-[18px] border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-text-secondary"
       >
-        ელფოსტის ცვლილება ელოდება დადასტურებას: {{ profile.pending_email }}
+        {{ t("ელფოსტის ცვლილება ელოდება დადასტურებას:") }} {{ profile.pending_email }}
       </p>
 
-      <ProfileInfoSection v-if="!isEditing" :profile="resolvedProfile">
+      <ProfileInfoSection :locale="locale" v-if="!isEditing" :profile="resolvedProfile">
         <template #action>
           <BaseButton
             type="button"
@@ -408,7 +416,7 @@ useNoindexPage({
             class="px-4 py-2.5 sm:px-5 sm:py-3"
             @click="openEditMode"
           >
-            რედაქტირება
+            {{ t("რედაქტირება") }}
           </BaseButton>
         </template>
       </ProfileInfoSection>
@@ -424,18 +432,17 @@ useNoindexPage({
             <p
               class="text-xs font-semibold uppercase tracking-[0.14em] text-accent-primary"
             >
-              ანგარიშის ინფორმაცია
+              {{ t("ანგარიშის ინფორმაცია") }}
             </p>
             <h2
               class="title-under-xs mt-2 text-[24px] font-extrabold leading-tight text-text-primary sm:text-[28px]"
             >
-              მონაცემების რედაქტირება
+              {{ t("მონაცემების რედაქტირება") }}
             </h2>
             <p
               class="subtitle-under-xs mt-2 text-sm leading-6 text-text-secondary sm:mt-3 sm:leading-7"
             >
-              შეცვალე ის მონაცემები, რომლებიც პროფილში და მიწოდების დეტალებში
-              უნდა გამოჩნდეს.
+              {{ t("შეცვალე ის მონაცემები, რომლებიც პროფილში და მიწოდების დეტალებში უნდა გამოჩნდეს.") }}
             </p>
           </div>
 
@@ -445,7 +452,7 @@ useNoindexPage({
           v-if="formError"
           class="mt-4 rounded-[18px] border border-error/30 bg-error/10 px-3 py-2.5 text-sm text-error sm:mt-6 sm:rounded-[20px] sm:px-4 sm:py-3"
         >
-          {{ formError }}
+          {{ t(formError ?? "") }}
         </div>
 
         <form
@@ -457,63 +464,63 @@ useNoindexPage({
             <BaseInput
               v-model="firstName"
               v-bind="firstNameAttrs"
-              label="სახელი *"
+              :label="t('სახელი *')"
               autocomplete="given-name"
-              placeholder="შეიყვანე სახელი"
-              :error="errors.first_name"
+              :placeholder="t('შეიყვანე სახელი')"
+              :error="errors.first_name ? t(errors.first_name) : undefined"
               :disabled="savePending"
             />
 
             <BaseInput
               v-if="email.trim() !== profile?.email"
               v-model="currentPassword"
-              label="მიმდინარე პაროლი"
+              :label="t('მიმდინარე პაროლი')"
               type="password"
               autocomplete="current-password"
-              placeholder="დაადასტურე ელფოსტის ცვლილება"
-              :error="errors.current_password"
+              :placeholder="t('დაადასტურე ელფოსტის ცვლილება')"
+              :error="errors.current_password ? t(errors.current_password) : undefined"
               :disabled="savePending"
             />
 
             <BaseInput
               v-model="lastName"
               v-bind="lastNameAttrs"
-              label="გვარი *"
+              :label="t('გვარი *')"
               autocomplete="family-name"
-              placeholder="შეიყვანე გვარი"
-              :error="errors.last_name"
+              :placeholder="t('შეიყვანე გვარი')"
+              :error="errors.last_name ? t(errors.last_name) : undefined"
               :disabled="savePending"
             />
 
             <BaseInput
               v-model="email"
               v-bind="emailAttrs"
-              label="ელფოსტა *"
+              :label="t('ელფოსტა *')"
               type="email"
               autocomplete="email"
               placeholder="name@example.com"
-              :error="errors.email"
+              :error="errors.email ? t(errors.email) : undefined"
               :disabled="savePending"
             />
 
             <BaseInput
               v-model="phone"
               v-bind="phoneAttrs"
-              label="ტელეფონი *"
+              :label="t('ტელეფონი *')"
               type="tel"
               autocomplete="tel"
-              placeholder="შეიყვანე ნომერი"
-              :error="errors.phone"
+              :placeholder="t('შეიყვანე ნომერი')"
+              :error="errors.phone ? t(errors.phone) : undefined"
               :disabled="savePending"
             />
 
             <BaseInput
               v-model="city"
               v-bind="cityAttrs"
-              label="ქალაქი *"
+              :label="t('ქალაქი *')"
               autocomplete="address-level2"
-              placeholder="მაგალითად: თბილისი"
-              :error="errors.city"
+              :placeholder="t('მაგალითად: თბილისი')"
+              :error="errors.city ? t(errors.city) : undefined"
               :disabled="savePending"
             />
 
@@ -521,10 +528,10 @@ useNoindexPage({
               v-model="addressLine"
               v-bind="addressLineAttrs"
               class="md:col-span-2"
-              label="მისამართი *"
+              :label="t('მისამართი *')"
               autocomplete="street-address"
-              placeholder="ქუჩა, ნომერი, ბინა"
-              :error="errors.address_line"
+              :placeholder="t('ქუჩა, ნომერი, ბინა')"
+              :error="errors.address_line ? t(errors.address_line) : undefined"
               :disabled="savePending"
             />
           </div>
@@ -537,7 +544,7 @@ useNoindexPage({
               :disabled="savePending"
               @click="closeEditMode"
             >
-              ცვლილებების გაუქმება
+              {{ t("ცვლილებების გაუქმება") }}
             </BaseButton>
             <BaseButton
               type="submit"
@@ -546,7 +553,7 @@ useNoindexPage({
               :loading="savePending"
               :disabled="savePending"
             >
-              შენახვა
+              {{ t("შენახვა") }}
             </BaseButton>
           </div>
         </form>
@@ -562,18 +569,17 @@ useNoindexPage({
             <p
               class="text-xs font-semibold uppercase tracking-[0.14em] text-error"
             >
-              საფრთხის ზონა
+              {{ t("საფრთხის ზონა") }}
             </p>
             <h2
               class="title-under-xs mt-2 text-[24px] font-extrabold leading-tight text-text-primary sm:text-[28px]"
             >
-              ანგარიშის გაუქმება
+              {{ t("ანგარიშის გაუქმება") }}
             </h2>
             <p
               class="subtitle-under-xs mt-2 text-sm leading-6 text-text-secondary sm:mt-3 sm:leading-7"
             >
-              თუ პროფილი აღარ გჭირდება, შეგიძლია სრულად გააუქმო ანგარიში. ეს
-              მოქმედება შეუქცევადია.
+              {{ t("თუ პროფილი აღარ გჭირდება, შეგიძლია სრულად გააუქმო ანგარიში. ეს მოქმედება შეუქცევადია.") }}
             </p>
           </div>
 
@@ -583,7 +589,7 @@ useNoindexPage({
             class="px-4 py-2.5 sm:px-5 sm:py-3"
             @click="openDeleteModal"
           >
-            ანგარიშის გაუქმება
+            {{ t("ანგარიშის გაუქმება") }}
           </BaseButton>
         </div>
 
@@ -597,8 +603,7 @@ useNoindexPage({
           </span>
 
           <p>
-            ანგარიშის გაუქმების შემდეგ პროფილი, შენახული მონაცემები და პირადი
-            სივრცე აღარ იქნება ხელმისაწვდომი.
+            {{ t("ანგარიშის გაუქმების შემდეგ პროფილი, შენახული მონაცემები და პირადი სივრცე აღარ იქნება ხელმისაწვდომი.") }}
           </p>
         </div>
       </section>
@@ -607,7 +612,7 @@ useNoindexPage({
 
   <BaseModal
     :show="isDeleteModalOpen"
-    title="ანგარიშის გაუქმება"
+    :title="t('ანგარიშის გაუქმება')"
     @close="closeDeleteModal"
   >
     <div class="flex flex-col gap-4">
@@ -622,10 +627,10 @@ useNoindexPage({
 
         <div>
           <p class="text-sm font-semibold text-text-primary">
-            დარწმუნებული ხარ, რომ ანგარიშის გაუქმება გინდა?
+            {{ t("დარწმუნებული ხარ, რომ ანგარიშის გაუქმება გინდა?") }}
           </p>
           <p class="mt-2 text-sm leading-7 text-text-secondary">
-            ეს მოქმედება შეუქცევადია და პროფილის მონაცემებს ვეღარ აღადგენ.
+            {{ t("ეს მოქმედება შეუქცევადია და პროფილის მონაცემებს ვეღარ აღადგენ.") }}
           </p>
         </div>
       </div>
@@ -634,15 +639,15 @@ useNoindexPage({
         v-if="deleteError"
         class="rounded-[18px] border border-error/20 bg-error/5 px-4 py-3 text-sm text-error"
       >
-        {{ deleteError }}
+        {{ t(deleteError ?? "") }}
       </p>
 
       <BaseInput
         v-model="deletePassword"
-        label="მიმდინარე პაროლი"
+        :label="t('მიმდინარე პაროლი')"
         type="password"
         autocomplete="current-password"
-        placeholder="შეიყვანე პაროლი"
+        :placeholder="t('შეიყვანე პაროლი')"
         :disabled="deletePending"
       />
     </div>
@@ -655,7 +660,7 @@ useNoindexPage({
         :disabled="deletePending"
         @click="closeDeleteModal"
       >
-        დაბრუნება
+        {{ t("დაბრუნება") }}
       </BaseButton>
       <BaseButton
         type="button"
@@ -665,7 +670,7 @@ useNoindexPage({
         :disabled="deletePending"
         @click="deleteAccount"
       >
-        ანგარიშის გაუქმება
+        {{ t("ანგარიშის გაუქმება") }}
       </BaseButton>
     </template>
   </BaseModal>

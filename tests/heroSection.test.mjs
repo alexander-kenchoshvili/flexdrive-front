@@ -1,3 +1,4 @@
+import { catalogLocaleModules } from "./helpers/catalogLocale.mjs";
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
@@ -13,14 +14,15 @@ const swiperModules=await import('swiper/modules');
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const execute=(source,mocks={},globals=vue)=>new Function('require','exports',...Object.keys(globals),
   ts.transpileModule(source.replaceAll('import.meta.dev','false'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText+';return exports;')(
-    name=>mocks[name]??require(name),{},...Object.values(globals));
+    name=>mocks[name]??catalogLocaleModules[name]??require(name),{},...Object.values(globals));
 const heroUtils=execute(read('app/utils/hero.ts'));
+const russianPreview=execute(read('app/utils/russianHeroPreview.ts'));
 function component(name,mocks={}){
   const {descriptor}=parse(read('app/components/SmartComponents/HeroSection/'+name+'.vue'));
   return execute(compileScript(descriptor,{id:name,inlineTemplate:true}).content,{
     '~/composables/helpers':{sanitizeText:v=>v?.trim()||''},
-    '~/utils/hero':heroUtils,'swiper/vue':swiper,'swiper/modules':swiperModules,'swiper/css':{},...mocks,
-  }).default;
+    '~/utils/hero':heroUtils,'~/utils/russianHeroPreview':russianPreview,'swiper/vue':swiper,'swiper/modules':swiperModules,'swiper/css':{},...mocks,
+  }, {...vue, useRoute: () => ({ path: '/' })}).default;
 }
 const legacy=component('HeroLegacySlide');
 const catalog=component('HeroCatalogSlide');
@@ -51,6 +53,25 @@ test('two real Swiper slides render on the server with one H1 and existing finan
   assert.doesNotMatch(html,/წინა ბანერი|შემდეგი ბანერი|ავტომატური ცვლის/);
   assert.match(html,/aria-hidden="true"/);assert.match(html,/ inert/);
 });
+test('Russian preview renders both existing slides with Russian copy and catalog links in Russian', async () => {
+  const preview = component('HeroSection', {
+    './HeroLegacySlide.vue': {default: legacy},
+    './HeroCatalogSlide.vue': {default: catalog},
+    '~/utils/russianHeroPreview': {...russianPreview, heroPreviewLocale: () => 'ru'},
+  });
+  const copy = {title:'Интернет-магазин автозапчастей', subtitle:'Поиск по автомобилю', buttonText:'Все товары'};
+  const second = {title:'Подберите запчасть для своего автомобиля', subtitle:'Поиск по марке', buttonText:'Найти запчасть'};
+  const html = await render(preview, {data: {...data, translations:{ru:copy}, slides:[{...slide, translations:{ru:second}}]}});
+  assert.match(html, /lang="ru"/);
+  assert.match(html, /Интернет-магазин автозапчастей/);
+  assert.match(html, /Подберите запчасть для своего автомобиля/);
+  assert.match(html, /Выберите баннер/);
+  assert.match(html, /href="\/ru\/catalog"/);
+  assert.match(html, /old-desktop\.webp/);
+  assert.match(html, /new-desktop\.webp/);
+  assert.doesNotMatch(html, /[ა-ჰ]/u);
+});
+
 test('hero CTA keeps internal paths and rejects external and malformed destinations',()=>{
   for(const url of ['/catalog','/catalog?category=lights','/installments']) assert.equal(heroUtils.heroDestination(url),url);
   for(const url of [null,'','//evil.test','/%2Fevil.test','/%5cevil','https://evil.test','javascript:alert(1)','/%zz','/\nevil']) assert.equal(heroUtils.heroDestination(url),'/catalog');

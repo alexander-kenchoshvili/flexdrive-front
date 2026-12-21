@@ -1,3 +1,4 @@
+import { catalogLocaleModules } from "./helpers/catalogLocale.mjs";
 import assert from "node:assert/strict";
 import { socialImageRuntime, socialImages } from "./helpers/socialImage.mjs";
 import { readFileSync } from "node:fs";
@@ -14,18 +15,18 @@ const ts = require("typescript");
 const { parse } = require("@vue/compiler-sfc");
 const { createError } = require("h3");
 const source = (path) => readFileSync(resolve(root, path), "utf8");
-const compiled = (code) => ts.transpileModule(code.replaceAll("import.meta.client", "false"), {
+const compiled = (code) => ts.transpileModule(code.replaceAll("import.meta.dev", "false").replaceAll("import.meta.client", "false"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const loader = (mocks) => (name) => mocks[name] ?? (name.endsWith(".vue") || name.endsWith(".css") ? {} : require(name));
+const loader = (mocks) => (name) => mocks[name] ?? catalogLocaleModules[name] ?? (name.endsWith(".vue") || name.endsWith(".css") ? {} : require(name));
 function execute(path, globals = {}, mocks = {}) {
-  return new Function("require", "exports", ...Object.keys(globals), `${compiled(source(path))}\nreturn exports;`)(loader(mocks), {}, ...Object.values(globals));
+  return new Function("require", "exports", "useState", ...Object.keys(globals), `${compiled(source(path))}\nreturn exports;`)(loader(mocks), {}, (_key, initial) => vue.ref(initial()), ...Object.values(globals));
 }
 async function setup(path, globals, mocks, suffix = "", truncate = null) {
   let code = parse(source(path)).descriptor.scriptSetup.content;
   if (truncate) code = code.split(truncate)[0];
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  return new AsyncFunction("require", "exports", ...Object.keys(globals), `${compiled(code)}\n${suffix}`)(loader(mocks), {}, ...Object.values(globals));
+  return new AsyncFunction("require", "exports", "useState", ...Object.keys(globals), `${compiled(code)}\n${suffix}`)(loader(mocks), {}, (_key, initial) => vue.ref(initial()), ...Object.values(globals));
 }
 const publicErrors = execute("app/utils/publicPageError.ts", {}, { "~/utils/httpError": execute("app/utils/httpError.ts") });
 const schemaImages = execute("app/utils/productSchemaImage.ts");

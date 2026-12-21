@@ -5,6 +5,7 @@ import { apiFetch } from "~/composables/apiFetch";
 export interface MenuItem {
   id: number;
   name: string;
+  localized_names?: Partial<Record<"ru" | "en", string>>;
   slug: string;
   url: string | null;
   final_url: string;

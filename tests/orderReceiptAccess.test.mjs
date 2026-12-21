@@ -1,3 +1,4 @@
+import { catalogLocaleModules } from "./helpers/catalogLocale.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -69,7 +70,7 @@ async function mount(t, { serverAccess, storedToken = "", user = null, paymentSt
       readReceiptAccessToken: () => storedToken,
       downloadReceipt: async (value) => { downloads.push(value); if (downloadError) throw new Error("test failure"); },
     }) };
-    return require(name);
+    return catalogLocaleModules[name] ?? require(name);
   }, exports, ...Object.values(globals));
   let vm;
   const container = { children: [] };
@@ -127,16 +128,17 @@ test("download failure is visible and keeps the receipt available for retry", as
   assert.equal(current.downloads.length, 2);
 });
 
-function paymentPage(client, events, result = "paid") {
+function paymentPage(client, events, result = "paid", { storefrontLocales = "", returnTo } = {}) {
   const src = readFileSync(new URL("../app/components/commerce/CardPaymentResultPage.vue", import.meta.url), "utf8");
   const compiled = ts.transpileModule(compileScript(parse(src).descriptor, {
     id: "bank-return-receipt-test", inlineTemplate: true,
-  }).content.replaceAll("import.meta.client", String(client)), {
+  }).content.replaceAll("import.meta.client", String(client)).replaceAll("import.meta.dev", "false"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const globals = { ...vue,
-    useRoute: () => ({ query: { payment_token: token } }),
-    useNoindexPage: () => {},
+    useRoute: () => ({ path: "/checkout/payment/success", query: { payment_token: token } }),
+    useRuntimeConfig: () => ({ public: { storefrontLocales } }),
+    useNoindexPage: () => {}, useHead: () => {},
     document: { visibilityState: "visible", addEventListener() {}, removeEventListener() {} },
     navigateTo: async (path) => events.push(["navigate", path]),
     setTimeout: (callback, delay) => {
@@ -157,10 +159,10 @@ function paymentPage(client, events, result = "paid") {
     }) };
     if (name.includes("useOrderReceipt")) return { useOrderReceipt: () => ({ storeReceiptAccess: () => events.push(["access"]) }) };
     if (name.includes("useCardPaymentFlow")) return { useCardPaymentFlow: () => ({
-      clearReturnContext() {}, readReturnContext: () => null, redirectToProvider() {},
+      clearReturnContext() {}, readReturnContext: () => returnTo ? { returnTo } : null, redirectToProvider() {},
     }) };
     if (name.includes("checkoutDraft")) return { clearCheckoutDraft() {} };
-    return require(name);
+    return catalogLocaleModules[name] ?? require(name);
   }, exports, ...Object.values(globals));
   return exports.default;
 }
@@ -179,6 +181,20 @@ test("mounted bank-return page obtains receipt access before navigating, exactly
   await new Promise((done) => setImmediate(done));
   assert.deepEqual(events, [["status"], ["access"], ["navigate", `/checkout/success/${token}`]]);
   app.unmount();
+});
+
+test("bank return redirects to the checkout language only when enabled in production", async () => {
+  for (const [storefrontLocales, expected] of [
+    ["en", [["navigate", { path: "/en/checkout/payment/success", query: { payment_token: token } }]]],
+    ["ru", [["status"], ["access"], ["navigate", `/checkout/success/${token}`]]],
+  ]) {
+    const events = [];
+    const app = renderer.createApp(paymentPage(true, events, "paid", { storefrontLocales, returnTo: "/en/checkout" }), { hint: "success" });
+    app.mount({ children: [] });
+    await new Promise((done) => setImmediate(done));
+    assert.deepEqual(events, expected);
+    app.unmount();
+  }
 });
 
 test("pending bank return still schedules polling and never redirects to a paid order", async () => {

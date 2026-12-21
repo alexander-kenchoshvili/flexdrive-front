@@ -21,17 +21,18 @@ export const normalizeAuthRedirect = (
 
 export const buildLoginRedirectLocation = (
   fullPath?: string | null,
+  loginPath = "/login",
 ): RouteLocationRaw => {
   if (
     !fullPath ||
     !fullPath.startsWith("/") ||
     AUTH_PUBLIC_PREFIXES.some((prefix) => fullPath.startsWith(prefix))
   ) {
-    return { path: "/login" };
+    return { path: loginPath };
   }
 
   return {
-    path: "/login",
+    path: loginPath,
     query: { redirect: fullPath },
   };
 };

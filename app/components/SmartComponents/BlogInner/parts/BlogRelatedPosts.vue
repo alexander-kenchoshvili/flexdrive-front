@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { homeInterface, type HomeLocale } from "~/utils/homeCopy";
+import { blogDate, blogLocalePath, blogText } from "~/utils/blogLocale";
 import { ClockIcon } from "@heroicons/vue/24/outline";
 import BasePicture from "~/components/common/BasePicture.vue";
 import { formatGeorgianDate } from "~/composables/formatGeorgianDate";
@@ -7,10 +9,13 @@ import { getSingleViewUrl } from "~/composables/getSingleViewUrl";
 import type { ContentItemData, ImageAsset } from "~/types/page";
 
 const props = defineProps<{
+  locale?: HomeLocale;
   posts: ContentItemData[];
 }>();
+const t = (value: string) => blogText(props.locale, value);
 
-const getPostUrl = (post: ContentItemData) => getSingleViewUrl(post);
+
+const getPostUrl = (post: ContentItemData) => blogLocalePath(getSingleViewUrl(post), props.locale);
 
 const getPostImage = (post: ContentItemData): ImageAsset | null => {
   const teaserImage = post.blog_meta?.teaser_image;
@@ -28,7 +33,7 @@ const getPostImage = (post: ContentItemData): ImageAsset | null => {
 const getReadTimeLabel = (post: ContentItemData) => {
   const value = post.blog_meta?.read_time_minutes;
   if (typeof value !== "number" || value <= 0) return "";
-  return `${value} წუთი`;
+  return `${value} ${homeInterface[props.locale ?? "ka"].minutes}`;
 };
 </script>
 
@@ -37,7 +42,7 @@ const getReadTimeLabel = (post: ContentItemData) => {
     class="rounded-lg border border-border-default bg-surface p-3 shadow-[0_16px_36px_-34px_var(--shadow-color)] sm:p-4"
   >
     <h2 class="text-[18px] font-extrabold leading-7 text-text-primary">
-      მსგავსი სტატიები
+      {{ t("მსგავსი სტატიები") }}
     </h2>
 
     <div class="mt-3 space-y-2.5">
@@ -55,7 +60,7 @@ const getReadTimeLabel = (post: ContentItemData) => {
           <BasePicture
             v-if="getPostImage(post)"
             :data="getPostImage(post)"
-            :alt="sanitizeText(post.title)"
+            :alt="sanitizeText(locale ? post.home_translations?.[locale]?.title ?? post.title : post.title)"
             class="relative z-[1] h-full w-full"
             preset="thumb"
             lazy
@@ -80,7 +85,7 @@ const getReadTimeLabel = (post: ContentItemData) => {
             class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted"
           >
             <span v-if="post.blog_meta?.published_at">
-              {{ formatGeorgianDate(post.blog_meta?.published_at) }}
+              {{ locale ? blogDate(locale, post.blog_meta?.published_at) : formatGeorgianDate(post.blog_meta?.published_at) }}
             </span>
 
             <span

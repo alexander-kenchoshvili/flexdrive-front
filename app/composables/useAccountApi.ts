@@ -3,6 +3,7 @@ import type { AccountProfile, AccountProfileUpdatePayload } from "~/types/accoun
 
 type AccountRequestOptions = {
   headers?: Record<string, string>;
+  locale?: "en" | "ru";
 };
 
 export const useAccountApi = () => {
@@ -29,7 +30,7 @@ export const useAccountApi = () => {
   ) => {
     return apiFetchRaw<AccountProfile>("/accounts/profile/", {
       method: "PATCH",
-      body: payload,
+      body: options?.locale ? { ...payload, locale: options.locale } : payload,
       headers: resolveHeaders(options),
     });
   };

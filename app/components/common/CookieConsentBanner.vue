@@ -1,4 +1,13 @@
 <script setup lang="ts">
+import { blogLocale } from "~/utils/blogLocale";
+import { vehicleLocale } from "~/utils/vehicleLocale";
+import { supportLocalePath } from "~/utils/supportLocale";
+import { supportLocale } from "~/utils/supportLocale";
+import { accountLocale } from "~/utils/accountLocale";
+import { commerceLocale } from "~/utils/commerceLocale";
+import { cookieCopy } from "~/utils/cookieCopy";
+import { catalogLocale } from "~/utils/catalogLocale";
+import { heroPreviewLocale } from "~/utils/russianHeroPreview";
 import type { CookieConsentDraft } from "~/composables/useCookieConsent";
 
 type ConsentOption = {
@@ -17,6 +26,9 @@ const {
   closeCookiePreferences,
 } = useCookieConsent();
 const { isDark } = useTheme();
+const route = useRoute();
+const locale = computed(() => heroPreviewLocale(route.path) ?? catalogLocale(route.path) ?? commerceLocale(route.path) ?? accountLocale(route.path) ?? supportLocale(route.path) ?? blogLocale(route.path) ?? vehicleLocale(route.path));
+const copy = computed(() => cookieCopy[locale.value ?? "ka"]);
 
 const draft = reactive({
   preferences: false,
@@ -31,28 +43,28 @@ const isSettingsModalOpen = computed(
   () => isHydrated.value && shouldShowCookieBanner.value && settingsOpen.value,
 );
 
-const optionalOptions: ConsentOption[] = [
+const optionalOptions = computed<ConsentOption[]>(() => [
   {
     key: "preferences",
-    label: "პრეფერენციები",
-    description: "ინახავს არჩევანს, რაც საიტის გამოყენებას ამარტივებს.",
+    label: copy.value.preferences,
+    description: copy.value.preferencesDescription,
   },
   {
     key: "functionality",
-    label: "ფუნქციონალურობა",
-    description: "გვეხმარება საიტის კომფორტული ფუნქციების მუშაობაში.",
+    label: copy.value.features,
+    description: copy.value.featuresDescription,
   },
   {
     key: "analytics",
-    label: "ანალიტიკა",
-    description: "Microsoft Clarity ვიზიტებს იწერს, რათა საიტის გამოყენება გავამარტივოთ.",
+    label: copy.value.analytics,
+    description: copy.value.analyticsDescription,
   },
   {
     key: "marketing",
-    label: "რეკლამა",
-    description: "გვეხმარება რეკლამის შედეგების გაზომვასა და შესაბამისი შეთავაზებების ჩვენებაში.",
+    label: copy.value.marketing,
+    description: copy.value.marketingDescription,
   },
-];
+]);
 
 const syncDraft = () => {
   draft.preferences = consent.value?.preferences === true;
@@ -125,25 +137,23 @@ const switchThumbClass = (isEnabled: boolean) =>
       <section
         v-if="isHydrated && shouldShowCookieBanner && !settingsOpen"
         class="fixed inset-x-0 bottom-0 z-[70] border-t border-border-default bg-[color:var(--surface)] px-3 py-3 text-text-primary shadow-[0_-18px_44px_-30px_var(--shadow-color)] min-[769px]:px-4"
-        aria-label="ქუქიების შეტყობინება"
+        :aria-label="copy.notice"
       >
         <div
           class="mx-auto flex w-full max-w-[1240px] flex-col gap-2 min-[769px]:items-center min-[769px]:gap-4 min-[769px]:text-center lg:flex-row lg:items-center lg:justify-between lg:gap-5 lg:text-left"
         >
           <div class="min-w-0 min-[769px]:max-w-[700px] lg:max-w-none">
             <h2 class="upper text-sm font-semibold leading-5 min-[769px]:text-lg min-[769px]:font-extrabold min-[769px]:leading-6">
-              ვებსაიტი იყენებს ქუქი-ფაილებს
+              {{ copy.heading }}
             </h2>
             <p class="mt-1 hidden text-sm leading-6 text-text-secondary min-[769px]:block">
-              ჩვენ ვიყენებთ ქუქი-ფაილებს მომხმარებლის გამოცდილების
-              გასაუმჯობესებლად. შეგიძლიათ წაიკითხოთ მეტი ქუქი ფაილების
+              {{ copy.beforePolicy }}
               <NuxtLink
-                to="/privacy-policy"
+                :to="supportLocalePath('/privacy-policy', locale)"
                 class="font-semibold text-accent-primary transition-colors hover:text-accent-hover"
               >
-                პოლიტიკის
-              </NuxtLink>
-              შესახებ.
+                {{ copy.policy }}
+              </NuxtLink><span>{{ locale ? copy.afterPolicy : " " + copy.afterPolicy }}</span>
             </p>
           </div>
 
@@ -157,7 +167,7 @@ const switchThumbClass = (isEnabled: boolean) =>
               class="max-[768px]:whitespace-nowrap max-[768px]:px-1 max-[768px]:text-[10px] max-[768px]:leading-4"
               @click="acceptAllCookies"
             >
-              დათანხმება
+              {{ copy.accept }}
             </BaseButton>
 
             <BaseButton
@@ -168,7 +178,7 @@ const switchThumbClass = (isEnabled: boolean) =>
               class="max-[768px]:whitespace-nowrap max-[768px]:px-1 max-[768px]:text-[10px] max-[768px]:leading-4"
               @click="rejectOptionalCookies"
             >
-              უარყოფა
+              {{ copy.reject }}
             </BaseButton>
 
             <BaseButton
@@ -179,7 +189,7 @@ const switchThumbClass = (isEnabled: boolean) =>
               class="max-[768px]:whitespace-nowrap max-[768px]:px-1 max-[768px]:text-[10px] max-[768px]:leading-4"
               @click="openSettings"
             >
-              პარამეტრები
+              {{ copy.settings }}
             </BaseButton>
           </div>
         </div>
@@ -189,8 +199,8 @@ const switchThumbClass = (isEnabled: boolean) =>
 
   <BaseModal
     :show="isSettingsModalOpen"
-    aria-label="ქუქიების პარამეტრები"
-    close-label="დახურვა"
+    :aria-label="copy.modal"
+    :close-label="copy.close"
     @close="closeSettings"
   >
     <template #header>
@@ -198,7 +208,7 @@ const switchThumbClass = (isEnabled: boolean) =>
         <h2
           class="upper text-lg font-extrabold leading-6 text-text-primary sm:text-xl sm:leading-7"
         >
-          ქუქის პარამეტრები
+          {{ copy.modalHeading }}
         </h2>
       </div>
     </template>
@@ -212,12 +222,12 @@ const switchThumbClass = (isEnabled: boolean) =>
       >
         <div class="min-w-0">
           <p class="upper text-[13px] font-bold text-text-primary sm:text-sm">
-            აუცილებელი
+            {{ copy.necessary }}
           </p>
           <p
             class="mt-0.5 text-[11px] leading-4 text-text-secondary sm:mt-1 sm:text-xs sm:leading-5"
           >
-            ავტორიზაცია, კალათა, შეკვეთა და უსაფრთხოება.
+            {{ copy.necessaryDescription }}
           </p>
         </div>
 
@@ -280,7 +290,7 @@ const switchThumbClass = (isEnabled: boolean) =>
           class="!px-1.5 !text-[11px] sm:!px-3 sm:!text-sm"
           @click="acceptAllCookies"
         >
-          დათანხმება
+          {{ copy.accept }}
         </BaseButton>
 
         <BaseButton
@@ -291,7 +301,7 @@ const switchThumbClass = (isEnabled: boolean) =>
           class="!px-1.5 !text-[11px] sm:!px-3 sm:!text-sm"
           @click="rejectOptionalCookies"
         >
-          უარყოფა
+          {{ copy.reject }}
         </BaseButton>
 
         <BaseButton
@@ -302,7 +312,7 @@ const switchThumbClass = (isEnabled: boolean) =>
           class="!px-1.5 !text-[11px] sm:!px-3 sm:!text-sm"
           @click="savePreferences"
         >
-          შენახვა
+          {{ copy.save }}
         </BaseButton>
       </div>
     </template>

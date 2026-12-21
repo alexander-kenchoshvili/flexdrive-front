@@ -1,3 +1,4 @@
+import { catalogLocaleModules } from "./helpers/catalogLocale.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -13,7 +14,7 @@ const run = (source, globals = {}, mocks = {}, client = true, extra = "return ex
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   return new Function("require", "exports", ...Object.keys(globals), `${output}\n${extra}`)(
-    (name) => mocks[name] ?? require(name), {}, ...Object.values(globals),
+    (name) => mocks[name] ?? catalogLocaleModules[name] ?? require(name), {}, ...Object.values(globals),
   );
 };
 const entry = (name) => ({ conf: { componentName: name, unicId: name }, data: {} });
@@ -28,6 +29,7 @@ function runtime(t, { client = true, hydrating = false } = {}) {
   let frameId = 0;
   const globals = {
     useGlobalStore: () => state, useRouter: () => router, useNuxtApp: () => nuxt,
+    useRoute: () => router.currentRoute.value,
     useLoadingIndicator: () => ({ start() {}, finish() {} }),
     requestAnimationFrame: (callback) => { frames.set(++frameId, callback); return frameId; },
     cancelAnimationFrame: (id) => frames.delete(id),
@@ -40,6 +42,7 @@ function runtime(t, { client = true, hydrating = false } = {}) {
   const controls = run(descriptor.scriptSetup.content, globals, {
     pinia: { storeToRefs: (s) => s },
     "~/utils/pageScrollCoordinator": scroll,
+    "~/utils/russianHeroPreview": { heroPreviewLocale: () => undefined },
     vue: { ...vue, defineAsyncComponent: () => ({}),
       watch: (...args) => { const stop = vue.watch(...args); stops.push(stop); return stop; },
       onBeforeUnmount: (callback) => unmounts.push(callback),

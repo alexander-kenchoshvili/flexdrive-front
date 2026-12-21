@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { uiText } from "~/utils/uiLocale";
+import type { HomeLocale } from "~/utils/homeCopy";
+import { commerceText } from "~/utils/commerceCopy";
+import { commerceLocalePath } from "~/utils/commerceLocale";
 import {
   ClockIcon,
   ShoppingCartIcon,
@@ -14,6 +18,7 @@ import type { WishlistItem } from "~/types/commerce";
 const props = withDefaults(
   defineProps<{
     item: WishlistItem;
+    locale?: HomeLocale;
     addPending?: boolean;
     removePending?: boolean;
   }>(),
@@ -39,7 +44,15 @@ const resolveImage = () => {
 };
 
 const imageAsset = computed(resolveImage);
-const productUrl = computed(() => `/catalog/${props.item.slug}`);
+const t = (value: string) => uiText(props.locale, commerceText(props.locale, value));
+const translation = computed(() => props.locale ? props.item.localized_labels?.[props.locale] : undefined);
+const name = computed(() => translation.value?.name || props.item.name);
+const category = computed(() => translation.value?.category || props.item.category?.name);
+const description = computed(() => translation.value?.short_description || props.item.short_description);
+const productUrl = computed(() => commerceLocalePath(
+  `/catalog/${props.item.slug}`,
+  translation.value?.product_localized ? props.locale : undefined,
+));
 
 const formatMoney = (value: string | number | null | undefined) =>
   `${Number(value || 0).toFixed(2)} GEL`;
@@ -56,7 +69,7 @@ const savedAtLabel = computed(() => {
   const parsedDate = new Date(props.item.saved_at);
   if (Number.isNaN(parsedDate.getTime())) return null;
 
-  return new Intl.DateTimeFormat("ka-GE", {
+  return new Intl.DateTimeFormat(props.locale ?? "ka-GE", {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -66,20 +79,20 @@ const savedAtLabel = computed(() => {
 const availability = computed(() => {
   if (!props.item.in_stock) {
     return {
-      label: "მარაგი ამოიწურა",
+      label: t("მარაგი ამოიწურა"),
       className: "border-border-default bg-surface text-text-muted",
     };
   }
 
   if (props.item.stock_qty <= 3) {
     return {
-      label: "მცირე მარაგი",
+      label: t("მცირე მარაგი"),
       className: "border-warning/25 bg-warning/10 text-warning",
     };
   }
 
   return {
-    label: "მარაგშია",
+    label: t("მარაგშია"),
     className: "border-success/25 bg-success/10 text-success",
   };
 });
@@ -98,14 +111,14 @@ const availability = computed(() => {
           v-if="item.is_new"
           class="inline-flex rounded-full bg-accent-primary px-2.5 py-1 text-[11px] font-bold text-text-invert"
         >
-          ახალი
+          {{ t("ახალი") }}
         </span>
 
         <span
           v-else-if="item.on_sale || hasDiscount"
           class="inline-flex rounded-full bg-error px-2.5 py-1 text-[11px] font-bold text-text-invert"
         >
-          ფასდაკლება
+          {{ t("ფასდაკლება") }}
         </span>
       </div>
 
@@ -113,7 +126,7 @@ const availability = computed(() => {
         <WishlistToggleButton
           :product-id="item.product_id"
           size="sm"
-          label="სასურველებიდან წაშლა"
+          :label="t('სასურველებიდან წაშლა')"
         />
       </div>
 
@@ -124,7 +137,7 @@ const availability = computed(() => {
         <BasePicture
           product-image
           :data="imageAsset"
-          :alt="item.name"
+          :alt="name"
           preset="card"
           class="h-full w-full transition-transform duration-300 group-hover:scale-[1.03]"
           lazy
@@ -137,7 +150,7 @@ const availability = computed(() => {
           <span
             class="inline-flex rounded-full border border-border-default bg-surface px-4 py-2 text-xs font-semibold text-text-secondary"
           >
-            მარაგი ამოიწურა
+            {{ t("მარაგი ამოიწურა") }}
           </span>
         </div>
       </NuxtLink>
@@ -147,26 +160,26 @@ const availability = computed(() => {
       <div class="flex items-start justify-between gap-3 sm:gap-4">
         <div class="min-w-0">
           <p
-            v-if="item.category?.name"
+            v-if="category"
             class="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent-primary"
           >
-            {{ item.category.name }}
+            {{ category }}
           </p>
 
           <NuxtLink
             :to="productUrl"
             class="wishlist-title mt-1.5 block text-[20px] font-extrabold leading-tight text-text-primary transition-colors duration-200 hover:text-accent-primary sm:mt-2 sm:text-[22px]"
           >
-            {{ item.name }}
+            {{ name }}
           </NuxtLink>
         </div>
       </div>
 
       <p
-        v-if="item.short_description"
+        v-if="description"
         class="wishlist-description mt-2 text-sm leading-6 text-text-secondary sm:mt-3 sm:leading-7"
       >
-        {{ item.short_description }}
+        {{ description }}
       </p>
 
       <div class="mt-3 flex flex-wrap items-center gap-2.5 sm:mt-4 sm:gap-3">
@@ -207,7 +220,7 @@ const availability = computed(() => {
           class="inline-flex items-center gap-1.5 rounded-full border border-border-default bg-surface-2 px-3 py-1 text-xs font-medium text-text-secondary"
         >
           <TagIcon class="h-3.5 w-3.5" aria-hidden="true" />
-          მიმდინარე ფასი
+          {{ t("მიმდინარე ფასი") }}
         </span>
       </div>
 
@@ -223,7 +236,7 @@ const availability = computed(() => {
           <template #left>
             <ShoppingCartIcon class="h-4 w-4" aria-hidden="true" />
           </template>
-          {{ item.in_stock ? "კალათაში დამატება" : "მარაგში არ არის" }}
+          {{ item.in_stock ? t("კალათაში დამატება") : t("მარაგში არ არის") }}
         </BaseButton>
 
         <BaseButton
@@ -237,7 +250,7 @@ const availability = computed(() => {
           <template #left>
             <TrashIcon class="h-4 w-4" aria-hidden="true" />
           </template>
-          წაშლა
+          {{ t("წაშლა") }}
         </BaseButton>
       </div>
     </div>

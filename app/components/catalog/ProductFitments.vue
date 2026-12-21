@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import type { HomeLocale } from "~/utils/homeCopy";
+import { catalogDetailsCopy } from "~/utils/catalogDetailsCopy";
 import { sanitizeText } from "~/composables/helpers";
 import type { CatalogProductFitment } from "~/types/catalog";
 
 const props = defineProps<{
+  locale?: HomeLocale;
   fitments?: CatalogProductFitment[] | null;
   universal?: boolean;
 }>();
@@ -31,17 +34,17 @@ const additionalNotes = (fitment: CatalogProductFitment) => {
 <template>
   <section v-if="universal || entries.length" aria-labelledby="product-fitments-title" class="min-w-0">
     <h2 id="product-fitments-title" class="text-sm font-bold text-text-primary">
-      თავსებადობა
+      {{ catalogDetailsCopy[locale ?? "ka"].fitment }}
     </h2>
 
-    <p v-if="universal" class="mt-2 text-sm text-text-secondary">უნივერსალური ნაწილი</p>
+    <p v-if="universal" class="mt-2 text-sm text-text-secondary">{{ catalogDetailsCopy[locale ?? "ka"].universal }}</p>
 
     <div v-else class="mt-2 overflow-hidden rounded-[14px] border border-border-default">
       <table class="w-full table-fixed text-left text-sm">
         <thead class="bg-surface-2 text-xs text-text-muted">
           <tr>
-            <th scope="col" class="w-[132px] px-2 py-2 font-medium sm:w-[160px] sm:px-3">მანქანა</th>
-            <th scope="col" class="px-2 py-2 font-medium sm:px-3">წლები</th>
+            <th scope="col" class="w-[132px] px-2 py-2 font-medium sm:w-[160px] sm:px-3">{{ catalogDetailsCopy[locale ?? "ka"].vehicle }}</th>
+            <th scope="col" class="px-2 py-2 font-medium sm:px-3">{{ catalogDetailsCopy[locale ?? "ka"].years }}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-border-default">
@@ -51,7 +54,7 @@ const additionalNotes = (fitment: CatalogProductFitment) => {
                 {{ sanitizeText(fitment.make.name) }} {{ sanitizeText(fitment.model.name) }}
               </span>
               <span v-if="fitment.engine" class="mt-1 block text-xs leading-5 text-text-secondary">
-                ძრავი: {{ sanitizeText(fitment.engine.name) }}
+                {{ catalogDetailsCopy[locale ?? "ka"].engine }}: {{ sanitizeText(fitment.engine.name) }}
               </span>
               <span v-if="additionalNotes(fitment)" class="mt-1 block text-xs leading-5 text-text-secondary">
                 {{ additionalNotes(fitment) }}

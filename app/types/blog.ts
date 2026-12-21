@@ -5,6 +5,7 @@ export type BlogSort = "newest" | "oldest" | "read_time_asc" | "read_time_desc";
 export type BlogOrdering = BlogSort | "featured";
 
 export interface BlogListParams {
+  locale?: "en" | "ru";
   placement?: BlogPlacement;
   page?: number;
   category?: string;

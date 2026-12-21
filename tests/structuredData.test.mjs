@@ -1,3 +1,4 @@
+import { catalogLocaleModules } from "./helpers/catalogLocale.mjs";
 import assert from "node:assert/strict";
 import { socialImageRuntime, socialImages } from "./helpers/socialImage.mjs";
 import { readFileSync } from "node:fs";
@@ -17,23 +18,23 @@ const headApi = await import(pathToFileURL(require.resolve("@unhead/vue")));
 const { createHead: createClientHead } = await import(pathToFileURL(require.resolve("@unhead/vue/client")));
 const source = (path) => readFileSync(resolve(root, path), "utf8");
 const transpile = (code) => ts.transpileModule(
-  code.replaceAll("import.meta.client", "false").replaceAll("import.meta.server", "true"),
+  code.replaceAll("import.meta.dev", "false").replaceAll("import.meta.client", "false").replaceAll("import.meta.server", "true"),
   { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
 ).outputText;
-const load = (mocks) => (name) => mocks[name] ?? (
+const load = (mocks) => (name) => mocks[name] ?? catalogLocaleModules[name] ?? (
   name.endsWith(".vue") || name.endsWith(".css") ? {} : require(name)
 );
 function execute(path, globals = {}, mocks = {}) {
-  return new Function("require", "exports", ...Object.keys(globals), `${transpile(source(path))}\nreturn exports;`)(
-    load(mocks), {}, ...Object.values(globals),
+  return new Function("require", "exports", "useState", ...Object.keys(globals), `${transpile(source(path))}\nreturn exports;`)(
+    load(mocks), {}, (_key, initial) => vue.ref(initial()), ...Object.values(globals),
   );
 }
 async function setup(path, globals, mocks, suffix = "", truncateAt = null) {
   let code = parse(source(path)).descriptor.scriptSetup.content;
   if (truncateAt) code = code.split(truncateAt)[0];
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  return new AsyncFunction("require", "exports", ...Object.keys(globals), `${transpile(code)}\n${suffix}`)(
-    load(mocks), {}, ...Object.values(globals),
+  return new AsyncFunction("require", "exports", "useState", ...Object.keys(globals), `${transpile(code)}\n${suffix}`)(
+    load(mocks), {}, (_key, initial) => vue.ref(initial()), ...Object.values(globals),
   );
 }
 

@@ -1,5 +1,10 @@
 <script setup lang="ts">
+import { blogLocale } from "~/utils/blogLocale";
+import { vehicleLocale } from "~/utils/vehicleLocale";
+import { supportLocale, localizeSupportLinks } from "~/utils/supportLocale";
+import { accountLocale } from "~/utils/accountLocale";
 import { storeToRefs } from "pinia";
+import { heroPreviewLocale } from "~/utils/russianHeroPreview";
 import { markPageReady } from "~/utils/pageScrollCoordinator";
 import {
   computed,
@@ -30,6 +35,37 @@ const pageLoadingIndicator = useLoadingIndicator();
 
 const renderedComponents = shallowRef<RenderedComponent[]>([]);
 const renderVersion = ref(0);
+const route = useRoute();
+const displayComponents = computed(() => {
+  const locale = heroPreviewLocale(route.path) ?? accountLocale(route.path) ?? supportLocale(route.path) ?? blogLocale(route.path) ?? vehicleLocale(route.path);
+  if (!locale) return renderedComponents.value;
+  return renderedComponents.value.map((item) => {
+    const { props } = item;
+    const copy = props.home_translations?.[locale];
+    const contentData = props.contentData;
+    return {
+      ...item,
+      props: {
+        ...props,
+        displayLocale: locale,
+        title: copy?.title ?? props.title,
+        subtitle: copy?.subtitle ?? props.subtitle,
+        buttonText: copy?.buttonText ?? props.buttonText,
+        contentData: contentData && {
+          ...contentData,
+          list: contentData.list.map((entry) => ({
+            ...entry,
+            title: entry.home_translations?.[locale]?.title ?? entry.title,
+            description: entry.home_translations?.[locale]?.description ?? entry.description,
+            editor: entry.home_translations?.[locale]?.editor
+              ? localizeSupportLinks(entry.home_translations[locale].editor, locale)
+              : entry.editor,
+          })),
+        },
+      },
+    };
+  });
+});
 // Keep SSR/initial hydration visible. Replacement pages need layout before
 // the router can restore their saved scroll position without flashing the top.
 const contentVisible = ref(!import.meta.client || nuxtApp.isHydrating);
@@ -255,7 +291,7 @@ onBeforeUnmount(() => {
         :class="{ 'components-loader__content--preparing': !contentVisible }"
       >
         <component
-          v-for="item in renderedComponents"
+          v-for="item in displayComponents"
           :is="item.component"
           :key="item.key"
           :data="item.props"

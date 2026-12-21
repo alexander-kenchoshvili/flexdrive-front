@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import type { CatalogFilterCategory } from "~/types/catalog";
+import { catalogCopy } from "~/utils/catalogCopy";
+import { catalogLocalePath } from "~/utils/catalogLocale";
+import type { HomeLocale } from "~/utils/homeCopy";
 import { buildCatalogCategoryPath } from "~/utils/routePaths";
 
 const props = withDefaults(defineProps<{
+  locale?: HomeLocale;
   categories: CatalogFilterCategory[];
   parentId?: number | null;
   trail?: number[];
@@ -54,25 +58,26 @@ const containsSelection = (id: number) => {
           <span class="break-words">{{ category.name }}</span>
           <span class="ml-1 text-xs font-normal text-text-muted">{{ category.count }}</span>
         </summary>
-        <NuxtLink v-if="showLinks" v-slot="{ href }" :to="buildCatalogCategoryPath(category.slug)" custom no-prefetch>
+        <NuxtLink v-if="showLinks" v-slot="{ href }" :to="catalogLocalePath(buildCatalogCategoryPath(category.slug), props.locale)" custom no-prefetch>
           <a
             :href="href" :aria-current="isSelected(category) ? 'page' : undefined"
             :class="[parentClass, { 'bg-accent-primary/10': isSelected(category) }]"
             @click="selectFromLink($event, category.id)">
-            <span class="sr-only">{{ category.name }} — </span>ყველა ნაწილი
+            <span class="sr-only">{{ category.name }} — </span>{{ catalogCopy[locale ?? "ka"].allParts }}
           </a>
         </NuxtLink>
         <button
           v-else type="button" :disabled="disabled" :aria-pressed="isSelected(category)"
           :class="[parentClass, { 'bg-accent-primary/10': isSelected(category) }]"
           @click="emit('select', category.id)">
-          ყველა ნაწილი
+          {{ catalogCopy[locale ?? "ka"].allParts }}
         </button>
         <CatalogCategoryTree
+          :locale="locale"
           :categories="categories" :parent-id="category.id" :trail="[...trail, category.id]"
           :selected-id="selectedId" :selected-slug="selectedSlug" :selected-slugs="selectedSlugs" :disabled="disabled" :links-to-category-pages="linksToCategoryPages" @select="emit('select', $event)" />
       </details>
-      <NuxtLink v-else-if="showLinks" v-slot="{ href }" :to="buildCatalogCategoryPath(category.slug)" custom no-prefetch>
+      <NuxtLink v-else-if="showLinks" v-slot="{ href }" :to="catalogLocalePath(buildCatalogCategoryPath(category.slug), props.locale)" custom no-prefetch>
         <a
           :href="href" :aria-current="isSelected(category) ? 'page' : undefined"
           :class="[leafClass, leafState(category)]" @click="selectFromLink($event, category.id)">

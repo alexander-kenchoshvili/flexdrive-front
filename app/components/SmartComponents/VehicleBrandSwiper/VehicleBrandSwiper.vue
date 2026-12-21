@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { catalogLocalePath } from "~/utils/catalogLocale";
+import { homeInterface } from "~/utils/homeCopy";
 import { ArrowRightIcon } from "@heroicons/vue/20/solid";
 import { Swiper, SwiperSlide } from "swiper/vue";
 import "swiper/css";
@@ -13,6 +15,8 @@ import VehicleBrandCard, {
 const props = defineProps<{
   data?: SmartComponentData;
 }>();
+const locale = computed(() => props.data?.displayLocale);
+const copy = computed(() => homeInterface[locale.value ?? "ka"]);
 
 const swiperInstance = ref<SwiperInstance | null>(null);
 const activeDotIndex = ref(0);
@@ -29,15 +33,15 @@ const rawItems = computed<ContentItemData[]>(() => {
 });
 
 const sectionTitle = computed(
-  () => sanitizeText(props.data?.title) || "ნაწილები მარკის მიხედვით",
+  () => sanitizeText(props.data?.title) || copy.value.byMake,
 );
 const sectionSubtitle = computed(
   () =>
     sanitizeText(props.data?.subtitle) ||
-    "აირჩიე ავტომობილის მარკა და პირდაპირ გადადი შესაბამისი ნაწილების კატალოგში.",
+    copy.value.byMakeSubtitle,
 );
 const sectionButtonText = computed(
-  () => sanitizeText(props.data?.buttonText) || "ყველა მარკის ნახვა",
+  () => sanitizeText(props.data?.buttonText) || copy.value.allMakes,
 );
 
 const brands = computed<VehicleBrandItem[]>(() =>
@@ -107,7 +111,7 @@ const goToDot = (index: number) => {
 
         <BaseButton
           as="nuxt-link"
-          to="/catalog"
+          :to="catalogLocalePath('/catalog', locale)"
           variant="accent-outline"
           size="sm"
           class="upper hidden shrink-0 !rounded-lg px-4 text-[13px] leading-5 sm:inline-flex"
@@ -142,7 +146,7 @@ const goToDot = (index: number) => {
               :key="brand.id"
               class="h-auto"
             >
-              <VehicleBrandCard :brand="brand" />
+              <VehicleBrandCard :locale="locale" :brand="brand" />
             </SwiperSlide>
           </Swiper>
 
@@ -153,7 +157,7 @@ const goToDot = (index: number) => {
                 :key="brand.id"
                 class="w-[46%] shrink-0 xs:w-[36%] sm:w-[27%] md:w-[21%] xl:w-[15%]"
               >
-                <VehicleBrandCard :brand="brand" />
+                <VehicleBrandCard :locale="locale" :brand="brand" />
               </div>
             </div>
           </template>
@@ -171,7 +175,7 @@ const goToDot = (index: number) => {
               ? 'w-6 bg-accent-primary'
               : 'w-2 bg-border-muted hover:bg-accent-primary/60'
           "
-          :aria-label="`მარკების სლაიდი ${dotIndex}`"
+          :aria-label="`${copy.makeSlide} ${dotIndex}`"
           :aria-current="dotIndex - 1 === activeDotIndex ? 'true' : undefined"
           @click="goToDot(dotIndex - 1)"
         />
@@ -179,7 +183,7 @@ const goToDot = (index: number) => {
 
       <BaseButton
         as="nuxt-link"
-        to="/catalog"
+        :to="catalogLocalePath('/catalog', locale)"
         variant="accent-outline"
         size="sm"
         :full-width="true"

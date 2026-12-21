@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { homeInterface, homeCountLabel, type HomeLocale } from "~/utils/homeCopy";
 import {
   ArrowRightIcon,
   CheckCircleIcon,
@@ -11,14 +12,18 @@ import BasePicture from "~/components/common/BasePicture.vue";
 import WishlistToggleButton from "~/components/commerce/WishlistToggleButton.vue";
 import { useCatalogPlaceholderMedia } from "~/composables/catalog/useCatalogPlaceholderMedia";
 import ProductCompatibilityBadge from "~/components/catalog/ProductCompatibilityBadge.vue";
+import { catalogLocalePath } from "~/utils/catalogLocale";
 import type { CatalogProductCardData, CatalogVinContext } from "~/types/catalog";
 
 const props = defineProps<{
+  locale?: HomeLocale;
+  localizedLink?: boolean;
   product: CatalogProductCardData;
   vinContext?: CatalogVinContext;
   compactOnMobile?: boolean;
   priorityImage?: boolean;
 }>();
+const copy = computed(() => homeInterface[props.locale ?? "ka"]);
 
 const hasDiscount = computed(
   () =>
@@ -35,7 +40,7 @@ const formattedOldPrice = computed(() =>
 
 const { cardPlaceholderImage } = useCatalogPlaceholderMedia();
 const productUrl = computed(() => ({
-  path: `/catalog/${props.product.slug}`,
+  path: catalogLocalePath(`/catalog/${props.product.slug}`, props.localizedLink ? props.locale : undefined),
   query: props.vinContext,
 }));
 const imageAsset = computed(() => {
@@ -51,7 +56,7 @@ const imageAsset = computed(() => {
 const badge = computed(() => {
   if (props.product.isNew) {
     return {
-      label: "ახალი",
+      label: copy.value.new,
       class: "border-accent-primary bg-accent-primary text-text-invert",
       icon: TagIcon,
     };
@@ -59,7 +64,7 @@ const badge = computed(() => {
 
   if (props.product.onSale || hasDiscount.value) {
     return {
-      label: "ფასდაკლება",
+      label: copy.value.sale,
       class: "border-error bg-error text-text-invert",
       icon: TagIcon,
     };
@@ -71,7 +76,7 @@ const badge = computed(() => {
 const availability = computed(() => {
   if (!priceAvailable.value) {
     return {
-      label: "ფასი დასაზუსტებელია",
+      label: copy.value.askPrice,
       class: "border-warning/35 bg-surface text-warning",
       icon: ExclamationCircleIcon,
     };
@@ -79,14 +84,14 @@ const availability = computed(() => {
 
   if (props.product.inStock === false) {
     return {
-      label: "არ არის მარაგში",
+      label: copy.value.outOfStock,
       class: "border-error/35 bg-surface text-error",
       icon: XCircleIcon,
     };
   }
 
   return {
-    label: "მარაგშია",
+    label: copy.value.inStock,
     class: "border-success/35 bg-surface text-success",
     icon: CheckCircleIcon,
   };
@@ -96,7 +101,7 @@ const hasDescription = computed(() => Boolean(description.value.trim()));
 
 const productMetaItems = computed(() =>
   [
-    props.product.brand ? `ბრენდი: ${props.product.brand}` : "",
+    props.product.brand ? `${copy.value.brand}: ${props.product.brand}` : "",
   ].filter(Boolean),
 );
 const analyticsItem = computed(() => ({
@@ -121,7 +126,7 @@ const analyticsItem = computed(() => ({
         :product-id="product.id"
         :analytics-item="analyticsItem"
         size="sm"
-        label="სასურველებში შენახვა"
+        :label="copy.save"
       />
     </div>
 
@@ -169,7 +174,7 @@ const analyticsItem = computed(() => ({
         <p
           class="min-w-0 truncate text-[12px] font-semibold leading-[18px] text-text-muted"
         >
-          {{ product.category || "ავტონაწილი" }}
+          {{ product.category || copy.autoPart }}
         </p>
 
         <span
@@ -212,7 +217,7 @@ const analyticsItem = computed(() => ({
         <p v-if="product.card?.fitment" class="text-[13px] font-semibold leading-[18px] text-text-primary">
           {{ product.card.fitment }}
           <NuxtLink v-if="product.card.additional_models" :to="productUrl" class="ml-1 inline-block text-[12px] text-text-secondary underline">
-            + კიდევ {{ product.card.additional_models }} მოდელი
+            + {{ locale ? "" : "კიდევ" }} {{ product.card.additional_models }} {{ homeCountLabel(locale, product.card.additional_models, "model") }}
           </NuxtLink>
         </p>
         <p
@@ -246,7 +251,7 @@ const analyticsItem = computed(() => ({
         :full-width="true"
         class="upper mt-3 !rounded-lg text-[13px] leading-5"
       >
-        დეტალების ნახვა
+        {{ copy.details }}
         <template #right>
           <ArrowRightIcon class="h-4 w-4" aria-hidden="true" />
         </template>

@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { presentError, uiText } from "~/utils/uiLocale";
+import { supportLocalePath } from "~/utils/supportLocale";
+import { accountText } from "~/utils/accountCopy";
+import { accountLocale, accountLocalePath } from "~/utils/accountLocale";
 import { translateAuthError, getAuthErrorMessage } from "~/utils/authErrors";
 import { toTypedSchema } from "@vee-validate/zod";
 import { useForm } from "vee-validate";
@@ -18,6 +22,10 @@ const { executeRecaptcha } = useRecaptcha();
 const { applyAuthSession } = useAuthSession();
 const router = useRouter();
 const route = useRoute();
+const locale = computed(() => accountLocale(route.path));
+const localPath = (path: string) => accountLocalePath(path, locale.value);
+const t = (value: string) => uiText(locale.value, accountText(locale.value, value));
+const showError = (value?: string, field = false) => presentError(locale.value, value, value ? t(value) : "", field);
 const globalStore = useGlobalStore();
 const { loginSchema } = useAuthValidationSchemas();
 
@@ -45,7 +53,7 @@ const accountHighlights = computed<ContentItemData[]>(() => {
 });
 
 const redirectTarget = computed(() =>
-  normalizeAuthRedirect(route.query.redirect, "/"),
+  normalizeAuthRedirect(route.query.redirect, localPath("/")),
 );
 
 const redirectIfAuthenticated = async () => {
@@ -235,15 +243,15 @@ const handleFacebookError = (message: string) => {
             <p
               class="text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-primary"
             >
-              შესვლა
+              {{ t("შესვლა") }}
             </p>
             <h2
               class="title-under-xs upper mt-2 text-[26px] font-extrabold leading-tight text-text-primary sm:text-[30px]"
             >
-              ანგარიშში შესვლა
+              {{ t("ანგარიშში შესვლა") }}
             </h2>
             <p class="subtitle-under-xs mt-2 text-sm leading-6 text-text-secondary">
-              შეიყვანე ელ.ფოსტა და პაროლი ანგარიშში შესასვლელად.
+              {{ t("შეიყვანე ელ.ფოსტა და პაროლი ანგარიშში შესასვლელად.") }}
             </p>
           </div>
 
@@ -251,11 +259,11 @@ const handleFacebookError = (message: string) => {
             v-model="email"
             class="mb-3 sm:mb-4"
             v-bind="emailAttrs"
-            label="ელ.ფოსტა"
+            :label="t('ელ.ფოსტა')"
             type="email"
             autocomplete="email"
             placeholder="you@example.com"
-            :error="errors.email"
+            :error="showError(errors.email, true) || undefined"
             :disabled="isAuthBusy"
           />
 
@@ -263,19 +271,19 @@ const handleFacebookError = (message: string) => {
             v-model="password"
             class="mb-2"
             v-bind="passwordAttrs"
-            label="პაროლი"
+            :label="t('პაროლი')"
             type="password"
             autocomplete="current-password"
-            :error="errors.password"
+            :error="showError(errors.password, true) || undefined"
             :disabled="isAuthBusy"
           />
 
           <div class="mb-4 flex justify-end">
             <NuxtLink
-              to="/forgot-password"
+              :to="localPath('/forgot-password')"
               class="text-sm font-semibold text-accent-primary transition-colors duration-200 hover:text-accent-hover"
             >
-              პაროლი დაგავიწყდათ?
+              {{ t("პაროლი დაგავიწყდათ?") }}
             </NuxtLink>
           </div>
 
@@ -283,7 +291,7 @@ const handleFacebookError = (message: string) => {
             v-if="errorMessage"
             class="mb-4 rounded-[16px] border border-error/20 bg-error/5 px-4 py-3 text-sm font-medium text-error"
           >
-            {{ errorMessage }}
+            {{ showError(errorMessage) }}
           </div>
 
           <BaseButton
@@ -292,14 +300,14 @@ const handleFacebookError = (message: string) => {
             class="mt-2 rounded-[16px]"
             :disabled="isAuthBusy"
           >
-            {{ loading ? "მიმდინარეობს შესვლა..." : "შესვლა" }}
+            {{ loading ? t("მიმდინარეობს შესვლა...") : t("შესვლა") }}
           </BaseButton>
 
           <div class="mt-5">
             <div class="mb-4 flex items-center gap-3">
               <span class="h-px flex-1 bg-border-default" aria-hidden="true" />
               <span class="text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">
-                ან
+                {{ t("ან") }}
               </span>
               <span class="h-px flex-1 bg-border-default" aria-hidden="true" />
             </div>
@@ -322,23 +330,23 @@ const handleFacebookError = (message: string) => {
               <p
                 class="text-center text-[11px] leading-5 text-text-muted"
               >
-                სოციალური ანგარიშით გაგრძელებით ეთანხმები
+                {{ t("სოციალური ანგარიშით გაგრძელებით ეთანხმები") }}
                 <NuxtLink
-                  to="/terms"
+                  :to="supportLocalePath('/terms', locale)"
                   target="_blank"
                   rel="noopener noreferrer"
                   class="font-semibold text-accent-primary transition-colors duration-200 hover:text-accent-hover"
                 >
-                  წესებს
+                  {{ t("წესებს") }}
                 </NuxtLink>
-                და
+                {{ t("და") }}
                 <NuxtLink
-                  to="/privacy-policy"
+                  :to="supportLocalePath('/privacy-policy', locale)"
                   target="_blank"
                   rel="noopener noreferrer"
                   class="font-semibold text-accent-primary transition-colors duration-200 hover:text-accent-hover"
                 >
-                  კონფიდენციალურობის პოლიტიკას
+                  {{ t("კონფიდენციალურობის პოლიტიკას") }}
                 </NuxtLink>
                 .
               </p>
@@ -349,12 +357,12 @@ const handleFacebookError = (message: string) => {
             class="mt-5 border-t border-border-default pt-4 text-center text-sm"
           >
             <p class="text-text-secondary">
-              ჯერ არ გაქვს ანგარიში?
+              {{ t("ჯერ არ გაქვს ანგარიში?") }}
               <NuxtLink
-                to="/register"
+                :to="localPath('/register')"
                 class="font-semibold text-accent-primary transition-colors duration-200 hover:text-accent-hover"
               >
-                რეგისტრაცია
+                {{ t("რეგისტრაცია") }}
               </NuxtLink>
             </p>
           </div>

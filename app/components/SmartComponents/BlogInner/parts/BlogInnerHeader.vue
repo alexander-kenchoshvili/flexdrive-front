@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { homeInterface, type HomeLocale } from "~/utils/homeCopy";
+import { blogDate } from "~/utils/blogLocale";
 import { CalendarDaysIcon, ClockIcon } from "@heroicons/vue/24/outline";
 import BasePicture from "~/components/common/BasePicture.vue";
 import { sanitizeText } from "~/composables/helpers";
@@ -7,6 +9,7 @@ import BlogAuthorInfo from "../../BlogSection/parts/BlogAuthorInfo.vue";
 import { formatGeorgianDate } from "~/composables/formatGeorgianDate";
 
 const props = defineProps<{
+  locale?: HomeLocale;
   title: string;
   category?: string | null;
   excerpt?: string | null;
@@ -18,15 +21,16 @@ const props = defineProps<{
 }>();
 
 
+
 const categoryLabel = computed(() => sanitizeText(props.category));
 const excerptText = computed(() => sanitizeText(props.excerpt));
-const formattedDate = computed(() => formatGeorgianDate(props.publishedAt));
+const formattedDate = computed(() => props.locale ? blogDate(props.locale, props.publishedAt) : formatGeorgianDate(props.publishedAt));
 const readTimeLabel = computed(() => {
   if (typeof props.readTimeMinutes !== "number" || props.readTimeMinutes <= 0) {
     return "";
   }
 
-  return `${props.readTimeMinutes} წუთი`;
+  return `${props.readTimeMinutes} ${homeInterface[props.locale ?? "ka"].minutes}`;
 });
 const hasHeroImage = computed(
   () => Boolean(props.image?.desktop || props.image?.tablet || props.image?.mobile),

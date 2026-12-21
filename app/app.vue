@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed, provide } from "vue";
+import { uiLocaleFromPath, uiLocaleKey, uiText } from "~/utils/uiLocale";
 import { storeToRefs } from "pinia";
 import { buildOrganizationStructuredData, serializeStructuredData } from "~/utils/structuredData";
 import { isBusinessPath } from "~/utils/businessRouting";
@@ -10,6 +12,9 @@ const siteSettingsStore = useSiteSettings();
 const { footer } = storeToRefs(footerStore);
 const { settings } = storeToRefs(siteSettingsStore);
 const route = useRoute();
+const locale = computed(() => uiLocaleFromPath(route.path));
+provide(uiLocaleKey, locale);
+const t = (value: string) => uiText(locale.value, value);
 const config = useRuntimeConfig();
 
 const isBusiness = computed(() => isBusinessPath(route.path));
@@ -82,12 +87,11 @@ useHead(() => ({
   <BaseModal
     v-if="!isBusiness"
     :show="globalStore.isRateLimited"
-    title="შეცდომა: ძალიან ბევრი მოთხოვნა"
+    :title="t('შეცდომა: ძალიან ბევრი მოთხოვნა')"
     @close="dismissRateLimitError"
   >
     <p>
-      სერვერზე დაფიქსირდა ძალიან ბევრი მოთხოვნა თქვენი მოწყობილობიდან. გთხოვთ,
-      სცადოთ მოგვიანებით, დაახლოებით 1 წუთში.
+      {{ t("სერვერზე დაფიქსირდა ძალიან ბევრი მოთხოვნა თქვენი მოწყობილობიდან. გთხოვთ, სცადოთ მოგვიანებით, დაახლოებით 1 წუთში.") }}
     </p>
 
     <template #footer>
@@ -97,7 +101,7 @@ useHead(() => ({
         :full-width="true"
         @click="dismissRateLimitError"
       >
-        გასაგებია
+        {{ t("გასაგებია") }}
       </BaseButton>
     </template>
   </BaseModal>

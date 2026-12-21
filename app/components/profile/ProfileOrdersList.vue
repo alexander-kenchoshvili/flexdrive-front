@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import type { HomeLocale } from "~/utils/homeCopy";
+import { accountOrderCount, accountText } from "~/utils/accountCopy";
+import { accountLocalePath } from "~/utils/accountLocale";
+import { checkoutCount, commerceText } from "~/utils/commerceCopy";
 import OrderRefundSummary from "~/components/commerce/OrderRefundSummary.vue";
 import {
   BanknotesIcon,
@@ -14,12 +18,17 @@ import type {
 } from "~/types/commerce";
 
 const props = defineProps<{
+  locale?: HomeLocale;
   orders: OwnedOrderListItem[];
   summary: OwnedOrdersSummary | null;
   currentPage: number;
   totalPages: number;
   totalCount: number;
 }>();
+
+const t = (value: string) => commerceText(props.locale, accountText(props.locale, value));
+const localPath = (path: string) => accountLocalePath(path, props.locale);
+
 
 const emit = defineEmits<{
   (event: "change-page", page: number): void;
@@ -31,10 +40,10 @@ const formatDate = (value: string) => {
   const date = new Date(value);
 
   if (Number.isNaN(date.getTime())) {
-    return "თარიღი მიუწვდომელია";
+    return t("თარიღი მიუწვდომელია");
   }
 
-  return new Intl.DateTimeFormat("ka-GE", {
+  return new Intl.DateTimeFormat(props.locale ?? "ka-GE", {
     dateStyle: "long",
   }).format(date);
 };
@@ -63,25 +72,25 @@ const getOrderUnits = (order: OwnedOrderListItem) => {
 const summaryCards = computed(() => [
   {
     key: "orders",
-    label: "სულ შეკვეთები",
+    label: t("სულ შეკვეთები"),
     value: String(props.summary?.total_orders ?? props.totalCount),
-    helper: "პროფილის სრული ისტორია",
+    helper: t("პროფილის სრული ისტორია"),
     icon: CubeIcon,
   },
   {
     key: "spent",
-    label: "დახარჯული თანხა",
+    label: t("დახარჯული თანხა"),
     value: `${formatMoney(props.summary?.total_spent ?? "0.00")} GEL`,
-    helper: "გაუქმებულების გარეშე",
+    helper: t("გაუქმებულების გარეშე"),
     icon: BanknotesIcon,
   },
   {
     key: "last-order",
-    label: "ბოლო შეკვეთა",
+    label: t("ბოლო შეკვეთა"),
     value: props.summary?.last_order_at
       ? formatDate(props.summary.last_order_at)
-      : "ჯერ არა",
-    helper: "ყველაზე ახალი აქტივობა",
+      : t("ჯერ არა"),
+    helper: t("ყველაზე ახალი აქტივობა"),
     icon: CalendarDaysIcon,
   },
 ]);
@@ -111,14 +120,13 @@ const goToPage = (page: number | null) => {
         <p
           class="text-xs font-semibold uppercase tracking-[0.14em] text-accent-primary"
         >
-          შეკვეთების ისტორია
+          {{ t("შეკვეთების ისტორია") }}
         </p>
         <h2 class="mt-2 text-[24px] font-extrabold leading-tight text-text-primary sm:text-[28px]">
-          ჩემი შეკვეთები
+          {{ t("ჩემი შეკვეთები") }}
         </h2>
         <p class="mt-2 text-sm leading-6 text-text-secondary sm:mt-3 sm:leading-7">
-          გადახედე უკვე შექმნილ შეკვეთებს, მიმდინარე სტატუსებს და შენს
-          აქტივობას ერთ სივრცეში.
+          {{ t("გადახედე უკვე შექმნილ შეკვეთებს, მიმდინარე სტატუსებს და შენს აქტივობას ერთ სივრცეში.") }}
         </p>
       </div>
 
@@ -126,7 +134,7 @@ const goToPage = (page: number | null) => {
         class="inline-flex w-fit items-center gap-2 rounded-full border border-border-default bg-surface-2 px-3 py-1.5 text-sm font-semibold text-text-secondary sm:px-4 sm:py-2"
       >
         <CubeIcon class="h-4 w-4 shrink-0 text-accent-primary" aria-hidden="true" />
-        {{ totalCount }} შეკვეთა
+        {{ accountOrderCount(locale, totalCount) }}
       </div>
     </div>
 
@@ -185,10 +193,10 @@ const goToPage = (page: number | null) => {
                 />
                 {{ formatDate(order.created_at) }}
               </span>
-              <span>{{ getOrderUnits(order) }} ცალი</span>
-              <span>{{ getPaymentMethodLabel(order.payment_method) }}</span>
-              <span>{{ getPaymentStatusLabel(order.payment_status, order.payment_method) }}</span>
-          <OrderRefundSummary :refund="order.refund_summary" />
+              <span>{{ checkoutCount(locale, getOrderUnits(order), "ცალი") }}</span>
+              <span>{{ t(getPaymentMethodLabel(order.payment_method)) }}</span>
+              <span>{{ t(getPaymentStatusLabel(order.payment_status, order.payment_method)) }}</span>
+          <OrderRefundSummary :locale="locale" :refund="order.refund_summary" />
             </div>
           </div>
 
@@ -199,7 +207,7 @@ const goToPage = (page: number | null) => {
               <p
                 class="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted"
               >
-                ჯამი
+                {{ t("ჯამი") }}
               </p>
               <p class="mt-1 text-xl font-extrabold leading-none text-accent-primary sm:text-2xl">
                 {{ formatMoney(order.total) }} GEL
@@ -208,11 +216,11 @@ const goToPage = (page: number | null) => {
 
             <BaseButton
               as="nuxt-link"
-              :to="`/profile/orders/${order.public_token}`"
+              :to="localPath(`/profile/orders/${order.public_token}`)"
               variant="accent-outline"
               class="whitespace-nowrap px-4 py-2.5 sm:px-5 sm:py-3"
             >
-              დეტალების ნახვა
+              {{ t("დეტალების ნახვა") }}
             </BaseButton>
           </div>
         </div>
@@ -223,17 +231,17 @@ const goToPage = (page: number | null) => {
       v-else
       class="mt-4 rounded-[20px] border border-border-default bg-surface-2 px-4 py-6 text-center sm:mt-6 sm:rounded-[22px] sm:px-6 sm:py-8"
     >
-      <p class="text-lg font-bold text-text-primary">შეკვეთები ჯერ არ არის</p>
+      <p class="text-lg font-bold text-text-primary">{{ t("შეკვეთები ჯერ არ არის") }}</p>
       <p class="mt-3 text-sm leading-7 text-text-secondary">
-        პირველი შეკვეთის შემდეგ ისტორია აქ დაგხვდება.
+        {{ t("პირველი შეკვეთის შემდეგ ისტორია აქ დაგხვდება.") }}
       </p>
       <BaseButton
         as="nuxt-link"
-        to="/catalog"
+        :to="localPath('/catalog')"
         variant="primary"
         class="mt-5 px-6 py-3.5"
       >
-        კატალოგში დაბრუნება
+        {{ t("კატალოგში დაბრუნება") }}
       </BaseButton>
     </div>
 
@@ -242,7 +250,7 @@ const goToPage = (page: number | null) => {
       class="mt-4 flex flex-col gap-3 border-t border-border-default pt-4 sm:mt-6 sm:flex-row sm:items-center sm:justify-between sm:pt-5"
     >
       <p class="text-sm text-text-secondary">
-        გვერდი {{ currentPage }} / {{ totalPages }}
+        {{ t("გვერდი") }} {{ currentPage }} / {{ totalPages }}
       </p>
 
       <div class="flex items-center gap-3">
@@ -253,7 +261,7 @@ const goToPage = (page: number | null) => {
           :disabled="!previousPage"
           @click="goToPage(previousPage)"
         >
-          წინა
+          {{ t("წინა") }}
         </BaseButton>
         <BaseButton
           type="button"
@@ -262,7 +270,7 @@ const goToPage = (page: number | null) => {
           :disabled="!nextPage"
           @click="goToPage(nextPage)"
         >
-          შემდეგი
+          {{ t("შემდეგი") }}
         </BaseButton>
       </div>
     </div>

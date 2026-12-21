@@ -2,6 +2,13 @@
 import { CheckCircleIcon, ExclamationCircleIcon, InformationCircleIcon } from "@heroicons/vue/20/solid";
 import type { CatalogProductCompatibility } from "~/types/catalog";
 
+import { inject, type Ref } from "vue";
+import type { HomeLocale } from "~/utils/homeCopy";
+import { uiLocaleKey, uiText } from "~/utils/uiLocale";
+
+const locale = inject<Ref<HomeLocale | undefined> | undefined>(uiLocaleKey, undefined);
+const t = (value: string) => uiText(locale?.value, value);
+
 const props = defineProps<{ compatibility?: CatalogProductCompatibility | null }>();
 
 const badges = {
@@ -35,6 +42,6 @@ const badge = computed(() => {
     :class="badge.color"
   >
     <component :is="badge.icon" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-    {{ badge.label }}
+    {{ t(badge.label) }}
   </span>
 </template>

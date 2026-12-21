@@ -1,3 +1,4 @@
+import { catalogSourcePath } from "~/utils/catalogLocale";
 import { normalizeSeoPath } from "~/utils/seoIndexing";
 
 type BuildSingleViewPathInput = {
@@ -77,7 +78,7 @@ export const buildCatalogCategoryPath = (slug: string) => {
 
 export const getCatalogCategorySlugFromPath = (path: string) => {
   const normalizedPath = normalizeSeoPath(path);
-  const matches = normalizedPath.match(/^\/catalog\/category\/([^/]+)$/);
+  const matches = catalogSourcePath(normalizedPath).match(/^\/catalog\/category\/([^/]+)$/);
   return matches?.[1] || null;
 };
 

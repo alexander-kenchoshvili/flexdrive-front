@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { catalogLocalePath, catalogSourcePath } from "~/utils/catalogLocale";
+import { headerCopy, type HeaderLocale } from "~/utils/headerCopy";
 import { Teleport, useId } from "vue";
 import { onClickOutside, useDebounceFn, useMediaQuery } from "@vueuse/core";
 import { Dialog, DialogPanel, DialogTitle } from "@headlessui/vue";
@@ -25,6 +27,7 @@ const emit = defineEmits<{
 
 const props = withDefaults(
   defineProps<{
+    locale?: HeaderLocale;
     hideMobileTrigger?: boolean;
     sheetOnly?: boolean;
     inline?: boolean;
@@ -41,7 +44,9 @@ const props = withDefaults(
   },
 );
 
+const copy = computed(() => headerCopy[props.locale ?? "ka"]);
 const route = useRoute();
+const localizedPath = (path: string) => catalogLocalePath(path, props.locale === "ka" ? undefined : props.locale);
 const router = useRouter();
 // This presentation change includes 768px; wider layouts retain their existing controls.
 const isMobileViewport = useMediaQuery("(max-width: 768px)");
@@ -61,7 +66,7 @@ const rootRef = ref<HTMLElement | null>(null);
 const mobileInputRef = ref<HTMLInputElement | null>(null);
 
 const searchInputId = "header-search-" + useId();
-const searchPlaceholder = "მოძებნე ნაწილი, OEM, SKU ან VIN";
+const searchPlaceholder = computed(() => copy.value.searchPlaceholder);
 
 const searchText = useCatalogSearchText();
 const isDesktopOpen = ref(false);
@@ -73,7 +78,7 @@ const categoriesPending = ref(false);
 const suggestions = ref<CatalogProductSuggestion[]>([]);
 const visibleSuggestions = computed(() => isMobileViewport.value ? suggestions.value.slice(0, 3) : suggestions.value);
 const suggestionsPending = ref(false);
-const suggestionsError = ref<string | null>(null);
+const suggestionsError = ref<true | null>(null);
 const activeSuggestionIndex = ref(-1);
 const latestSuggestionsRequestId = ref(0);
 const lastCompletedQuery = ref("");
@@ -85,7 +90,8 @@ const isVinQuery = computed(() => /^vin[\s:]+/i.test(normalizedSearchText.value)
   || (/^[a-z0-9]{17}$/i.test(normalizedSearchText.value)
     && /[a-z]/i.test(normalizedSearchText.value) && /[0-9]/.test(normalizedSearchText.value)));
 const vinPending = ref(false);
-const vinMessage = ref("");
+const vinNotice = ref<(() => string) | null>(null);
+const vinMessage = computed(() => vinNotice.value?.() ?? "");
 let vinRequestId = 0;
 let vinController: AbortController | null = null;
 const cancelVinLookup = () => {
@@ -140,7 +146,7 @@ const activeSuggestionId = (surface: SuggestionSurface) =>
     : undefined;
 
 const mobileTriggerLabel = computed(
-  () => normalizedSearchText.value || "მოძებნე ნაწილი",
+  () => normalizedSearchText.value || copy.value.findPart,
 );
 
 const resetSuggestionsState = () => {
@@ -183,11 +189,11 @@ const vehicleError = ref(false);
 let vehicleRequestId = 0;
 let disposed = false;
 const filterError = computed(() => categoriesError.value || makesError.value || vehicleError.value
-  ? "ფილტრების ჩატვირთვა ვერ მოხერხდა." : "");
+  ? copy.value.filtersError : "");
 const categoryOptions = computed(() => categories.value.filter((category) => !category.parent).map((category) => ({ label: category.name, value: category.slug })));
-const makeOptions = computed(() => [{ label: "ყველა მარკა", value: "" }, ...makes.value.map((make) => ({ label: make.name, value: make.slug }))]);
-const modelOptions = computed(() => [{ label: "ყველა მოდელი", value: "" }, ...models.value.map((model) => ({ label: model.name, value: model.slug }))]);
-const yearOptions = computed(() => [{ label: "ყველა წელი", value: "" }, ...[...years.value].reverse().map(({ year }) => ({ label: String(year), value: String(year) }))]);
+const makeOptions = computed(() => [{ label: copy.value.anyMake, value: "" }, ...makes.value.map((make) => ({ label: make.name, value: make.slug }))]);
+const modelOptions = computed(() => [{ label: copy.value.anyModel, value: "" }, ...models.value.map((model) => ({ label: model.name, value: model.slug }))]);
+const yearOptions = computed(() => [{ label: copy.value.anyYear, value: "" }, ...[...years.value].reverse().map(({ year }) => ({ label: String(year), value: String(year) }))]);
 const canSubmit = computed(() => !vinPending.value && normalizedSearchText.value.length !== 1 && normalizedSearchText.value.length <= 255);
 const canClear = computed(() => Boolean(
   normalizedSearchText.value || selectedMake.value || selectedModel.value || selectedYear.value || selectedCategories.value.length,
@@ -199,24 +205,35 @@ const filterParams = computed(() => ({
   ...(selectedMake.value && selectedModel.value && selectedYear.value && selectedVariant.value ? { variant: selectedVariant.value } : {}),
   ...(selectedCategories.value.length ? { categories: selectedCategories.value.join(",") } : {}),
 }));
-const filtersKey = computed(() => JSON.stringify(filterParams.value));
+const searchLocale = computed(() => props.locale === "ka" ? undefined : props.locale);
+const filtersKey = computed(() => JSON.stringify([filterParams.value, searchLocale.value]));
+let categoryRequest = 0;
+watch(searchLocale, () => {
+  const refresh = categoriesLoaded.value || categoriesPending.value;
+  categoryRequest += 1;
+  categories.value = [];
+  categoriesPending.value = false;
+  categoriesLoaded.value = false;
+  if (refresh) void ensureCategoriesLoaded();
+});
 
 const ensureCategoriesLoaded = async () => {
   if (categoriesLoaded.value || categoriesPending.value) return;
+  const request = ++categoryRequest;
   categoriesPending.value = true;
   categoriesError.value = false;
   try {
-    const response = await getCatalogCategoriesRaw();
-    if (disposed) return;
+    const response = await getCatalogCategoriesRaw(false, searchLocale.value);
+    if (disposed || request !== categoryRequest) return;
     categories.value = response ?? [];
     selectedCategories.value = selectedCategories.value.map((value) =>
       categories.value.find((category) => String(category.id) === value)?.slug || value,
     );
     categoriesLoaded.value = true;
   } catch {
-    if (!disposed) categoriesError.value = true;
+    if (!disposed && request === categoryRequest) categoriesError.value = true;
   } finally {
-    if (!disposed) categoriesPending.value = false;
+    if (!disposed && request === categoryRequest) categoriesPending.value = false;
   }
 };
 const ensureMakesLoaded = async () => {
@@ -300,7 +317,7 @@ const fetchSuggestions = async (query: string) => {
   suggestionsError.value = null;
 
   try {
-    const response = await getCatalogProductSuggestions(normalizedQuery, filterParams.value);
+    const response = await getCatalogProductSuggestions(normalizedQuery, { ...filterParams.value, ...(searchLocale.value ? { locale: searchLocale.value } : {}) });
 
     if (disposed || requestId !== latestSuggestionsRequestId.value || requestedFilters !== filtersKey.value) return;
 
@@ -310,8 +327,7 @@ const fetchSuggestions = async (query: string) => {
     if (disposed || requestId !== latestSuggestionsRequestId.value || requestedFilters !== filtersKey.value) return;
 
     suggestions.value = [];
-    suggestionsError.value =
-      "ძიების შედეგების ჩატვირთვა ვერ მოხერხდა. სცადე ხელახლა.";
+    suggestionsError.value = true;
     lastCompletedQuery.value = normalizedQuery;
   } finally {
     if (requestId === latestSuggestionsRequestId.value) {
@@ -412,27 +428,28 @@ const scrollToCatalogResults = async (path: string) => {
 const submitSearch = async () => {
   const normalizedQuery = normalizedSearchText.value;
   if (!canSubmit.value) return;
-  const isCatalogSearch = /^\/catalog(?:\/category\/[^/]+)?\/?$/.test(route.path);
+  const isCatalogSearch = /^\/catalog(?:\/category\/[^/]+)?\/?$/.test(catalogSourcePath(route.path));
 
   if (isVinQuery.value) {
     if (isMobileViewport.value && !props.inline) isMobileOpen.value = true;
     else isDesktopOpen.value = true;
-    vinMessage.value = "";
+    vinNotice.value = null;
     resetSuggestionsState();
     const rawVin = normalizedQuery.replace(/^vin[\s:]+/i, "");
     if (rawVin.length !== 17) {
-      vinMessage.value = `ჩაწერე სრული, 17-სიმბოლოიანი VIN კოდი. ახლა ჩაწერილია ${rawVin.length} სიმბოლო.`;
+      vinNotice.value = () => copy.value.vinLength.replace("{value}", String(rawVin.length));
       return;
     }
     const forbiddenLetters = [...new Set(rawVin.toUpperCase().match(/[IOQ]/g) || [])];
     if (forbiddenLetters.length) {
-      vinMessage.value = forbiddenLetters.length === 1 && forbiddenLetters[0] === "O"
-        ? "VIN-ში ასო O არ გამოიყენება. გადაამოწმე, მის ადგილას ციფრი 0 ხომ არ უნდა იყოს."
-        : `VIN-ში ${forbiddenLetters.join(", ")} ${forbiddenLetters.length === 1 ? "ასო არ გამოიყენება" : "ასოები არ გამოიყენება"}. შეადარე ორიგინალ კოდს.`;
+      vinNotice.value = () => forbiddenLetters.length === 1 && forbiddenLetters[0] === "O"
+        ? copy.value.vinLetterO
+        : copy.value.vinLetters.replace("{value}", forbiddenLetters.join(", "))
+          .replace("{agreement}", forbiddenLetters.length === 1 ? "ასო არ გამოიყენება" : "ასოები არ გამოიყენება");
       return;
     }
     if (!/^[A-HJ-NPR-Z0-9]{17}$/i.test(rawVin)) {
-      vinMessage.value = "VIN-ში გამოიყენება მხოლოდ ლათინური ასოები და ციფრები. შეადარე ორიგინალ კოდს.";
+      vinNotice.value = () => copy.value.vinAllowed;
       return;
     }
     const requestId = ++vinRequestId;
@@ -447,7 +464,7 @@ const submitSearch = async () => {
       if (result.status === "matched") {
         // A new vehicle starts with all its parts, without stale part/category/
         // engine/price/page filters. Only derived vehicle filters enter the URL.
-        const destination = { path: "/catalog", query: { ...result.filters } };
+        const destination = { path: localizedPath("/catalog"), query: { ...result.filters } };
         const searchPath = router.resolve(destination).fullPath;
         // Release the mobile dialog's scroll lock before navigation/scrolling.
         closeAllSearchSurfaces();
@@ -461,18 +478,18 @@ const submitSearch = async () => {
       if (result.status === "not_in_catalog" || result.status === "no_coverage") {
         const vehicle = result.vehicle;
         const label = [`${vehicle.make} ${vehicle.model}`, vehicle.year, vehicle.variant_label].filter(Boolean).join(" · ");
-        vinMessage.value = result.status === "no_coverage"
-          ? `${label} ამოვიცანით, თუმცა ამ წლისთვის კატალოგში ნაწილები ჯერ არ გვაქვს.`
-          : `${label} ამოვიცანით, თუმცა ჩვენს მოდელებთან ზუსტი შეხამება ვერ მოხერხდა. აირჩიე მანქანა ფილტრებიდან.`;
+        vinNotice.value = () => result.status === "no_coverage"
+          ? copy.value.vinNoParts.replace("{value}", label)
+          : copy.value.vinNoMatch.replace("{value}", label);
       } else {
-        vinMessage.value = "VIN-ის სანდოდ ამოცნობა ვერ მოხერხდა. გადაამოწმე კოდი ან აირჩიე მანქანა ფილტრებიდან. ყველა ბაზრის ავტომობილი არ იძებნება.";
+        vinNotice.value = () => copy.value.vinUnrecognized;
       }
     } catch (error: unknown) {
       if (disposed || requestId !== vinRequestId) return;
       const status = (error as { response?: { status?: number } }).response?.status;
-      vinMessage.value = status === 429
-        ? "ძალიან ბევრი VIN მოთხოვნაა. მოიცადე ერთი წუთი ან აირჩიე მანქანა ფილტრებიდან."
-        : "VIN-ის სერვისი დროებით მიუწვდომელია. სცადე ხელახლა ან აირჩიე მანქანა ფილტრებიდან.";
+      vinNotice.value = () => status === 429
+        ? copy.value.vinRateLimit
+        : copy.value.vinUnavailable;
     } finally {
       if (requestId === vinRequestId) { vinPending.value = false; vinController = null; }
     }
@@ -488,12 +505,12 @@ const submitSearch = async () => {
     }
   }
   const query = { ...refinements, ...(normalizedQuery ? { q: normalizedQuery } : {}), ...filterParams.value };
-  const searchPath = router.resolve({ path: "/catalog", query }).fullPath;
+  const searchPath = router.resolve({ path: localizedPath("/catalog"), query }).fullPath;
 
   closeAllSearchSurfaces();
 
   await router.push({
-    path: "/catalog",
+    path: localizedPath("/catalog"),
     query,
   });
   clearCatalogRefinementsOnSubmit.value = false;
@@ -509,7 +526,7 @@ const goToSuggestion = async (suggestion: CatalogProductSuggestion) => {
   closeAllSearchSurfaces();
   const { make, model, year, variant } = filterParams.value;
   await navigateTo({
-    path: `/catalog/${suggestion.slug}`,
+    path: localizedPath(`/catalog/${suggestion.slug}`),
     query: make && model && year && variant ? { make, model, year, variant } : undefined,
   });
 };
@@ -519,8 +536,8 @@ const suggestionPriceLabel = (suggestion: CatalogProductSuggestion) => {
   return Number.isFinite(price) ? price.toFixed(2) : "0.00";
 };
 const suggestionStatusLabel = (suggestion: CatalogProductSuggestion) => {
-  if (suggestion.price_available === false) return "ფასი დასაზუსტებელია";
-  return suggestion.in_stock ? "მარაგშია" : "არ არის";
+  if (suggestion.price_available === false) return copy.value.askPrice;
+  return suggestion.in_stock ? copy.value.inStock : copy.value.outOfStock;
 };
 const suggestionStatusClass = (suggestion: CatalogProductSuggestion) => {
   if (suggestion.price_available === false) {
@@ -573,7 +590,7 @@ const handleInputKeydown = async (event: KeyboardEvent) => {
 const syncSearchTextFromRoute = () => {
   clearCatalogRefinementsOnSubmit.value = false;
   const first = (value: unknown) => String((Array.isArray(value) ? value[0] : value) || "");
-  const inCatalog = /^\/catalog(?:\/category\/[^/]+)?\/?$/.test(route.path);
+  const inCatalog = /^\/catalog(?:\/category\/[^/]+)?\/?$/.test(catalogSourcePath(route.path));
   selectedMake.value = inCatalog ? first(route.query.make) : "";
   selectedModel.value = selectedMake.value ? first(route.query.model) : "";
   selectedYear.value = selectedMake.value ? first(route.query.year) : "";
@@ -590,7 +607,7 @@ watch([normalizedSearchText, filtersKey], ([nextValue]) => {
   // Invalidate in-flight responses immediately, before the next debounce starts.
   resetSuggestionsState();
   cancelVinLookup();
-  vinMessage.value = "";
+  vinNotice.value = null;
 
   if (isVinQuery.value || !suggestionsEnabled.value) return;
 
@@ -667,7 +684,7 @@ defineExpose({
       >
         <Teleport to="#header-compact-search" :disabled="!compactSearchMounted || !searchInToolbar">
           <div class="min-w-0 max-[1088px]:self-end" :class="props.hideVehicleFilters ? 'order-2 self-end' : 'order-1 md:order-2'">
-            <label v-if="!props.hideVehicleFilters" :for="searchInputId + '-inline'" class="sr-only text-sm font-semibold text-text-secondary min-[1089px]:not-sr-only min-[1089px]:mb-2 min-[1089px]:block">ნაწილი ან VIN</label>
+            <label v-if="!props.hideVehicleFilters" :for="searchInputId + '-inline'" class="sr-only text-sm font-semibold text-text-secondary min-[1089px]:not-sr-only min-[1089px]:mb-2 min-[1089px]:block">{{ copy.partOrVin }}</label>
             <button
               v-if="compactMobileFilters" type="button" aria-haspopup="dialog" :aria-expanded="isMobileOpen"
               :aria-label="searchPlaceholder"
@@ -675,14 +692,14 @@ defineExpose({
               @click="openMobileSheet"
             >
               <BaseIcon name="search" :size="18" class="shrink-0 text-text-muted" aria-hidden="true" />
-              <span data-clarity-mask="true" class="min-w-0 truncate" :class="normalizedSearchText ? 'text-text-primary' : 'text-text-muted'">{{ normalizedSearchText || "ნაწილი ან VIN კოდი" }}</span>
+              <span data-clarity-mask="true" class="min-w-0 truncate" :class="normalizedSearchText ? 'text-text-primary' : 'text-text-muted'">{{ normalizedSearchText || copy.partOrVinCode }}</span>
             </button>
             <div v-else class="header-search-control flex h-12 min-w-0 items-center gap-2 rounded-xl border border-header-border bg-header-surface px-3 transition-colors focus-within:border-accent-primary focus-within:bg-surface max-[639px]:h-10 max-[639px]:gap-1.5 max-[639px]:px-2.5" :class="searchInToolbar ? 'max-[1088px]:pr-1' : ''">
               <BaseIcon name="search" :size="18" class="shrink-0 text-text-muted" aria-hidden="true" />
               <input
                 :id="searchInputId + '-inline'" :form="searchInputId + '-form'" name="q" ref="mobileInputRef"
                 v-model="searchText" type="search"
-                :placeholder="compactSearchMounted && isMobileViewport ? 'ნაწილი ან VIN კოდი' : searchPlaceholder" :aria-label="searchPlaceholder"
+                :placeholder="compactSearchMounted && isMobileViewport ? copy.partOrVinCode : searchPlaceholder" :aria-label="searchPlaceholder"
                 role="combobox" aria-autocomplete="list" aria-haspopup="listbox"
                 :aria-expanded="suggestionListOpen('inline')"
                 :aria-controls="suggestionListOpen('inline') ? suggestionListId('inline') : undefined"
@@ -698,12 +715,13 @@ defineExpose({
                 :disabled="!canSubmit"
                 class="h-10 !min-h-0 shrink-0 rounded-lg px-3 text-sm max-[849px]:h-8 max-[849px]:!px-2 max-[849px]:!py-1 max-[849px]:text-xs max-[659px]:h-6 max-[659px]:!py-0 max-[659px]:text-[10px]"
                 :class="{ 'min-[769px]:hidden': !searchInToolbar }"
-              >ძებნა</BaseButton>
+              >{{ copy.search }}</BaseButton>
             </div>
           </div>
         </Teleport>
         <div class="contents">
           <HeaderSearchFilters
+            :locale="props.locale"
             v-if="!props.hideVehicleFilters && !compactMobileFilters"
             embedded
             class="order-2 min-w-0 md:order-1 md:col-span-2 min-[1248px]:col-span-1"
@@ -719,8 +737,8 @@ defineExpose({
             @clear="clearFilters" @retry="ensureFiltersLoaded"
           />
           <div v-show="!compactMobileFilters" class="order-3 grid md:max-[1088px]:hidden max-[659px]:!grid-rows-[2.5rem] max-[639px]:!grid-rows-[2rem]" :class="[props.hideVehicleFilters ? 'grid-rows-[3rem]' : 'grid-rows-[3rem] md:grid-rows-[1.25rem_3rem] md:gap-2', { 'max-[768px]:hidden': props.compactCatalogLayout }]">
-            <button v-if="canClear && !props.hideVehicleFilters" type="button" class="hidden h-5 items-center justify-start rounded text-sm font-semibold text-text-secondary transition-colors hover:text-accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary min-[1089px]:inline-flex" @click="clearFilters">გასუფთავება</button>
-            <BaseButton type="submit" :disabled="!canSubmit" class="h-12 shrink-0 rounded-xl px-4 sm:min-w-[112px] sm:px-6 min-[1248px]:min-w-[132px] min-[1248px]:px-7 max-[767px]:w-full max-[767px]:text-base max-[659px]:h-10 max-[659px]:!min-h-0 max-[659px]:!py-2 max-[659px]:text-sm max-[639px]:h-8 max-[639px]:!py-1 max-[639px]:text-xs" :class="props.hideVehicleFilters ? 'row-start-1' : 'row-start-1 md:row-start-2'">ძებნა</BaseButton>
+            <button v-if="canClear && !props.hideVehicleFilters" type="button" class="hidden h-5 items-center justify-start rounded text-sm font-semibold text-text-secondary transition-colors hover:text-accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary min-[1089px]:inline-flex" @click="clearFilters">{{ copy.clear }}</button>
+            <BaseButton type="submit" :disabled="!canSubmit" class="h-12 shrink-0 rounded-xl px-4 sm:min-w-[112px] sm:px-6 min-[1248px]:min-w-[132px] min-[1248px]:px-7 max-[767px]:w-full max-[767px]:text-base max-[659px]:h-10 max-[659px]:!min-h-0 max-[659px]:!py-2 max-[659px]:text-sm max-[639px]:h-8 max-[639px]:!py-1 max-[639px]:text-xs" :class="props.hideVehicleFilters ? 'row-start-1' : 'row-start-1 md:row-start-2'">{{ copy.search }}</BaseButton>
           </div>
         </div>
       </form>
@@ -733,10 +751,10 @@ defineExpose({
           v-if="isDesktopOpen && suggestionsEnabled && normalizedSearchText && !isVinQuery"
           :class="!props.hideVehicleFilters && !compactMobileFilters ? 'max-[767px]:top-12 max-[639px]:top-10' : ''"
           class="header-search-scroll absolute inset-x-0 top-full z-50 mt-3 max-h-[min(28rem,55dvh)] overflow-y-auto overscroll-contain rounded-2xl border border-header-border bg-surface p-3 shadow-[0_24px_60px_-20px_var(--shadow-color)] sm:p-4" aria-live="polite" :aria-busy="suggestionsPending">
-          <p v-if="showTypingHint" class="text-sm text-text-muted">ჩაწერე მინიმუმ 2 სიმბოლო.</p>
-          <p v-else-if="suggestionsPending" class="text-sm text-text-muted">იტვირთება…</p>
-          <p v-else-if="suggestionsError" class="text-sm text-warning">{{ suggestionsError }}</p>
-          <ul v-else-if="showSuggestionList" :id="suggestionListId('inline')" role="listbox" class="space-y-2" aria-label="ნაპოვნი პროდუქტები">
+          <p v-if="showTypingHint" class="text-sm text-text-muted">{{ copy.typingHint }}</p>
+          <p v-else-if="suggestionsPending" class="text-sm text-text-muted">{{ copy.loading }}</p>
+          <p v-else-if="suggestionsError" class="text-sm text-warning">{{ copy.resultsError }}</p>
+          <ul v-else-if="showSuggestionList" :id="suggestionListId('inline')" role="listbox" class="space-y-2" :aria-label="copy.results">
             <li v-for="(suggestion, index) in visibleSuggestions" :key="suggestion.id" role="presentation">
               <button
                 type="button" role="option" tabindex="-1"
@@ -758,13 +776,13 @@ defineExpose({
                   <span class="mt-1 block text-xs text-text-muted">{{ suggestion.fitment_summary }}</span>
                   <span class="mt-1 inline-flex rounded-md border px-2 py-0.5 text-xs" :class="suggestionStatusClass(suggestion)">{{ suggestionStatusLabel(suggestion) }}</span>
                 </span>
-                <span class="col-start-2 min-w-0 max-w-full text-left text-sm font-bold text-accent-primary sm:shrink-0 sm:text-right">{{ suggestion.price_available === false ? 'ფასი დასაზუსტებელია' : `${suggestionPriceLabel(suggestion)} GEL` }}</span>
+                <span class="col-start-2 min-w-0 max-w-full text-left text-sm font-bold text-accent-primary sm:shrink-0 sm:text-right">{{ suggestion.price_available === false ? copy.askPrice : `${suggestionPriceLabel(suggestion)} GEL` }}</span>
               </button>
             </li>
           </ul>
-          <p v-else-if="showNoResults" class="text-sm text-text-secondary">შედეგი ვერ მოიძებნა. შეცვალე სიტყვა ან არჩეული ფილტრები.</p>
+          <p v-else-if="showNoResults" class="text-sm text-text-secondary">{{ copy.noResults }}</p>
           <BaseButton v-if="showSuggestionList" variant="ghost" class="mt-3 w-full items-center justify-center" @click="submitSearch">
-            <span>ყველა შედეგის ნახვა</span>
+            <span>{{ copy.viewResults }}</span>
             <span aria-hidden="true">→</span>
           </BaseButton>
         </div>
@@ -800,7 +818,7 @@ defineExpose({
           @click="openDesktopPanel"
           @keydown="handleInputKeydown"
         />
-        <BaseButton type="submit" :disabled="!canSubmit">ძებნა</BaseButton>
+        <BaseButton type="submit" :disabled="!canSubmit">{{ copy.search }}</BaseButton>
       </form>
       <transition name="header-search-panel">
         <div
@@ -809,6 +827,7 @@ defineExpose({
           @keydown.esc.stop="closeDesktopPanel"
         >
           <HeaderSearchFilters
+            :locale="props.locale"
             :make="selectedMake" :model="selectedModel" :year="selectedYear"
             :selected-categories="selectedCategories" :category-options="categoryOptions"
             :make-options="makeOptions" :model-options="modelOptions" :year-options="yearOptions"
@@ -826,10 +845,10 @@ defineExpose({
 
           </div>
           <div v-if="suggestionsEnabled && normalizedSearchText && !isVinQuery" class="mt-4 border-t border-border-default pt-4" aria-live="polite" :aria-busy="suggestionsPending">
-            <p v-if="showTypingHint" class="text-sm text-text-muted">ჩაწერე მინიმუმ 2 სიმბოლო.</p>
-            <p v-else-if="suggestionsPending" class="text-sm text-text-muted">იტვირთება…</p>
-            <p v-else-if="suggestionsError" class="text-sm text-warning">{{ suggestionsError }}</p>
-            <ul v-else-if="showSuggestionList" :id="suggestionListId('desktop')" role="listbox" class="space-y-2" aria-label="ნაპოვნი პროდუქტები">
+            <p v-if="showTypingHint" class="text-sm text-text-muted">{{ copy.typingHint }}</p>
+            <p v-else-if="suggestionsPending" class="text-sm text-text-muted">{{ copy.loading }}</p>
+            <p v-else-if="suggestionsError" class="text-sm text-warning">{{ copy.resultsError }}</p>
+            <ul v-else-if="showSuggestionList" :id="suggestionListId('desktop')" role="listbox" class="space-y-2" :aria-label="copy.results">
               <li v-for="(suggestion, index) in visibleSuggestions" :key="suggestion.id" role="presentation">
                 <button
                   type="button" role="option" tabindex="-1"
@@ -851,13 +870,13 @@ defineExpose({
                     <span class="mt-1 block text-xs text-text-muted">{{ suggestion.fitment_summary }}</span>
                     <span class="mt-1 inline-flex rounded-md border px-2 py-0.5 text-xs" :class="suggestionStatusClass(suggestion)">{{ suggestionStatusLabel(suggestion) }}</span>
                   </span>
-                  <span class="shrink-0 text-right text-sm font-bold text-accent-primary">{{ suggestion.price_available === false ? 'ფასი დასაზუსტებელია' : `${suggestionPriceLabel(suggestion)} GEL` }}</span>
+                  <span class="shrink-0 text-right text-sm font-bold text-accent-primary">{{ suggestion.price_available === false ? copy.askPrice : `${suggestionPriceLabel(suggestion)} GEL` }}</span>
                 </button>
               </li>
             </ul>
-            <p v-else-if="showNoResults" class="text-sm text-text-secondary">შედეგი ვერ მოიძებნა. შეცვალე სიტყვა ან არჩეული ფილტრები.</p>
+            <p v-else-if="showNoResults" class="text-sm text-text-secondary">{{ copy.noResults }}</p>
             <BaseButton v-if="showSuggestionList" variant="ghost" class="mt-3 w-full items-center justify-center" @click="submitSearch">
-              <span>ყველა შედეგის ნახვა</span>
+              <span>{{ copy.viewResults }}</span>
               <span aria-hidden="true">→</span>
             </BaseButton>
           </div>
@@ -881,8 +900,8 @@ defineExpose({
         <DialogPanel class="flex h-[100dvh] w-full min-w-0 flex-col bg-surface">
           <div class="shrink-0 border-b border-header-border px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))]">
             <div class="mb-3 flex items-center justify-between gap-3">
-              <DialogTitle class="text-base font-bold text-text-primary">ძებნა</DialogTitle>
-              <BaseButton variant="ghost" aria-label="ძიების დახურვა" @click="closeMobileSheet">
+              <DialogTitle class="text-base font-bold text-text-primary">{{ copy.search }}</DialogTitle>
+              <BaseButton variant="ghost" :aria-label="copy.closeSearch" @click="closeMobileSheet">
                 <span aria-hidden="true" class="text-2xl leading-none">×</span>
               </BaseButton>
             </div>
@@ -904,6 +923,7 @@ defineExpose({
           </div>
           <div class="header-search-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4">
             <HeaderSearchFilters
+              :locale="props.locale"
               :make="selectedMake" :model="selectedModel" :year="selectedYear"
               :selected-categories="selectedCategories" :category-options="categoryOptions"
               :make-options="makeOptions" :model-options="modelOptions" :year-options="yearOptions"
@@ -921,10 +941,10 @@ defineExpose({
 
           </div>
           <div v-if="suggestionsEnabled && normalizedSearchText && !isVinQuery" class="mt-4 border-t border-border-default pt-4" aria-live="polite" :aria-busy="suggestionsPending">
-              <p v-if="showTypingHint" class="text-sm text-text-muted">ჩაწერე მინიმუმ 2 სიმბოლო.</p>
-              <p v-else-if="suggestionsPending" class="text-sm text-text-muted">იტვირთება…</p>
-              <p v-else-if="suggestionsError" class="text-sm text-warning">{{ suggestionsError }}</p>
-              <ul v-else-if="showSuggestionList" :id="suggestionListId('mobile')" role="listbox" class="space-y-2" aria-label="ნაპოვნი პროდუქტები">
+              <p v-if="showTypingHint" class="text-sm text-text-muted">{{ copy.typingHint }}</p>
+              <p v-else-if="suggestionsPending" class="text-sm text-text-muted">{{ copy.loading }}</p>
+              <p v-else-if="suggestionsError" class="text-sm text-warning">{{ copy.resultsError }}</p>
+              <ul v-else-if="showSuggestionList" :id="suggestionListId('mobile')" role="listbox" class="space-y-2" :aria-label="copy.results">
                 <li v-for="(suggestion, index) in visibleSuggestions" :key="suggestion.id" role="presentation">
                   <button
                     type="button" role="option" tabindex="-1"
@@ -944,22 +964,22 @@ defineExpose({
                     <span class="min-w-0 flex-1">
                       <span class="header-search-result-title block text-sm font-semibold text-text-primary">{{ suggestion.name }}</span>
                       <span class="mt-1 block text-xs text-text-muted">{{ suggestion.fitment_summary }}</span>
-                      <span class="mt-1 block text-sm font-bold text-accent-primary">{{ suggestion.price_available === false ? 'ფასი დასაზუსტებელია' : `${suggestionPriceLabel(suggestion)} GEL` }}</span>
+                      <span class="mt-1 block text-sm font-bold text-accent-primary">{{ suggestion.price_available === false ? copy.askPrice : `${suggestionPriceLabel(suggestion)} GEL` }}</span>
                       <span class="mt-1 inline-flex rounded-md border px-2 py-0.5 text-xs" :class="suggestionStatusClass(suggestion)">{{ suggestionStatusLabel(suggestion) }}</span>
                     </span>
                   </button>
                 </li>
               </ul>
-              <p v-else-if="showNoResults" class="text-sm text-text-secondary">შედეგი ვერ მოიძებნა. შეცვალე სიტყვა ან არჩეული ფილტრები.</p>
+              <p v-else-if="showNoResults" class="text-sm text-text-secondary">{{ copy.noResults }}</p>
               <BaseButton v-if="showSuggestionList && !compactMobileFilters" variant="ghost" class="mt-3 w-full justify-between" @click="submitSearch">
-                <span>ყველა შედეგის ნახვა</span>
+                <span>{{ copy.viewResults }}</span>
                 <span aria-hidden="true">→</span>
               </BaseButton>
             </div>
           </div>
           <div v-if="compactMobileFilters" class="flex shrink-0 items-center gap-3 border-t border-header-border bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <BaseButton v-if="canClear" variant="ghost" size="sm" @click="clearFilters">გასუფთავება</BaseButton>
-            <BaseButton class="min-w-0 flex-1" :disabled="!canSubmit" @click="submitSearch">ძებნა</BaseButton>
+            <BaseButton v-if="canClear" variant="ghost" size="sm" @click="clearFilters">{{ copy.clear }}</BaseButton>
+            <BaseButton class="min-w-0 flex-1" :disabled="!canSubmit" @click="submitSearch">{{ copy.search }}</BaseButton>
           </div>
         </DialogPanel>
       </div>

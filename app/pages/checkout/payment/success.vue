@@ -3,6 +3,7 @@ import CardPaymentResultPage from "~/components/commerce/CardPaymentResultPage.v
 
 definePageMeta({
   skipCmsLoader: true,
+  alias: ["/en/checkout/payment/success", "/ru/checkout/payment/success"],
 });
 </script>
 

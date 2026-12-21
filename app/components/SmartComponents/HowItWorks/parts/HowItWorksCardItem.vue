@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { homeInterface, type HomeLocale } from "~/utils/homeCopy";
 import {
   ClockIcon,
   HeartIcon,
@@ -23,15 +24,16 @@ type AccentSegment = {
 };
 
 const props = defineProps<{
+  locale?: HomeLocale;
   item: HowItWorksItem;
 }>();
+const copy = computed(() => homeInterface[props.locale ?? "ka"]);
 
-const REGISTER_CTA_TEXT = "დარეგისტრირდი";
 const normalizeText = (value: string) => sanitizeText(value).toLowerCase();
 
 const isRegisterSegment = (segment: AccentSegment) =>
   segment.accent &&
-  normalizeText(segment.text) === normalizeText(REGISTER_CTA_TEXT);
+  normalizeText(segment.text) === normalizeText(copy.value.register);
 
 const iconMap: Record<HowItWorksCardIcon, Component> = {
   guest: UserPlusIcon,

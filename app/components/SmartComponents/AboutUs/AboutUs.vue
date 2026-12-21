@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { supportText } from "~/utils/supportCopy";
+import { supportLocalePath } from "~/utils/supportLocale";
+import { catalogLocalePath } from "~/utils/catalogLocale";
 import {
   ArrowRightIcon,
   ClipboardDocumentCheckIcon,
@@ -28,6 +31,8 @@ const props = defineProps<{
   data?: SmartComponentRenderData;
 }>();
 
+const locale = computed(() => props.data?.displayLocale);
+const t = (value: string) => supportText(locale.value, value);
 const globalStore = useGlobalStore();
 
 const toNumber = (value: unknown, fallback = 0) => {
@@ -41,7 +46,8 @@ const stripAccentSyntax = (value: string) =>
 const routePathFromSlug = (slug: string) => {
   const normalizedSlug = slug.trim().replace(/^\/+|\/+$/g, "");
   if (!normalizedSlug || normalizedSlug === "main") return "/";
-  return `/${normalizedSlug}`;
+  const path = `/${normalizedSlug}`;
+  return path === "/catalog" ? catalogLocalePath(path, locale.value) : supportLocalePath(path, locale.value);
 };
 
 const rawItems = computed<ContentItemData[]>(() => {
@@ -93,7 +99,7 @@ const breadcrumbLabel = computed(
 );
 
 const breadcrumbItems = computed(() => [
-  { label: "მთავარი", to: "/" },
+  { label: t("მთავარი"), to: locale.value ? `/${locale.value}` : "/" },
   { label: breadcrumbLabel.value },
 ]);
 
@@ -205,7 +211,7 @@ const hasVisibleContent = computed(
         <aside
           v-if="panel || features.length"
           class="min-w-0 rounded-lg border border-border-default bg-surface p-4 shadow-[0_24px_60px_-44px_var(--shadow-color)] sm:p-5 lg:p-6"
-          aria-label="FLEXDRIVE მოკლე ინფორმაცია"
+          :aria-label="t('FLEXDRIVE მოკლე ინფორმაცია')"
         >
           <div v-if="panel" class="min-w-0">
             <h2 class="text-lg font-extrabold text-text-primary sm:text-xl">

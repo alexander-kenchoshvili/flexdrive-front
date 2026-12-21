@@ -1,7 +1,9 @@
+import { catalogLocaleModules } from "./helpers/catalogLocale.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
+import { headerCopy } from "./helpers/headerCopy.mjs";
 import { catalogSearchTextRuntime } from "./helpers/catalogSearchText.mjs";
 
 const require = createRequire(import.meta.url);
@@ -22,7 +24,7 @@ function compile(path, mocks, globals, transform = (source) => source) {
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const exports = {};
   new Function("require", "exports", ...Object.keys(globals), output)(
-    (name) => name === "vue" ? { ...vue, Transition: slotComponent, Teleport: slotComponent, vModelText: {} } : mocks[name] ?? require(name), exports, ...Object.values(globals),
+    (name) => name === "vue" ? { ...vue, Transition: slotComponent, Teleport: slotComponent, vModelText: {} } : name === "~/utils/headerCopy" ? { headerCopy } : mocks[name] ?? catalogLocaleModules[name] ?? require(name), exports, ...Object.values(globals),
   );
   return exports.default;
 }

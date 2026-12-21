@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import type { HomeLocale } from "~/utils/homeCopy";
+import { commerceText } from "~/utils/commerceCopy";
 import BaseChoiceCard from "~/components/common/BaseChoiceCard.vue";
 import type { CheckoutPaymentMethod } from "~/types/commerce";
-defineProps<{
+const props = defineProps<{
+    locale?: HomeLocale;
   enabled?: boolean;
   loading?: boolean;
   disabled?: boolean;
@@ -10,23 +13,25 @@ defineProps<{
   minimumLabel?: string;
   quoteReady?: boolean;
 }>();
+const t = (value: string) => commerceText(props.locale, value);
+
 const emit = defineEmits<{ select: [method: CheckoutPaymentMethod] }>();
 
 // The server controls availability; unavailable choices remain native disabled radios.
 const options: Array<{ value: CheckoutPaymentMethod; title: string; logo: string; logoAlt: string; logoWidth: number; logoHeight: number }> = [
   {
     value: "credo_installment",
-    title: "კრედოს განვადება",
+    title: t("კრედოს განვადება"),
     logo: "/payments/credo-ge.svg",
-    logoAlt: "კრედო ბანკი",
+    logoAlt: t("კრედო ბანკი"),
     logoWidth: 200,
     logoHeight: 32,
   },
   {
     value: "credo_dayavi",
-    title: "დაყავი",
+    title: t("დაყავი"),
     logo: "/payments/dayavi.svg",
-    logoAlt: "დაყავი",
+    logoAlt: t("დაყავი"),
     logoWidth: 100,
     logoHeight: 40,
   },
@@ -43,7 +48,7 @@ const options: Array<{ value: CheckoutPaymentMethod; title: string; logo: string
     :value="option.value"
     :model-value="modelValue || ''"
     :title="option.title"
-    :description="loading ? 'ხელმისაწვდომობა მოწმდება.' : !enabled ? 'ამჟამად მიუწვდომელია.' : !quoteReady ? 'ჯერ გამოთვალე მიწოდების ფასი.' : !amountEligible ? `ხელმისაწვდომია ${minimumLabel || '150'} ₾-დან` : 'საბოლოო პირობებს ირჩევთ კრედოს გვერდზე. დამტკიცებას წყვეტს კრედო.'"
+    :description="loading ? t('ხელმისაწვდომობა მოწმდება.') : !enabled ? t('ამჟამად მიუწვდომელია.') : !quoteReady ? t('ჯერ გამოთვალე მიწოდების ფასი.') : !amountEligible ? t('ხელმისაწვდომია {amount} ₾-დან').replace('{amount}', minimumLabel || '150') : t('საბოლოო პირობებს ირჩევთ კრედოს გვერდზე. დამტკიცებას წყვეტს კრედო.')"
     :disabled="disabled || loading || !enabled || !quoteReady || !amountEligible"
     @update:model-value="emit('select', option.value)"
   >

@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import type { HomeLocale } from "~/utils/homeCopy";
+import { commerceText } from "~/utils/commerceCopy";
+import { accountLocalePath } from "~/utils/accountLocale";
+import { commerceLocalePath } from "~/utils/commerceLocale";
 import {
   ArrowRightOnRectangleIcon,
   ClipboardDocumentListIcon,
@@ -12,6 +16,7 @@ type ProfileSectionKey = "info" | "orders" | "wishlist";
 const props = withDefaults(
   defineProps<{
     activeSection: ProfileSectionKey;
+    locale?: HomeLocale;
     compactMobile?: boolean;
   }>(),
   {
@@ -20,31 +25,32 @@ const props = withDefaults(
 );
 
 const globalStore = useGlobalStore();
+const t = (value: string) => commerceText(props.locale, value);
 const { logout } = useAuth();
 
-const navigationItems = [
+const navigationItems = computed(() => [
   {
     key: "info" as const,
-    label: "ანგარიშის ინფორმაცია",
-    shortLabel: "ანგარიში",
-    to: "/profile",
+    label: t("ანგარიშის ინფორმაცია"),
+    shortLabel: t("ანგარიში"),
+    to: accountLocalePath("/profile", props.locale),
     icon: UserCircleIcon,
   },
   {
     key: "orders" as const,
-    label: "ჩემი შეკვეთები",
-    shortLabel: "შეკვეთები",
-    to: "/profile/orders",
+    label: t("ჩემი შეკვეთები"),
+    shortLabel: t("შეკვეთები"),
+    to: accountLocalePath("/profile/orders", props.locale),
     icon: ClipboardDocumentListIcon,
   },
   {
     key: "wishlist" as const,
-    label: "სურვილების სია",
-    shortLabel: "სურვილები",
-    to: "/wishlist",
+    label: t("სურვილების სია"),
+    shortLabel: t("სურვილები"),
+    to: commerceLocalePath("/wishlist", props.locale),
     icon: HeartIcon,
   },
-];
+]);
 
 const displayName = computed(() => {
   if (!globalStore.authResolved) return "";
@@ -90,7 +96,7 @@ const handleLogout = async () => {
           <p
             class="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent-primary"
           >
-            პირადი სივრცე
+            {{ t("პირადი სივრცე") }}
           </p>
 
           <p
@@ -121,7 +127,7 @@ const handleLogout = async () => {
         <p
           class="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent-primary"
         >
-          პირადი სივრცე
+          {{ t("პირადი სივრცე") }}
         </p>
         <p
           v-if="globalStore.authResolved"
@@ -138,11 +144,11 @@ const handleLogout = async () => {
       <button
         type="button"
         class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[13px] border border-border-default bg-surface px-2 text-xs font-semibold text-text-secondary transition-colors duration-200 hover:border-accent-primary/30 hover:text-text-primary"
-        aria-label="გასვლა"
+        :aria-label="t('გასვლა')"
         @click="handleLogout"
       >
         <ArrowRightOnRectangleIcon class="h-4 w-4" aria-hidden="true" />
-        <span>გასვლა</span>
+        <span>{{ t("გასვლა") }}</span>
       </button>
     </div>
 
@@ -203,7 +209,7 @@ const handleLogout = async () => {
         <template #left>
           <ArrowRightOnRectangleIcon class="h-5 w-5" aria-hidden="true" />
         </template>
-        გასვლა
+        {{ t("გასვლა") }}
       </BaseButton>
     </div>
   </section>

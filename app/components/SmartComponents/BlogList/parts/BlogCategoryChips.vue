@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import type { HomeLocale } from "~/utils/homeCopy";
+import { blogText } from "~/utils/blogLocale";
 import type { BlogCategoryFacet } from "~/types/blog";
 
 const props = withDefaults(
   defineProps<{
+    locale?: HomeLocale;
     categories?: BlogCategoryFacet[];
     selectedCategory?: string | null;
     disabled?: boolean;
@@ -13,6 +16,8 @@ const props = withDefaults(
     disabled: false,
   },
 );
+
+const t = (value: string) => blogText(props.locale, value);
 
 const emit = defineEmits<{
   (e: "update:selectedCategory", value: string | null): void;
@@ -35,7 +40,7 @@ const isActiveCategory = (name: string | null) =>
       ]"
       @click="emit('update:selectedCategory', null)"
     >
-      ყველა
+      {{ t("ყველა") }}
     </button>
 
     <button
@@ -51,7 +56,7 @@ const isActiveCategory = (name: string | null) =>
       ]"
       @click="emit('update:selectedCategory', category.name)"
     >
-      {{ category.name }}
+      {{ t(category.name) }}
     </button>
   </div>
 </template>

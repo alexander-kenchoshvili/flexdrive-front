@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { presentError, uiText } from "~/utils/uiLocale";
+import { supportText } from "~/utils/supportCopy";
+import { supportLocalePath } from "~/utils/supportLocale";
+import { catalogLocalePath } from "~/utils/catalogLocale";
 import { useMetaMarketing } from "~/composables/useMetaMarketing";
 import { toTypedSchema } from "@vee-validate/zod";
 import { useForm } from "vee-validate";
@@ -46,8 +50,12 @@ const { submitContactInquiry } = useContactApi();
 const { trackContact } = useMetaMarketing();
 const { contactInquirySchema } = useContactValidationSchemas();
 
+const locale = computed(() => props.data?.displayLocale);
+const t = (value: string) => uiText(locale.value, supportText(locale.value, value));
+const showError = (value?: string | null, field = false) =>
+  presentError(locale.value, value, value ? t(value) : "", field);
 const sectionTitle = computed(
-  () => sanitizeText(props.data?.title) || "დაგვიკავშირდით",
+  () => sanitizeText(props.data?.title) || t("დაგვიკავშირდით"),
 );
 const sectionSubtitle = computed(() =>
   sanitizeText(props.data?.subtitle),
@@ -61,7 +69,8 @@ const rawItems = computed<ContentItemData[]>(() => {
 const routePathFromSlug = (slug: string) => {
   const normalizedSlug = slug.trim().replace(/^\/+|\/+$/g, "");
   if (!normalizedSlug || normalizedSlug === "main") return "/";
-  return `/${normalizedSlug}`;
+  const path = `/${normalizedSlug}`;
+  return path === "/catalog" ? catalogLocalePath(path, locale.value) : supportLocalePath(path, locale.value);
 };
 
 const topics = computed<ContactTopic[]>(() =>
@@ -137,7 +146,12 @@ const topicOptions = computed(() =>
   })),
 );
 
-const footerContact = computed(() => footerStore.footer?.contact ?? null);
+const footerContact = computed(() => {
+  const contact = footerStore.footer?.contact;
+  if (!contact || !locale.value) return contact ?? null;
+  const copy = footerStore.footer?.home_translations?.[locale.value];
+  return { ...contact, working_hours: copy?.working_hours ?? contact.working_hours, city: copy?.city ?? contact.city };
+});
 const footerSocials = computed(() =>
   (footerStore.footer?.socials ?? []).filter((item) => item.type !== "email"),
 );
@@ -154,7 +168,7 @@ const supportRows = computed<SupportRow[]>(() => {
     contact.phone
       ? {
           key: "phone",
-          label: "ტელეფონი",
+          label: t("ტელეფონი"),
           value: contact.phone,
           href: normalizedPhoneLink(contact.phone),
           icon: PhoneIcon,
@@ -163,7 +177,7 @@ const supportRows = computed<SupportRow[]>(() => {
     contact.email
       ? {
           key: "email",
-          label: "ელფოსტა",
+          label: t("ელფოსტა"),
           value: contact.email,
           href: normalizedEmailLink(contact.email),
           icon: EnvelopeIcon,
@@ -172,7 +186,7 @@ const supportRows = computed<SupportRow[]>(() => {
     contact.working_hours
       ? {
           key: "working-hours",
-          label: "სამუშაო საათები",
+          label: t("სამუშაო საათები"),
           value: contact.working_hours,
           icon: ClockIcon,
         }
@@ -180,7 +194,7 @@ const supportRows = computed<SupportRow[]>(() => {
     contact.city
       ? {
           key: "city",
-          label: "ქალაქი",
+          label: t("ქალაქი"),
           value: contact.city,
           icon: MapPinIcon,
         }
@@ -199,8 +213,8 @@ const shortcutsIntroNotice = computed(
 );
 
 const breadcrumbItems = computed(() => [
-  { label: "მთავარი", to: "/" },
-  { label: "კონტაქტი" },
+  { label: "მთავარი", to: locale.value ? `/${locale.value}` : "/" },
+  { label: t("კონტაქტი") },
 ]);
 
 const isSuccessModalOpen = ref(false);
@@ -306,7 +320,7 @@ const submitContactForm = handleSubmit(
 
       successModalMessage.value =
         response.message ||
-        "შეტყობინება წარმატებით გაიგზავნა. სამუშაო საათებში მაქსიმალურად სწრაფად დაგიბრუნდებით პასუხს.";
+        t("შეტყობინება წარმატებით გაიგზავნა. სამუშაო საათებში მაქსიმალურად სწრაფად დაგიბრუნდებით პასუხს.");
 
       resetForm({
         values: initialFormValues,
@@ -327,7 +341,7 @@ const submitContactForm = handleSubmit(
       errorMessage.value =
         payload?.detail ||
         payload?.message ||
-        "შეტყობინების გაგზავნა ვერ მოხერხდა. სცადეთ თავიდან ან დაგვიკავშირდით ტელეფონით.";
+        t("შეტყობინების გაგზავნა ვერ მოხერხდა. სცადეთ თავიდან ან დაგვიკავშირდით ტელეფონით.");
 
       await scrollToFirstInvalidField(payload);
     } finally {
@@ -369,11 +383,10 @@ const submitContactForm = handleSubmit(
         >
           <div class="max-w-2xl">
             <h2 class="text-xl font-extrabold text-text-primary sm:text-2xl">
-              შეტყობინების გაგზავნა
+              {{ t("შეტყობინების გაგზავნა") }}
             </h2>
             <p class="mt-2 text-sm leading-7 text-text-secondary">
-              მიუთითეთ საკონტაქტო ინფორმაცია და მოკლედ აღწერეთ საკითხი.
-              შეკვეთის შემთხვევაში დაამატეთ შეკვეთის ნომერიც.
+              {{ t("მიუთითეთ საკონტაქტო ინფორმაცია და მოკლედ აღწერეთ საკითხი. შეკვეთის შემთხვევაში დაამატეთ შეკვეთის ნომერიც.") }}
             </p>
           </div>
 
@@ -386,22 +399,22 @@ const submitContactForm = handleSubmit(
             <BaseInput
               v-model="fullName"
               v-bind="fullNameAttrs"
-              label="სახელი და გვარი"
+              :label="t('სახელი და გვარი')"
               name="full_name"
               autocomplete="name"
-              placeholder="მაგ: ანა ბერიძე"
-              :error="errors.full_name"
+              :placeholder="t('მაგ: ანა ბერიძე')"
+              :error="showError(errors.full_name, true) || undefined"
               :disabled="loading"
             />
 
             <BaseInput
               v-model="phone"
               v-bind="phoneAttrs"
-              label="ტელეფონი"
+              :label="t('ტელეფონი')"
               name="phone"
               autocomplete="tel"
               placeholder="+995 5XX XX XX XX"
-              :error="errors.phone"
+              :error="showError(errors.phone, true) || undefined"
               :disabled="loading"
             />
 
@@ -409,24 +422,24 @@ const submitContactForm = handleSubmit(
               v-model="email"
               v-bind="emailAttrs"
               class="md:col-span-2"
-              label="ელფოსტა"
+              :label="t('ელფოსტა')"
               type="email"
               name="email"
               autocomplete="email"
               placeholder="you@example.com"
-              :error="errors.email"
+              :error="showError(errors.email, true) || undefined"
               :disabled="loading"
             />
 
             <BaseSelect
               v-model="topicSlug"
               v-bind="topicSlugAttrs"
-              label="საკითხის თემა"
+              :label="t('საკითხის თემა')"
               name="topic_slug"
               class="md:col-span-2"
-              placeholder="აირჩიეთ თემა"
+              :placeholder="t('აირჩიეთ თემა')"
               :options="topicOptions"
-              :error="errors.topic_slug"
+              :error="showError(errors.topic_slug, true) || undefined"
               :disabled="loading || !topicOptions.length"
             />
 
@@ -434,11 +447,11 @@ const submitContactForm = handleSubmit(
               v-model="orderNumber"
               v-bind="orderNumberAttrs"
               class="md:col-span-2"
-              label="შეკვეთის ნომერი (არასავალდებულო)"
+              :label="t('შეკვეთის ნომერი (არასავალდებულო)')"
               name="order_number"
               autocomplete="off"
-              placeholder="მაგ: ORD-20260515-000001"
-              :error="errors.order_number"
+              :placeholder="t('მაგ: ORD-20260515-000001')"
+              :error="showError(errors.order_number, true) || undefined"
               :disabled="loading"
             />
 
@@ -446,11 +459,11 @@ const submitContactForm = handleSubmit(
               v-model="message"
               v-bind="messageAttrs"
               class="md:col-span-2"
-              label="შეტყობინება"
+              :label="t('შეტყობინება')"
               name="message"
-              placeholder="მოკლედ აღწერეთ რაში გჭირდებათ დახმარება."
+              :placeholder="t('მოკლედ აღწერეთ რაში გჭირდებათ დახმარება.')"
               :rows="5"
-              :error="errors.message"
+              :error="showError(errors.message, true) || undefined"
               :disabled="loading"
             />
 
@@ -459,7 +472,7 @@ const submitContactForm = handleSubmit(
                 v-if="errorMessage"
                 class="mb-4 rounded-lg border border-error/20 bg-error/10 px-4 py-3 text-sm text-error"
               >
-                {{ errorMessage }}
+                {{ showError(errorMessage) }}
               </div>
 
               <div
@@ -468,7 +481,7 @@ const submitContactForm = handleSubmit(
                 <p class="text-xs leading-6 text-text-muted sm:max-w-md">
                   {{
                     responseNoteNotice?.description ||
-                    "სამუშაო საათებში შეტყობინებებს მაქსიმალურად სწრაფად ვამუშავებთ."
+                    t("სამუშაო საათებში შეტყობინებებს მაქსიმალურად სწრაფად ვამუშავებთ.")
                   }}
                 </p>
 
@@ -479,7 +492,7 @@ const submitContactForm = handleSubmit(
                   :loading="loading"
                   :disabled="loading"
                 >
-                  შეტყობინების გაგზავნა
+                  {{ t("შეტყობინების გაგზავნა") }}
                 </BaseButton>
               </div>
             </div>
@@ -491,7 +504,7 @@ const submitContactForm = handleSubmit(
             class="rounded-[22px] border border-border-default bg-surface p-4 shadow-[0_18px_44px_-38px_var(--shadow-color)] sm:rounded-[26px] sm:p-5"
           >
             <h2 class="text-lg font-extrabold text-text-primary">
-              {{ supportIntroNotice?.title || "სწრაფი კონტაქტი" }}
+              {{ supportIntroNotice?.title || t("სწრაფი კონტაქტი") }}
             </h2>
             <p
               v-if="supportIntroNotice?.description"
@@ -562,12 +575,12 @@ const submitContactForm = handleSubmit(
               id="contact-shortcuts-heading"
               class="text-lg font-extrabold text-text-primary sm:text-xl"
             >
-              {{ shortcutsIntroNotice?.title || "სწრაფი ბმულები" }}
+              {{ shortcutsIntroNotice?.title || t("სწრაფი ბმულები") }}
             </h2>
             <p class="mt-1 text-sm leading-6 text-text-secondary">
               {{
                 shortcutsIntroNotice?.description ||
-                "ხშირი პროცესების დეტალები ცალკე გვერდებზეა დალაგებული."
+                t("ხშირი პროცესების დეტალები ცალკე გვერდებზეა დალაგებული.")
               }}
             </p>
           </div>
@@ -609,7 +622,7 @@ const submitContactForm = handleSubmit(
 
   <BaseModal
     :show="isSuccessModalOpen"
-    title="შეტყობინება წარმატებით გაიგზავნა"
+    :title="t('შეტყობინება წარმატებით გაიგზავნა')"
     @close="closeSuccessModal"
   >
     <div class="flex flex-col items-center text-center">
@@ -621,8 +634,8 @@ const submitContactForm = handleSubmit(
 
       <p class="mt-5 max-w-md text-sm leading-7 text-text-secondary md:text-base">
         {{
-          successModalMessage ||
-          "თქვენი შეტყობინება მიღებულია. სამუშაო საათებში მაქსიმალურად სწრაფად დაგიბრუნდებით პასუხს, არასამუშაო დროს კი მომდევნო სამუშაო დღეს."
+          t(successModalMessage) ||
+          t("თქვენი შეტყობინება მიღებულია. სამუშაო საათებში მაქსიმალურად სწრაფად დაგიბრუნდებით პასუხს, არასამუშაო დროს კი მომდევნო სამუშაო დღეს.")
         }}
       </p>
     </div>
@@ -634,7 +647,7 @@ const submitContactForm = handleSubmit(
         :full-width="true"
         @click="closeSuccessModal"
       >
-        გასაგებია
+        {{ t("გასაგებია") }}
       </BaseButton>
     </template>
   </BaseModal>

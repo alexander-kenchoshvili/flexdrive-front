@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import type { HomeLocale } from "~/utils/homeCopy";
+import { accountText } from "~/utils/accountCopy";
+import { accountLocalePath } from "~/utils/accountLocale";
+import { checkoutCount, commerceText } from "~/utils/commerceCopy";
 import OrderRefundSummary from "~/components/commerce/OrderRefundSummary.vue";
 import type { Component } from "vue";
 import type { CommerceOrderStatus, OwnedOrderDetail } from "~/types/commerce";
@@ -19,8 +23,13 @@ import ProfileStatusBadge from "~/components/profile/ProfileStatusBadge.vue";
 import { useCommercePresentation } from "~/composables/commerce/useCommercePresentation";
 
 const props = defineProps<{
+  locale?: HomeLocale;
   order: OwnedOrderDetail;
 }>();
+
+const t = (value: string) => commerceText(props.locale, accountText(props.locale, value));
+const localPath = (path: string) => accountLocalePath(path, props.locale);
+
 
 type TrackingCardState = "complete" | "current" | "pending";
 type TrackableStatus = Exclude<CommerceOrderStatus, "cancelled">;
@@ -41,10 +50,10 @@ const formattedCreatedAt = computed(() => {
   const date = new Date(props.order.created_at);
 
   if (Number.isNaN(date.getTime())) {
-    return "თარიღი მიუწვდომელია";
+    return t("თარიღი მიუწვდომელია");
   }
 
-  return new Intl.DateTimeFormat("ka-GE", {
+  return new Intl.DateTimeFormat(props.locale ?? "ka-GE", {
     dateStyle: "long",
     timeStyle: "short",
   }).format(date);
@@ -71,24 +80,24 @@ const trackingStepMeta: Record<
 > = {
   new: {
     icon: ClipboardDocumentListIcon,
-    description: "შეკვეთა მიღებულია და უსაფრთხოდ დაფიქსირდა სისტემაში.",
+    description: t("შეკვეთა მიღებულია და უსაფრთხოდ დაფიქსირდა სისტემაში."),
   },
   confirmed: {
     icon: CheckBadgeIcon,
     description:
-      "შეკვეთა დადასტურებულია და მიმდინარეობს მიწოდების ორგანიზება.",
+      t("შეკვეთა დადასტურებულია და მიმდინარეობს მიწოდების ორგანიზება."),
   },
   processing: {
     icon: WrenchScrewdriverIcon,
-    description: "ამანათი მზადდება ჩასაბარებლად.",
+    description: t("ამანათი მზადდება ჩასაბარებლად."),
   },
   shipped: {
     icon: TruckIcon,
-    description: "შეკვეთა გზაშია და უკვე მიემართება შენამდე.",
+    description: t("შეკვეთა გზაშია და უკვე მიემართება შენამდე."),
   },
   delivered: {
     icon: HomeIcon,
-    description: "მიწოდება წარმატებით დასრულდა და შეკვეთა ჩაბარდა.",
+    description: t("მიწოდება წარმატებით დასრულდა და შეკვეთა ჩაბარდა."),
   },
 };
 
@@ -97,7 +106,7 @@ const getTrackingMeta = (key: string) =>
 
 const fallbackTrackingStep = {
   key: "new" as TrackableStatus,
-  label: "ახალი",
+  label: t("ახალი"),
   state: "pending" as TrackingCardState,
 };
 
@@ -184,11 +193,11 @@ const getTrackingPanelIconClasses = (state: string) => {
 const getTrackingStateLabel = (state: string) => {
   switch (state as TrackingCardState) {
     case "complete":
-      return "დასრულდა";
+      return t("დასრულდა");
     case "current":
-      return "მიმდინარე";
+      return t("მიმდინარე");
     default:
-      return "მოლოდინში";
+      return t("მოლოდინში");
   }
 };
 </script>
@@ -205,7 +214,7 @@ const getTrackingStateLabel = (state: string) => {
           <p
             class="text-xs font-semibold uppercase tracking-[0.14em] text-accent-primary"
           >
-            შეკვეთის დეტალი
+            {{ t("შეკვეთის დეტალი") }}
           </p>
           <h2
             class="mt-2 text-[28px] font-extrabold leading-tight text-text-primary"
@@ -222,8 +231,8 @@ const getTrackingStateLabel = (state: string) => {
               />
               {{ formattedCreatedAt }}
             </span>
-            <span>{{ getPaymentMethodLabel(order.payment_method) }}</span>
-            <span>{{ getPaymentStatusLabel(order.payment_status, order.payment_method) }}</span>
+            <span>{{ t(getPaymentMethodLabel(order.payment_method)) }}</span>
+            <span>{{ t(getPaymentStatusLabel(order.payment_status, order.payment_method)) }}</span>
           </div>
         </div>
 
@@ -233,11 +242,11 @@ const getTrackingStateLabel = (state: string) => {
           <ProfileStatusBadge :status="order.status" />
           <BaseButton
             as="nuxt-link"
-            to="/profile/orders"
+            :to="localPath('/profile/orders')"
             variant="secondary"
             class="px-4 py-2.5 sm:px-5 sm:py-3"
           >
-            შეკვეთების სიაში დაბრუნება
+            {{ t("შეკვეთების სიაში დაბრუნება") }}
           </BaseButton>
         </div>
       </div>
@@ -250,10 +259,10 @@ const getTrackingStateLabel = (state: string) => {
         <p
           class="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted"
         >
-          გადახდის მეთოდი
+          {{ t("გადახდის მეთოდი") }}
         </p>
         <p class="mt-2 text-base font-semibold text-text-primary">
-          {{ getPaymentMethodLabel(order.payment_method) }}
+          {{ t(getPaymentMethodLabel(order.payment_method)) }}
         </p>
       </article>
 
@@ -263,12 +272,12 @@ const getTrackingStateLabel = (state: string) => {
         <p
           class="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted"
         >
-          გადახდის სტატუსი
+          {{ t("გადახდის სტატუსი") }}
         </p>
         <p class="mt-2 text-base font-semibold text-text-primary">
-          {{ getPaymentStatusLabel(order.payment_status, order.payment_method) }}
+          {{ t(getPaymentStatusLabel(order.payment_status, order.payment_method)) }}
         </p>
-          <OrderRefundSummary :refund="order.refund_summary" />
+          <OrderRefundSummary :locale="locale" :refund="order.refund_summary" />
       </article>
 
       <article
@@ -277,10 +286,10 @@ const getTrackingStateLabel = (state: string) => {
         <p
           class="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted"
         >
-          მიმდინარე სტატუსი
+          {{ t("მიმდინარე სტატუსი") }}
         </p>
         <p class="mt-2 text-base font-semibold text-text-primary">
-          {{ getOrderStatusLabel(order.status) }}
+          {{ t(getOrderStatusLabel(order.status)) }}
         </p>
       </article>
 
@@ -290,7 +299,7 @@ const getTrackingStateLabel = (state: string) => {
         <p
           class="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted"
         >
-          სულ
+          {{ t("სულ") }}
         </p>
         <p
           class="mt-2 text-[28px] font-extrabold leading-none text-accent-primary"
@@ -305,11 +314,10 @@ const getTrackingStateLabel = (state: string) => {
       class="rounded-[22px] border border-error/30 bg-error/10 p-4 text-sm leading-6 text-text-secondary sm:rounded-[24px] sm:p-5 sm:leading-7"
     >
       <p class="text-base font-semibold text-text-primary">
-        შეკვეთა გაუქმებულია
+        {{ t("შეკვეთა გაუქმებულია") }}
       </p>
       <p class="mt-2">
-        შეკვეთის დამუშავება შეწყდა. დამატებითი დაზუსტებისთვის დაგვიკავშირდი ან
-        დაელოდე ოპერატორის უკუკავშირს.
+        {{ t("შეკვეთის დამუშავება შეწყდა. დამატებითი დაზუსტებისთვის დაგვიკავშირდი ან დაელოდე ოპერატორის უკუკავშირს.") }}
       </p>
     </section>
 
@@ -327,15 +335,14 @@ const getTrackingStateLabel = (state: string) => {
           <p
             class="text-xs font-semibold uppercase tracking-[0.14em] text-accent-primary"
           >
-            მიმდინარე სტატუსი
+            {{ t("მიმდინარე სტატუსი") }}
           </p>
-          <h3 class="mt-1 text-xl font-bold text-text-primary">შეკვეთის გზა</h3>
+          <h3 class="mt-1 text-xl font-bold text-text-primary">{{ t("შეკვეთის გზა") }}</h3>
         </div>
       </div>
 
       <p class="mt-4 text-sm leading-7 text-text-secondary">
-        შეკვეთის გზა ნაჩვენებია კომპაქტურ მარშრუტად. დასრულებული ეტაპები რჩება
-        უკან, აქტიური ნაბიჯი კი გამოყოფილია ცალკე ფოკუსად.
+        {{ t("შეკვეთის გზა ნაჩვენებია კომპაქტურ მარშრუტად. დასრულებული ეტაპები რჩება უკან, აქტიური ნაბიჯი კი გამოყოფილია ცალკე ფოკუსად.") }}
       </p>
 
       <div
@@ -368,7 +375,7 @@ const getTrackingStateLabel = (state: string) => {
                     getTrackingLabelClasses(step.state),
                   ]"
                 >
-                  {{ step.label }}
+                  {{ t(step.label) }}
                 </p>
                 <span
                   :class="[
@@ -415,10 +422,10 @@ const getTrackingStateLabel = (state: string) => {
                 <p
                   class="text-xs font-semibold uppercase tracking-[0.14em] text-accent-primary"
                 >
-                  აქტიური ეტაპი
+                  {{ t("აქტიური ეტაპი") }}
                 </p>
                 <h4 class="mt-2 text-lg font-bold text-text-primary">
-                  {{ currentTrackingStep.label }}
+                  {{ t(currentTrackingStep.label) }}
                 </h4>
               </div>
             </div>
@@ -438,13 +445,13 @@ const getTrackingStateLabel = (state: string) => {
               {{ getTrackingStateLabel(currentTrackingStep.state) }}
             </span>
             <p v-if="nextTrackingStep" class="text-sm text-text-secondary">
-              შემდეგი ეტაპი:
+              {{ t("შემდეგი ეტაპი:") }}
               <span class="font-semibold text-text-primary">{{
-                nextTrackingStep.label
+                t(nextTrackingStep.label)
               }}</span>
             </p>
             <p v-else class="text-sm text-text-secondary">
-              შეკვეთის მარშრუტი სრულად დასრულებულია.
+              {{ t("შეკვეთის მარშრუტი სრულად დასრულებულია.") }}
             </p>
           </div>
         </div>
@@ -467,10 +474,10 @@ const getTrackingStateLabel = (state: string) => {
             <p
               class="text-xs font-semibold uppercase tracking-[0.14em] text-accent-primary"
             >
-              მიწოდება
+              {{ t("მიწოდება") }}
             </p>
             <h3 class="mt-1 break-words text-xl font-bold text-text-primary">
-              საკონტაქტო და მისამართის დეტალები
+              {{ t("საკონტაქტო და მისამართის დეტალები") }}
             </h3>
           </div>
         </div>
@@ -482,10 +489,10 @@ const getTrackingStateLabel = (state: string) => {
             <p
               class="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted"
             >
-              მყიდველის ტიპი
+              {{ t("მყიდველის ტიპი") }}
             </p>
             <p class="mt-2 break-words text-base font-semibold text-text-primary">
-              {{ isLegalBuyer ? "იურიდიული პირი" : "ფიზიკური პირი" }}
+              {{ isLegalBuyer ? t("იურიდიული პირი") : t("ფიზიკური პირი") }}
             </p>
           </article>
 
@@ -496,7 +503,7 @@ const getTrackingStateLabel = (state: string) => {
             <p
               class="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted"
             >
-              კომპანია
+              {{ t("კომპანია") }}
             </p>
             <p class="mt-2 break-words text-base font-semibold text-text-primary">
               {{ order.company_name }}
@@ -510,7 +517,7 @@ const getTrackingStateLabel = (state: string) => {
             <p
               class="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted"
             >
-              საიდენტიფიკაციო კოდი
+              {{ t("საიდენტიფიკაციო კოდი") }}
             </p>
             <p class="mt-2 break-words text-base font-semibold text-text-primary">
               {{ order.company_identification_code }}
@@ -522,7 +529,7 @@ const getTrackingStateLabel = (state: string) => {
             <p
               class="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted"
             >
-              საკონტაქტო პირი
+              {{ t("საკონტაქტო პირი") }}
             </p>
             <p class="mt-2 break-words text-base font-semibold text-text-primary">
               {{ order.first_name }} {{ order.last_name }}
@@ -535,7 +542,7 @@ const getTrackingStateLabel = (state: string) => {
             <p
               class="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted"
             >
-              ტელეფონი
+              {{ t("ტელეფონი") }}
             </p>
             <p class="mt-2 break-words text-base font-semibold text-text-primary">
               {{ order.phone }}
@@ -549,7 +556,7 @@ const getTrackingStateLabel = (state: string) => {
             <p
               class="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted"
             >
-              ელფოსტა
+              {{ t("ელფოსტა") }}
             </p>
             <p class="mt-2 break-words text-base font-semibold text-text-primary">
               {{ order.email }}
@@ -562,7 +569,7 @@ const getTrackingStateLabel = (state: string) => {
             <p
               class="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted"
             >
-              ქალაქი
+              {{ t("ქალაქი") }}
             </p>
             <p class="mt-2 break-words text-base font-semibold text-text-primary">
               {{ order.city }}
@@ -575,7 +582,7 @@ const getTrackingStateLabel = (state: string) => {
             <p
               class="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted"
             >
-              მისამართი
+              {{ t("მისამართი") }}
             </p>
             <p class="mt-2 break-words text-base font-semibold leading-7 text-text-primary">
               {{ order.address_line }}
@@ -589,7 +596,7 @@ const getTrackingStateLabel = (state: string) => {
             <p
               class="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted"
             >
-              კომენტარი
+              {{ t("კომენტარი") }}
             </p>
             <p class="mt-2 break-words text-sm leading-7 text-text-secondary">
               {{ order.note }}
@@ -612,10 +619,10 @@ const getTrackingStateLabel = (state: string) => {
               <p
                 class="text-xs font-semibold uppercase tracking-[0.14em] text-accent-primary"
               >
-                პროდუქტები
+                {{ t("პროდუქტები") }}
               </p>
               <h3 class="mt-1 break-words text-xl font-bold text-text-primary">
-                შეკვეთილი ნივთები
+                {{ t("შეკვეთილი ნივთები") }}
               </h3>
             </div>
           </div>
@@ -646,7 +653,7 @@ const getTrackingStateLabel = (state: string) => {
                     {{ item.product_name }}
                   </p>
                   <p class="mt-1 break-words text-xs text-text-muted">
-                    {{ item.quantity }} ც. · SKU: {{ item.sku || "—" }}
+                    {{ checkoutCount(locale, item.quantity, "ც.") }} · SKU: {{ item.sku || "—" }}
                   </p>
                 </div>
 
@@ -665,20 +672,20 @@ const getTrackingStateLabel = (state: string) => {
             <div
               class="flex items-center justify-between text-sm text-text-secondary"
             >
-              <span>პროდუქტები</span>
-              <span>{{ totalUnits }} ცალი</span>
+              <span>{{ t("პროდუქტები") }}</span>
+              <span>{{ checkoutCount(locale, totalUnits, "ცალი") }}</span>
             </div>
             <div
               class="flex items-center justify-between text-sm text-text-secondary"
             >
-              <span>{{ order.delivery_summary?.label || "მიწოდება" }}</span>
-              <span class="font-semibold text-success">{{ Number(order.delivery_price) === 0 ? "უფასო" : formatMoney(order.delivery_price) }}</span>
+              <span>{{ t(order.delivery_summary?.label || "მიწოდება") }}</span>
+              <span class="font-semibold text-success">{{ Number(order.delivery_price) === 0 ? t("უფასო") : formatMoney(order.delivery_price) }}</span>
             </div>
-            <p v-if="order.delivery_summary?.estimate_label" class="text-xs leading-5 text-text-muted">სავარაუდო მიწოდება: {{ order.delivery_summary.estimate_label }}</p>
+            <p v-if="order.delivery_summary?.estimate_label" class="text-xs leading-5 text-text-muted">{{ t("სავარაუდო მიწოდება:") }} {{ t(order.delivery_summary.estimate_label) }}</p>
             <div class="border-t border-border-default pt-3">
               <div class="flex items-center justify-between gap-3">
                 <span class="text-base font-semibold text-text-primary"
-                  >სულ</span
+                  >{{ t("სულ") }}</span
                 >
                 <span
                   class="text-[30px] font-extrabold leading-none text-accent-primary"

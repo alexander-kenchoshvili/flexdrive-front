@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { HomeLocale } from "~/utils/homeCopy";
+import { accountText } from "~/utils/accountCopy";
 import {
   EnvelopeIcon,
   MapPinIcon,
@@ -8,43 +10,47 @@ import {
 import type { AccountProfile } from "~/types/account";
 
 const props = defineProps<{
+  locale?: HomeLocale;
   profile: AccountProfile;
 }>();
+
+const t = (value: string) => accountText(props.locale, value);
+
 
 const fields = computed(() => [
   {
     key: "first_name",
-    label: "სახელი",
+    label: t("სახელი"),
     value: props.profile.first_name,
     icon: UserIcon,
   },
   {
     key: "last_name",
-    label: "გვარი",
+    label: t("გვარი"),
     value: props.profile.last_name,
     icon: UserIcon,
   },
   {
     key: "email",
-    label: "ელფოსტა",
+    label: t("ელფოსტა"),
     value: props.profile.email,
     icon: EnvelopeIcon,
   },
   {
     key: "phone",
-    label: "ტელეფონი",
+    label: t("ტელეფონი"),
     value: props.profile.phone,
     icon: PhoneIcon,
   },
   {
     key: "city",
-    label: "ქალაქი",
+    label: t("ქალაქი"),
     value: props.profile.city,
     icon: MapPinIcon,
   },
   {
     key: "address_line",
-    label: "მისამართი",
+    label: t("მისამართი"),
     value: props.profile.address_line,
     icon: MapPinIcon,
     fullWidth: true,
@@ -63,14 +69,13 @@ const fields = computed(() => [
         <p
           class="text-xs font-semibold uppercase tracking-[0.14em] text-accent-primary"
         >
-          ანგარიშის ინფორმაცია
+          {{ t("ანგარიშის ინფორმაცია") }}
         </p>
         <h2 class="mt-2 text-[24px] font-extrabold leading-tight text-text-primary sm:text-[28px]">
-          პირადი მონაცემები
+          {{ t("პირადი მონაცემები") }}
         </h2>
         <p class="mt-2 text-sm leading-6 text-text-secondary sm:mt-3 sm:leading-7">
-          აქ ჩანს ძირითადი საკონტაქტო და მიწოდების ინფორმაცია, რომელიც პროფილში
-          გაქვს შენახული.
+          {{ t("აქ ჩანს ძირითადი საკონტაქტო და მიწოდების ინფორმაცია, რომელიც პროფილში გაქვს შენახული.") }}
         </p>
       </div>
 
@@ -104,7 +109,7 @@ const fields = computed(() => [
             <p
               class="mt-1.5 break-words text-sm font-semibold leading-6 text-text-primary sm:mt-2 md:text-base"
             >
-              {{ field.value || "არ არის შევსებული" }}
+              {{ field.value || t("არ არის შევსებული") }}
             </p>
           </div>
         </div>

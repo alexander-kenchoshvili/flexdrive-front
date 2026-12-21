@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { uiText } from "~/utils/uiLocale";
+import { catalogCopy, catalogCountLabel } from "~/utils/catalogCopy";
+import type { HomeLocale } from "~/utils/homeCopy";
 import { XMarkIcon } from "@heroicons/vue/24/outline";
 import BaseSelect from "~/components/common/BaseSelect.vue";
 
@@ -24,8 +27,10 @@ type CatalogActiveFilter = {
   value?: string;
 };
 
+const copy = computed(() => catalogCopy[props.locale ?? "ka"]);
 const props = withDefaults(
   defineProps<{
+    locale?: HomeLocale;
     resultCount?: number;
     sort?: string;
     sortOptions?: CatalogSortOption[];
@@ -36,15 +41,17 @@ const props = withDefaults(
     resultCount: 0,
     sort: "recommended",
     sortOptions: () => [
-      { value: "recommended", label: "რეკომენდირებული" },
-      { value: "newest", label: "უახლესი" },
-      { value: "price_asc", label: "ფასი: ზრდადობით" },
-      { value: "price_desc", label: "ფასი: კლებადობით" },
+      { value: "recommended", label: catalogCopy.ka.recommended },
+      { value: "newest", label: catalogCopy.ka.newest },
+      { value: "price_asc", label: catalogCopy.ka.priceAsc },
+      { value: "price_desc", label: catalogCopy.ka.priceDesc },
     ],
     activeFilters: () => [],
     disabled: false,
   },
 );
+
+const t = (value: string) => uiText(props.locale, value);
 
 const emit = defineEmits<{
   (e: "update:sort", value: string): void;
@@ -68,17 +75,17 @@ const sortModel = computed({
   >
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <p class="text-sm text-text-secondary">
-        ნაპოვნია
+        {{ copy.found }}
         <span class="font-semibold text-text-primary">{{ resultCount }}</span>
-        პროდუქტი
+        {{ catalogCountLabel(locale, resultCount, "product") }}
       </p>
 
       <div class="flex items-center gap-2 text-sm text-text-secondary">
-        <span>დალაგება</span>
+        <span>{{ copy.sort }}</span>
         <BaseSelect
           v-model="sortModel"
           :options="props.sortOptions"
-          placeholder="დალაგება"
+          :placeholder="copy.sort"
           :disabled="disabled"
           class="w-[220px]"
         />
@@ -96,7 +103,7 @@ const sortModel = computed({
           type="button"
           class="inline-flex min-h-8 min-w-0 max-w-full items-center justify-center gap-2 rounded-full border border-border-default bg-accent-soft px-3 py-1 text-xs font-semibold leading-5 text-accent-primary transition-colors duration-200 hover:border-accent-primary hover:bg-accent-primary hover:text-text-invert disabled:cursor-not-allowed disabled:opacity-60"
           :disabled="disabled"
-          :aria-label="`${filter.label} ფილტრის მოხსნა`"
+          :aria-label="`${t('ფილტრის მოხსნა')} — ${filter.label}`"
           @click="emit('removeFilter', filter.key)"
         >
           <span v-if="filter.key !== 'vehicle'" class="shrink-0">{{ filter.label }}</span>
@@ -112,11 +119,11 @@ const sortModel = computed({
           :disabled="disabled"
           @click="emit('clearAll')"
         >
-          ყველაფრის გასუფთავება
+          {{ copy.clearAll }}
         </button>
       </div>
       <p v-else class="text-xs font-medium text-text-muted">
-        აირჩიე ფილტრები შედეგების დასაზუსტებლად
+        {{ copy.refinePrompt }}
       </p>
     </div>
   </div>

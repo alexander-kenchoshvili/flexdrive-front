@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { presentError, uiText } from "~/utils/uiLocale";
+import { commerceText } from "~/utils/commerceCopy";
+import { commerceLocale, commerceLocalePath } from "~/utils/commerceLocale";
 import {
   ArrowLeftIcon,
   ExclamationTriangleIcon,
@@ -11,8 +14,15 @@ import type { WishlistItem } from "~/types/commerce";
 
 definePageMeta({
   skipCmsLoader: true,
+  alias: ["/en/wishlist", "/ru/wishlist"],
 });
 
+const route = useRoute();
+const locale = computed(() => commerceLocale(route.path));
+useHead(() => ({ htmlAttrs: { lang: locale.value ?? "ka" } }));
+const t = (value: string) => uiText(locale.value, commerceText(locale.value, value));
+const showError = (value?: string | null) => presentError(locale.value, value, value ? t(value) : "");
+const localPath = (path: string) => commerceLocalePath(path, locale.value);
 const globalStore = useGlobalStore();
 const wishlistStore = useWishlistStore();
 const cartStore = useCartStore();
@@ -102,13 +112,14 @@ const handleAddToCart = async (item: WishlistItem) => {
   try {
     await cartStore.addItem(item.product_id, 1);
     trackAddToCart(toWishlistAnalyticsItem(item), 1);
-    cartFeedback.value = `${item.name} წარმატებით დაემატა კალათაში.`;
+    const name = locale.value ? item.localized_labels?.[locale.value]?.name || item.name : item.name;
+    cartFeedback.value = t("{name} წარმატებით დაემატა კალათაში.").replace("{name}", name);
     cartFeedbackTone.value = "success";
   } catch {
     await Promise.allSettled([cartStore.refreshCart(), refresh()]);
     cartFeedback.value =
       cartStore.error ||
-      "პროდუქტის კალათაში დამატება ვერ მოხერხდა. გთხოვ სცადო ხელახლა.";
+      t("პროდუქტის კალათაში დამატება ვერ მოხერხდა. გთხოვ სცადო ხელახლა.");
     cartFeedbackTone.value = "error";
   } finally {
     activeCartProductId.value = null;
@@ -126,20 +137,20 @@ const handleRemove = async (productId: number) => {
 };
 
 useNoindexPage({
-  title: "სასურველები",
+  title: t("სასურველები"),
   description:
-    "გადაავლე თვალი შენახულ პროდუქტებს და დაამატე კალათაში მაშინ, როცა შესაძენად მზად იქნები.",
+    t("გადაავლე თვალი შენახულ პროდუქტებს და დაამატე კალათაში მაშინ, როცა შესაძენად მზად იქნები."),
 });
 </script>
 
 <template>
-  <ProfileShell
+  <ProfileShell :locale="locale"
     active-section="wishlist"
-    title="სურვილები"
+    :title="t('სურვილები')"
     :hide-sidebar-when-guest="!isAuthenticated"
     compact-mobile
     eyebrow=""
-    subtitle="აქ ინახება შენ მიერ მონიშნული პროდუქტები. გადაავლე თვალი, შეადარე მიმდინარე ფასებს და მზადყოფნისას პირდაპირ კალათაში დაამატე."
+    :subtitle="t('აქ ინახება შენ მიერ მონიშნული პროდუქტები. გადაავლე თვალი, შეადარე მიმდინარე ფასებს და მზადყოფნისას პირდაპირ კალათაში დაამატე.')"
   >
     <div class="space-y-4 sm:space-y-8">
         <section
@@ -150,7 +161,7 @@ useNoindexPage({
               class="inline-flex items-center gap-2 rounded-full border border-border-default bg-surface-2 px-3 py-1.5 text-sm font-semibold text-text-secondary sm:px-4 sm:py-2"
             >
               <span class="h-2.5 w-2.5 rounded-full bg-accent-primary" />
-              სულ შენახული:
+              {{ t("სულ შენახული:") }}
               <span class="text-text-primary">{{ items.length }}</span>
             </div>
 
@@ -158,7 +169,7 @@ useNoindexPage({
               class="inline-flex items-center gap-2 rounded-full border border-success/25 bg-success/10 px-3 py-1.5 text-sm font-semibold text-success sm:px-4 sm:py-2"
             >
               <span class="h-2.5 w-2.5 rounded-full bg-success" />
-              მარაგშია:
+              {{ t("მარაგშია:") }}
               <span>{{ inStockCount }}</span>
             </div>
 
@@ -166,21 +177,21 @@ useNoindexPage({
               class="inline-flex items-center gap-2 rounded-full border border-border-default bg-surface-2 px-3 py-1.5 text-sm font-semibold text-text-secondary sm:px-4 sm:py-2"
             >
               <span class="h-2.5 w-2.5 rounded-full bg-border-default" />
-              მიუწვდომელია:
+              {{ t("მიუწვდომელია:") }}
               <span class="text-text-primary">{{ unavailableCount }}</span>
             </div>
           </div>
 
           <BaseButton
             as="nuxt-link"
-            to="/catalog"
+            :to="localPath('/catalog')"
             variant="secondary"
             class="whitespace-nowrap px-4 py-2.5 sm:px-5 sm:py-3"
           >
             <template #left>
               <ArrowLeftIcon class="h-4 w-4" aria-hidden="true" />
             </template>
-            კატალოგში დაბრუნება
+            {{ t("კატალოგში დაბრუნება") }}
           </BaseButton>
         </section>
 
@@ -200,7 +211,7 @@ useNoindexPage({
           v-if="wishlistStore.error && wishlistStore.initialized"
           class="rounded-[20px] border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-text-secondary sm:px-4 sm:py-3"
         >
-          {{ wishlistStore.error }}
+          {{ showError(wishlistStore.error) }}
         </section>
 
         <section
@@ -234,20 +245,19 @@ useNoindexPage({
           class="rounded-[24px] border border-error/30 bg-surface p-4 text-sm text-text-secondary shadow-[0_24px_60px_-38px_var(--shadow-color)] sm:p-6"
         >
           <p class="text-base font-semibold text-text-primary">
-            სასურველების ჩატვირთვა ვერ მოხერხდა.
+            {{ t("სასურველების ჩატვირთვა ვერ მოხერხდა.") }}
           </p>
           <p class="mt-2">
             {{
-              wishlistStore.error ||
-              "გთხოვ სცადო ხელახლა ან მოგვიანებით დაბრუნდე ამ გვერდზე."
+              showError(wishlistStore.error) || t("გთხოვ სცადო ხელახლა ან მოგვიანებით დაბრუნდე ამ გვერდზე.")
             }}
           </p>
           <div class="mt-4 flex flex-col gap-3 sm:flex-row">
             <BaseButton type="button" variant="primary" @click="retryLoad">
-              თავიდან ცდა
+              {{ t("თავიდან ცდა") }}
             </BaseButton>
-            <BaseButton as="nuxt-link" to="/catalog" variant="secondary">
-              კატალოგში დაბრუნება
+            <BaseButton as="nuxt-link" :to="localPath('/catalog')" variant="secondary">
+              {{ t("კატალოგში დაბრუნება") }}
             </BaseButton>
           </div>
         </section>
@@ -256,7 +266,7 @@ useNoindexPage({
           v-else-if="items.length"
           class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3"
         >
-          <WishlistProductCard
+          <WishlistProductCard :locale="locale"
             v-for="item in items"
             :key="item.product_id"
             :item="item"
@@ -278,25 +288,24 @@ useNoindexPage({
           </div>
 
           <h2 class="title-under-xs mt-5 text-[28px] font-extrabold leading-tight text-text-primary sm:mt-8">
-            სასურველები ცარიელია
+            {{ t("სასურველები ცარიელია") }}
           </h2>
 
           <p class="subtitle-under-xs mx-auto mt-3 max-w-xl text-sm leading-7 text-text-secondary sm:mt-4 md:text-base">
-            ჯერ არაფერი შეგინახავს. კატალოგში დაბრუნდი და გულის აიკონზე დაჭერით
-            სასურველი პროდუქტები შეინახე, რომ შემდეგ უფრო მარტივად მიუბრუნდე.
+            {{ t("ჯერ არაფერი შეგინახავს. კატალოგში დაბრუნდი და გულის აიკონზე დაჭერით სასურველი პროდუქტები შეინახე, რომ შემდეგ უფრო მარტივად მიუბრუნდე.") }}
           </p>
 
           <div class="mt-5 flex justify-center sm:mt-8">
             <BaseButton
               as="nuxt-link"
-              to="/catalog"
+              :to="localPath('/catalog')"
               variant="primary"
               class="px-6 py-3.5"
             >
               <template #left>
                 <ArrowLeftIcon class="h-4 w-4" aria-hidden="true" />
               </template>
-              კატალოგში დაბრუნება
+              {{ t("კატალოგში დაბრუნება") }}
             </BaseButton>
           </div>
         </section>
@@ -313,13 +322,10 @@ useNoindexPage({
 
             <div class="min-w-0">
               <p class="text-base font-semibold text-text-primary">
-                რას ნიშნავს სასურველები
+                {{ t("რას ნიშნავს სასურველები") }}
               </p>
               <p class="mt-2 text-sm leading-7 text-text-secondary">
-                სასურველებში შენახვა არ აკავებს მარაგს და არ აფიქსირებს ფასს.
-                აქ ყოველთვის მიმდინარე მონაცემებია ნაჩვენები, ამიტომ გაყიდვამდე
-                ან კალათაში დამატებამდე ფასი და ხელმისაწვდომობა შეიძლება
-                შეიცვალოს.
+                {{ t("სასურველებში შენახვა არ აკავებს მარაგს და არ აფიქსირებს ფასს. აქ ყოველთვის მიმდინარე მონაცემებია ნაჩვენები, ამიტომ გაყიდვამდე ან კალათაში დამატებამდე ფასი და ხელმისაწვდომობა შეიძლება შეიცვალოს.") }}
               </p>
             </div>
           </div>

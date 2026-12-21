@@ -1,7 +1,9 @@
+import { catalogLocaleModules } from "./helpers/catalogLocale.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
+import { headerCopy } from "./helpers/headerCopy.mjs";
 const require = createRequire(import.meta.url);
 const vue = require("vue");
 const ts = require("typescript");
@@ -18,9 +20,15 @@ function layout(path) {
   const output = ts.transpileModule(prefix, { compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
   } }).outputText;
+  const locale = (path) => ({ "/en": "en", "/ru": "ru" })[path];
+  const mocks = {
+    "#components": { ClientOnly: clientOnly },
+    "~/utils/headerCopy": { headerCopy },
+    "~/utils/russianHeroPreview": { heroPreviewLocale: locale, isHeroPreview: (path) => Boolean(locale(path)) },
+  };
   const policy = new Function("computed", "useRoute", "require", "exports",
     `${output}\nreturn { isSearchOnlyHeader, collapseMobileSearch, searchContent };`)(
-    vue.computed, () => route, (name) => name === "#components" ? { ClientOnly: clientOnly } : require(name), {},
+    vue.computed, () => route, (name) => mocks[name] ?? catalogLocaleModules[name] ?? require(name), {},
   );
   return { route, ...policy };
 }
@@ -36,7 +44,7 @@ test("all existing make pages show search without the duplicated vehicle filter 
 
 test("home, catalog, product and unrelated pages retain their existing header behavior", () => {
   for (const [path, searchOnly, collapsed] of [
-    ["/", false, false], ["/catalog", true, false], ["/catalog/category/lights", true, false],
+    ["/", false, false], ["/en", false, false], ["/ru", false, false], ["/catalog", true, false], ["/catalog/category/lights", true, false],
     ["/catalog/123-mirror", false, true], ["/blogs", false, true],
     ["/subaru-forester", false, true], ["/vehicles", false, true], ["/vehicles/0-toyota", false, true],
   ]) {

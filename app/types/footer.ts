@@ -1,3 +1,5 @@
+import type { HomeTranslations } from "~/utils/homeCopy";
+
 export interface FooterBrandData {
   name: string;
   description: string;
@@ -31,6 +33,7 @@ export interface FooterSocialItem {
 }
 
 export interface FooterPayload {
+  home_translations?: HomeTranslations;
   brand: FooterBrandData;
   trust_items: string[];
   groups: FooterLinkGroups;

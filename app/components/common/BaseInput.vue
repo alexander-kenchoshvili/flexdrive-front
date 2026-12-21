@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import { inject, type Ref } from "vue";
+import type { HomeLocale } from "~/utils/homeCopy";
+import { uiLocaleKey, uiText } from "~/utils/uiLocale";
+
+const locale = inject<Ref<HomeLocale | undefined> | undefined>(uiLocaleKey, undefined);
+const t = (value: string) => uiText(locale?.value, value);
 defineOptions({ inheritAttrs: false });
 
 type BaseInputProps = {
@@ -83,7 +89,7 @@ const togglePasswordVisibility = () => {
 };
 
 const passwordToggleLabel = computed(() =>
-  isPasswordVisible.value ? "პაროლის დამალვა" : "პაროლის ჩვენება",
+  t(isPasswordVisible.value ? "პაროლის დამალვა" : "პაროლის ჩვენება"),
 );
 
 const rootClass = computed(() => (attrs.class as any) ?? undefined);

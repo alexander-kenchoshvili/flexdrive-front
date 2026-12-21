@@ -1,11 +1,17 @@
 <script setup lang="ts">
+import type { HomeLocale } from "~/utils/homeCopy";
 import { sanitizeRichText } from "~/utils/contentSanitizer";
 
 const props = defineProps<{
+  locale?: HomeLocale;
   html?: string | null;
 }>();
 
-const content = computed(() => sanitizeRichText(props.html));
+const content = computed(() => {
+  const clean = sanitizeRichText(props.html);
+  if (!clean || !props.locale) return clean;
+  return clean.replace(/href="\/catalog(?=["/?#])/g, 'href="/' + props.locale + '/catalog');
+});
 </script>
 
 <template>

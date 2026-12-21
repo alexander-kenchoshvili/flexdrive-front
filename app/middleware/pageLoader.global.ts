@@ -11,7 +11,15 @@ import {
   buildCatalogCategoryPath,
   getCatalogCategorySlugFromPath,
 } from "~/utils/routePaths";
+import { catalogLocale, catalogLocalePath, catalogSourcePath } from "~/utils/catalogLocale";
+import { blogLocale, blogLocalePath, blogSourcePath, hasBlogTranslation, isBlogListPath } from "~/utils/blogLocale";
+import { vehicleLocale, vehicleLocalePath, vehicleSourcePath, isVehicleDirectoryPath } from "~/utils/vehicleLocale";
+import { isSupportPath, supportLocale, supportSourcePath } from "~/utils/supportLocale";
+import { accountLocale, accountSourcePath, isAuthCmsPath } from "~/utils/accountLocale";
+import { commerceLocale } from "~/utils/commerceLocale";
+import { enabledStorefrontLocales, uiLocaleFromPath } from "~/utils/uiLocale";
 import { normalizeSeoPath } from "~/utils/seoIndexing";
+import { heroPreviewLocale, homeHeroTranslations, isHeroPreview } from "~/utils/russianHeroPreview";
 
 const firstQueryValue = (value: unknown) => {
   if (Array.isArray(value)) {
@@ -70,15 +78,29 @@ const throwRouteLoadError = (error: unknown) => {
 const isCatalogCollectionPath = (path: string) => {
   const normalizedPath = normalizeSeoPath(path);
   return (
-    normalizedPath === "/catalog" ||
+    catalogSourcePath(normalizedPath) === "/catalog" ||
     Boolean(getCatalogCategorySlugFromPath(normalizedPath))
   );
 };
 
 export default defineNuxtRouteMiddleware(async (to, from) => {
+  const requestedLanguage = uiLocaleFromPath(to.path);
+  if (requestedLanguage && !enabledStorefrontLocales(
+    useRuntimeConfig().public.storefrontLocales,
+    import.meta.dev,
+  ).includes(requestedLanguage)) {
+    throw createError({ statusCode: 404 });
+  }
+
   const store = useGlobalStore();
   const skipCmsLoader = Boolean(to.meta?.skipCmsLoader);
-  const normalizedPath = normalizeSeoPath(to.path || "/");
+  const locale = heroPreviewLocale(to.path);
+  const catalogLanguage = catalogLocale(to.path);
+  const blogLanguage = blogLocale(to.path);
+  const existingLocale = blogLanguage || catalogLanguage || commerceLocale(to.path) || accountLocale(to.path) || supportLocale(to.path);
+  const vehicleLanguage = existingLocale ? undefined : vehicleLocale(to.path);
+  const cmsPath = locale ? "/" : blogLanguage ? blogSourcePath(to.path) : vehicleLanguage ? vehicleSourcePath(to.path) : supportSourcePath(accountSourcePath(catalogSourcePath(to.path)));
+  const normalizedPath = normalizeSeoPath(cmsPath || "/");
 
   if (normalizedPath === "/catalog") {
     const legacyCategory = firstQueryValue(to.query.category);
@@ -89,7 +111,7 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
       if (categorySlug) {
         return navigateTo(
           {
-            path: buildCatalogCategoryPath(categorySlug),
+            path: catalogLocalePath(buildCatalogCategoryPath(categorySlug), catalogLanguage),
             query: withoutCategoryQuery(to.query),
           },
           {
@@ -113,10 +135,27 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
   if (
     import.meta.client &&
     from &&
+    catalogLocale(from.path) === catalogLanguage &&
     isCatalogCollectionPath(from.path || "/") &&
     isCatalogCollectionPath(to.path || "/")
   ) {
     return;
+  }
+
+  if (import.meta.client && store.isComponentsLoad && cmsPath === "/" &&
+      (from.path === "/" || isHeroPreview(from.path))) {
+    if (locale && !homeHeroTranslations(store.components)?.[locale]) {
+      return navigateTo("/", { replace: true });
+    }
+    return;
+  }
+
+  if (import.meta.client && from && store.isComponentsLoad) {
+    const isSameAccountPage = isAuthCmsPath(to.path)
+      && normalizeSeoPath(accountSourcePath(from.path)) === normalizedPath;
+    const isSameSupportPage = isSupportPath(to.path)
+      && normalizeSeoPath(supportSourcePath(from.path)) === normalizedPath;
+    if (isSameAccountPage || isSameSupportPage) return;
   }
 
   if (import.meta.client && from && to.path === from.path) {
@@ -132,7 +171,7 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
 
   const loadPage = async () => {
     try {
-      await store.initPage(to.path);
+      await store.initPage(cmsPath);
     } catch (error) {
       throwRouteLoadError(error);
     }
@@ -146,13 +185,30 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
     await loadPage();
   }
 
+  if (locale && !homeHeroTranslations(store.components)?.[locale]) {
+    return navigateTo("/", { replace: true });
+  }
+
+  if (blogLanguage && !isBlogListPath(cmsPath)
+      && !Object.values(store.components || {}).some((component) =>
+        component.conf.componentName === "BlogInner" && hasBlogTranslation(component.data.home_translations?.[blogLanguage])
+      )) {
+    throw createError({ statusCode: 404 });
+  }
+
+  if (vehicleLanguage && !isVehicleDirectoryPath(cmsPath)
+      && !Object.values(store.components || {}).some(({ data }) => data.vehicle_model
+        && (!data.vehicle_model.part || Boolean(data.vehicle_model.localized_part_names?.[vehicleLanguage])))) {
+    throw createError({ statusCode: 404 });
+  }
+
   if (
     store.canonicalPath &&
     normalizeSeoPath(store.canonicalPath) !== normalizedPath
   ) {
     return navigateTo(
       {
-        path: store.canonicalPath,
+        path: blogLanguage ? blogLocalePath(store.canonicalPath, blogLanguage) : vehicleLanguage ? vehicleLocalePath(store.canonicalPath, vehicleLanguage) : catalogLocalePath(store.canonicalPath, catalogLanguage),
         query: to.query,
       },
       {

@@ -1,11 +1,23 @@
 <script setup lang="ts">
+import { blogLocale, blogLocalePath } from "~/utils/blogLocale";
+import { vehicleLocale } from "~/utils/vehicleLocale";
+import { supportLocale, supportLocalePath } from "~/utils/supportLocale";
+import { accountLocale } from "~/utils/accountLocale";
+import { commerceLocale } from "~/utils/commerceLocale";
+import { catalogLocale, catalogLocalePath } from "~/utils/catalogLocale";
+import { heroPreviewLocale } from "~/utils/russianHeroPreview";
+import { homeInterface } from "~/utils/homeCopy";
 import { storeToRefs } from "pinia";
 import { sanitizeText } from "~/composables/helpers";
 import { canonicalPublicPageLink } from "~/utils/canonicalPages";
 import type { FooterLinkItem, FooterSocialItem } from "~/types/footer";
 
+const route = useRoute();
+const locale = computed(() => heroPreviewLocale(route.path) ?? catalogLocale(route.path) ?? commerceLocale(route.path) ?? accountLocale(route.path) ?? supportLocale(route.path) ?? blogLocale(route.path) ?? vehicleLocale(route.path));
+const copy = computed(() => homeInterface[locale.value ?? "ka"]);
 const footerStore = useFooter();
 const { footer } = storeToRefs(footerStore);
+const translated = computed(() => locale.value ? footer.value?.home_translations?.[locale.value] : undefined);
 const { openCookiePreferences } = useCookieConsent();
 
 if (!footer.value) {
@@ -13,13 +25,19 @@ if (!footer.value) {
 }
 
 const brandDescription = computed(
-  () => sanitizeText(footer.value?.brand?.description),
+  () => sanitizeText(translated.value?.brand_description ?? footer.value?.brand?.description),
 );
 
 const sortLinks = (links: FooterLinkItem[] = []) =>
   [...links]
     .filter((link) => sanitizeText(link.label) && sanitizeText(link.url))
-    .map((link) => ({ ...link, url: canonicalPublicPageLink(link.url) }))
+    .map((link) => ({
+      ...link,
+      label: translated.value?.links?.[link.slug]?.name ?? link.label,
+      url: link.slug === "main" && locale.value ? `/${locale.value}`
+        : link.slug === "catalog" && locale.value ? catalogLocalePath("/catalog", locale.value)
+        : blogLocalePath(supportLocalePath(canonicalPublicPageLink(link.url), locale.value), locale.value),
+    }))
     .sort((a, b) => a.footer_order - b.footer_order || a.id - b.id);
 
 const navigationLinks = computed(() =>
@@ -39,8 +57,8 @@ const toPhoneHref = (value: string) => `tel:${value.replace(/[^\d+]/g, "")}`;
 const contactItems = computed(() => {
   const email = sanitizeText(footer.value?.contact?.email);
   const phone = sanitizeText(footer.value?.contact?.phone);
-  const workingHours = sanitizeText(footer.value?.contact?.working_hours);
-  const city = sanitizeText(footer.value?.contact?.city);
+  const workingHours = sanitizeText(translated.value?.working_hours ?? footer.value?.contact?.working_hours);
+  const city = sanitizeText(translated.value?.city ?? footer.value?.contact?.city);
 
   return [
     email
@@ -103,7 +121,7 @@ const socials = computed(() =>
 );
 
 const copyrightText = computed(
-  () => sanitizeText(footer.value?.copyright_text),
+  () => sanitizeText(translated.value?.copyright_text ?? footer.value?.copyright_text),
 );
 
 const isExternalUrl = (url: string) =>
@@ -166,7 +184,7 @@ const resolveSocialTarget = (item: FooterSocialItem) =>
             id="footer-navigation-heading"
             class="text-base font-bold upper tracking-[0.2em] text-footer-text-muted"
           >
-            ნავიგაცია
+            {{ copy.footerNavigation }}
           </h3>
 
           <ul class="mt-5 flex flex-col gap-3.5">
@@ -196,7 +214,7 @@ const resolveSocialTarget = (item: FooterSocialItem) =>
             id="footer-help-heading"
             class="text-base font-bold upper tracking-[0.2em] text-footer-text-muted"
           >
-            მომსახურება
+            {{ copy.footerHelp }}
           </h3>
 
           <ul class="mt-5 flex flex-col gap-3.5">
@@ -226,7 +244,7 @@ const resolveSocialTarget = (item: FooterSocialItem) =>
             id="footer-contact-heading"
             class="text-base font-bold upper tracking-[0.2em] text-footer-text-muted"
           >
-            კონტაქტი
+            {{ copy.footerContact }}
           </h3>
 
           <ul class="mt-5 flex flex-col gap-4">
@@ -273,7 +291,7 @@ const resolveSocialTarget = (item: FooterSocialItem) =>
             </p>
 
             <nav
-              aria-label="Footer legal links"
+              :aria-label="copy.footerLegal"
               class="order-1 flex w-full min-w-0 flex-wrap items-center gap-x-5 lg:order-2 lg:ml-auto lg:w-auto"
             >
               <template v-for="link in legalLinks" :key="link.id">
@@ -300,7 +318,7 @@ const resolveSocialTarget = (item: FooterSocialItem) =>
                 class="inline-flex min-h-11 max-w-full items-center rounded-sm py-2 text-left text-[12px] leading-5 text-footer-text-secondary transition-colors duration-200 hover:text-footer-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--footer-text-secondary)] focus-visible:ring-offset-2 focus-visible:ring-offset-footer-bg"
                 @click="openCookiePreferences"
               >
-                ქუქიების პარამეტრები
+                {{ copy.cookies }}
               </button>
             </nav>
           </div>

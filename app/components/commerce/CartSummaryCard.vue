@@ -1,10 +1,15 @@
 <script setup lang="ts">
+import { uiText } from "~/utils/uiLocale";
+import type { HomeLocale } from "~/utils/homeCopy";
+import { checkoutCount, commerceText } from "~/utils/commerceCopy";
+import { commerceLocalePath } from "~/utils/commerceLocale";
 import BaseButton from "~/components/common/BaseButton.vue";
 
 type PrimaryButtonAs = "button" | "nuxt-link";
 
 const props = withDefaults(
   defineProps<{
+    locale?: HomeLocale;
     itemCount: number;
     subtotal: string;
     total: string;
@@ -24,6 +29,9 @@ const props = withDefaults(
     priceChangeMessage: null,
   },
 );
+const t = (value: string) => uiText(props.locale, commerceText(props.locale, value));
+const localPath = (path: string) => commerceLocalePath(path, props.locale);
+
 
 defineEmits<{
   primaryAction: [];
@@ -40,28 +48,28 @@ const formatMoney = (value: string | number | null | undefined) =>
     <div class="flex items-start justify-between gap-3">
       <div>
         <p class="text-xs font-semibold uppercase tracking-[0.12em] text-accent-primary">
-          შეკვეთა
+          {{ t("შეკვეთა") }}
         </p>
         <h2 class="mt-2 text-[18px] font-extrabold leading-tight text-text-primary">
-          შეკვეთის შეჯამება
+          {{ t("შეკვეთის შეჯამება") }}
         </h2>
       </div>
 
       <span
         class="inline-flex shrink-0 whitespace-nowrap rounded-full border border-border-default bg-surface-2 px-3 py-1 text-xs font-semibold text-text-secondary"
       >
-        {{ itemCount }} ც.
+        {{ checkoutCount(locale, itemCount, "ც.") }}
       </span>
     </div>
 
     <div class="mt-6 space-y-3 rounded-[20px] border border-border-default bg-surface-2 p-4">
       <div class="flex items-center justify-between gap-3 text-sm text-text-secondary">
-        <span>პროდუქტები</span>
-        <span>{{ itemCount }} ცალი</span>
+        <span>{{ t("პროდუქტები") }}</span>
+        <span>{{ checkoutCount(locale, itemCount, "ცალი") }}</span>
       </div>
 
       <div class="flex items-center justify-between gap-3 border-t border-border-default pt-3">
-        <span class="text-base font-semibold text-text-primary">სულ</span>
+        <span class="text-base font-semibold text-text-primary">{{ t("სულ") }}</span>
         <span class="text-[28px] font-extrabold leading-none text-accent-primary">
           {{ formatMoney(total) }}
         </span>
@@ -74,12 +82,12 @@ const formatMoney = (value: string | number | null | undefined) =>
         data-cart-price-feedback="desktop"
         class="rounded-[20px] border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-text-secondary"
       >
-        {{ priceChangeMessage }}
+        {{ t(priceChangeMessage) }}
       </div>
 
       <BaseButton
         :as="primaryAs"
-        :to="primaryAs === 'nuxt-link' ? primaryTo : undefined"
+        :to="primaryAs === 'nuxt-link' ? localPath(primaryTo) : undefined"
         :type="primaryAs === 'button' ? 'button' : undefined"
         variant="primary"
         :loading="primaryLoading"
@@ -88,17 +96,17 @@ const formatMoney = (value: string | number | null | undefined) =>
         full-width
         @click="$emit('primaryAction')"
       >
-        {{ primaryLabel }}
+        {{ t(primaryLabel) }}
       </BaseButton>
 
       <BaseButton
         as="nuxt-link"
-        to="/catalog"
+        :to="localPath('/catalog')"
         variant="secondary"
         class="px-6 py-3.5 text-sm upper"
         full-width
       >
-        კატალოგში დაბრუნება
+        {{ t("კატალოგში დაბრუნება") }}
       </BaseButton>
     </div>
   </aside>

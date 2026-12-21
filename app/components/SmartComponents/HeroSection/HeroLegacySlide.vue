@@ -1,17 +1,27 @@
 <script setup lang="ts">
+import { catalogLocalePath } from "~/utils/catalogLocale";
 import { sanitizeText } from "~/composables/helpers";
 import type { HeroSectionData } from "~/types/page";
+import { heroInterfaceCopy, type HeroPreviewLocale } from "~/utils/russianHeroPreview";
 
 const props = defineProps<{
   data: HeroSectionData;
+  locale?: HeroPreviewLocale;
 }>();
 
-const heroTitle = computed(() => sanitizeText(props.data?.title));
+const translated = computed(() => props.locale ? props.data.translations?.[props.locale] : undefined);
+const copy = computed(() => props.locale ? heroInterfaceCopy[props.locale] : undefined);
+const accentPatterns = {
+  ka: /(თანხის\s+გაყოფ(?:ით|ა)|განვად(?:ებით|ება))/giu,
+  ru: /(частями|в рассрочку)/giu,
+  en: /(split payments|installments)/giu,
+};
+const heroTitle = computed(() => sanitizeText(translated.value?.title ?? props.data?.title));
 const heroTitleParts = computed(() => heroTitle.value
-  .split(/(თანხის\s+გაყოფ(?:ით|ა)|განვად(?:ებით|ება))/giu)
+  .split(accentPatterns[props.locale ?? "ka"])
   .map((text, index) => ({ text, accent: index % 2 === 1 })));
-const heroSubtitle = computed(() => sanitizeText(props.data?.subtitle));
-const heroPrimaryCtaText = computed(() => sanitizeText(props.data?.buttonText));
+const heroSubtitle = computed(() => sanitizeText(translated.value?.subtitle ?? props.data?.subtitle));
+const heroPrimaryCtaText = computed(() => sanitizeText(translated.value?.buttonText ?? props.data?.buttonText));
 
 const heroImageData = computed(() => props.data?.image || null);
 
@@ -28,6 +38,7 @@ const heroImageAlt = computed(() => heroTitle.value || "FlexDrive hero image");
 
 <template>
   <section
+    :lang="locale"
     class="hero-section relative isolate aspect-[375/500] w-full overflow-hidden bg-surface-2"
   >
     <BasePicture
@@ -59,7 +70,7 @@ const heroImageAlt = computed(() => heroTitle.value || "FlexDrive hero image");
           <p
             class="upper mb-3 inline-flex max-[439px]:hidden min-h-[32px] items-center rounded-full border border-accent-primary/25 bg-surface/80 px-3 text-[14px] font-bold leading-5 text-accent-primary shadow-[0_12px_28px_-24px_var(--shadow-color)] backdrop-blur"
           >
-            პრემიუმ ხარისხის ავტონაწილები
+            {{ copy?.quality ?? 'პრემიუმ ხარისხის ავტონაწილები' }}
           </p>
 
           <h1
@@ -86,7 +97,7 @@ const heroImageAlt = computed(() => heroTitle.value || "FlexDrive hero image");
           >
             <BaseButton
               as="nuxt-link"
-              to="/catalog"
+              :to="catalogLocalePath('/catalog', locale)"
               variant="primary"
               class="upper rounded-[8px] px-5 py-3 text-[14px] leading-5"
             >
@@ -96,34 +107,34 @@ const heroImageAlt = computed(() => heroTitle.value || "FlexDrive hero image");
         </div>
       </div>
     </div>
-    <aside class="hero-financing-position" aria-label="კრედოს განვადება და თანხის გაყოფა">
+    <aside class="hero-financing-position" :aria-label="copy?.financing ?? 'კრედოს განვადება და თანხის გაყოფა'">
       <div class="hero-financing-panel">
         <div class="hero-financing-offer">
           <span class="hero-financing-logo-slot">
             <img
               src="/payments/credo-ge.svg"
-              alt="კრედო ბანკი"
+              :alt="copy ? 'Credo Bank' : 'კრედო ბანკი'"
               width="200"
               height="32"
               class="hero-financing-logo hero-financing-logo--credo"
               decoding="async"
             >
           </span>
-          <span class="hero-financing-caption">განვადება</span>
+          <span class="hero-financing-caption">{{ copy?.installment ?? 'განვადება' }}</span>
         </div>
         <span class="hero-financing-divider" aria-hidden="true" />
         <div class="hero-financing-offer">
           <span class="hero-financing-logo-slot">
             <img
               src="/payments/dayavi.svg"
-              alt="დაყავი"
+              :alt="copy ? 'Dayavi' : 'დაყავი'"
               width="100"
               height="40"
               class="hero-financing-logo hero-financing-logo--dayavi"
               decoding="async"
             >
           </span>
-          <span class="hero-financing-caption">თანხის გაყოფა</span>
+          <span class="hero-financing-caption">{{ copy?.splitPayment ?? 'თანხის გაყოფა' }}</span>
         </div>
       </div>
     </aside>

@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { accountText } from "~/utils/accountCopy";
+import { accountLocale } from "~/utils/accountLocale";
+const route = useRoute();
+const t = (value: string) => accountText(accountLocale(route.path), value);
 const props = withDefaults(
   defineProps<{
     context?: "signin" | "signup";
@@ -25,9 +29,9 @@ const emit = defineEmits<{
   <SocialAuthButton
     icon-name="google"
     icon-container-class="bg-white"
-    label="Google-ით გაგრძელება"
-    loading-label="Google-ით მიმდინარეობს..."
-    opening-label="Google იხსნება..."
+    :label="t('Google-ით გაგრძელება')"
+    :loading-label="t('Google-ით მიმდინარეობს...')"
+    :opening-label="t('Google იხსნება...')"
     start-path="/auth/google/start"
     error-message="Google შესვლის დაწყება ვერ მოხერხდა. სცადეთ თავიდან."
     :requires-secure-browser="true"

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { accountLocalePath } from "~/utils/accountLocale";
+import { commerceLocalePath } from "~/utils/commerceLocale";
+import { headerCopy, type HeaderLocale } from "~/utils/headerCopy";
 import {
   ArrowRightIcon,
   ArrowRightOnRectangleIcon,
@@ -11,6 +14,7 @@ import BaseButton from "~/components/common/BaseButton.vue";
 
 const props = withDefaults(
   defineProps<{
+    locale?: HeaderLocale;
     show: boolean;
     isResolved: boolean;
     isAuthenticated: boolean;
@@ -23,6 +27,7 @@ const props = withDefaults(
   },
 );
 
+const copy = computed(() => headerCopy[props.locale ?? "ka"]);
 const emit = defineEmits<{
   (event: "close"): void;
   (event: "logout"): void;
@@ -32,29 +37,30 @@ const isLocked = useScrollLock(
   typeof window !== "undefined" ? document.body : null,
 );
 
-const accountLinks = [
+const locale = computed(() => props.locale === "ka" ? undefined : props.locale);
+const accountLinks = computed(() => [
   {
-    label: "პირადი კაბინეტი",
-    caption: "ანგარიშის ინფორმაცია",
-    to: "/profile",
+    label: copy.value.profile,
+    caption: copy.value.accountInfo,
+    to: accountLocalePath("/profile", locale.value),
     icon: UserCircleIcon,
   },
   {
-    label: "ჩემი შეკვეთები",
-    caption: "შეკვეთების ისტორია",
-    to: "/profile/orders",
+    label: copy.value.orders,
+    caption: copy.value.orderHistory,
+    to: accountLocalePath("/profile/orders", locale.value),
     icon: ClipboardDocumentListIcon,
   },
   {
-    label: "სურვილების სია",
-    caption: "შენახული პროდუქტები",
-    to: "/wishlist",
+    label: copy.value.savedList,
+    caption: copy.value.savedProducts,
+    to: commerceLocalePath("/wishlist", locale.value),
     icon: HeartIcon,
   },
-];
+]);
 
 const dialogTitle = computed(() =>
-  props.isAuthenticated ? "ჩემი ანგარიში" : "პირადი სივრცე",
+  props.isAuthenticated ? copy.value.myAccount : copy.value.personalSpace,
 );
 
 const closeDialog = () => {
@@ -104,7 +110,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-border-default bg-surface-2 text-text-secondary transition-colors duration-200 hover:border-accent-primary hover:bg-accent-soft hover:text-accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-bg-primary"
-              aria-label="დახურვა"
+              :aria-label="copy.close"
               @click="closeDialog"
             >
               <XMarkIcon class="h-5 w-5" aria-hidden="true" />
@@ -131,10 +137,10 @@ onBeforeUnmount(() => {
                 </span>
                 <div class="min-w-0">
                   <p class="text-base font-bold text-text-primary">
-                    შედი ანგარიშში
+                    {{ copy.signInHeading }}
                   </p>
                   <p class="mt-1 text-sm leading-6 text-text-secondary">
-                    მართე შეკვეთები, სურვილების სია და კალათა ერთი პროფილიდან.
+                    {{ copy.signInDescription }}
                   </p>
                 </div>
               </div>
@@ -143,12 +149,12 @@ onBeforeUnmount(() => {
             <div class="mt-4 grid gap-3 sm:grid-cols-2">
               <BaseButton
                 as="nuxt-link"
-                to="/login"
+                :to="accountLocalePath('/login', locale)"
                 full-width
                 class="upper rounded-[14px]"
                 @click="closeDialog"
               >
-                <span class="leading-none">შესვლა</span>
+                <span class="leading-none">{{ copy.signIn }}</span>
                 <template #right>
                   <ArrowRightIcon
                     class="h-4 w-4 shrink-0 self-center"
@@ -159,13 +165,13 @@ onBeforeUnmount(() => {
 
               <BaseButton
                 as="nuxt-link"
-                to="/register"
+                :to="accountLocalePath('/register', locale)"
                 variant="secondary"
                 full-width
                 class="upper rounded-[14px]"
                 @click="closeDialog"
               >
-                <span class="leading-none">რეგისტრაცია</span>
+                <span class="leading-none">{{ copy.register }}</span>
               </BaseButton>
             </div>
           </div>
@@ -185,7 +191,7 @@ onBeforeUnmount(() => {
                   <p
                     class="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent-primary"
                   >
-                    პირადი სივრცე
+                    {{ copy.personalSpace }}
                   </p>
                   <p class="mt-1 truncate text-sm font-semibold text-text-primary">
                     {{ props.displayName }}
@@ -233,7 +239,7 @@ onBeforeUnmount(() => {
                 <template #left>
                   <ArrowRightOnRectangleIcon class="h-5 w-5" aria-hidden="true" />
                 </template>
-                გამოსვლა
+                {{ copy.signOut }}
               </BaseButton>
             </div>
           </div>

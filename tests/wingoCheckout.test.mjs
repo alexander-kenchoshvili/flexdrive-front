@@ -1,3 +1,4 @@
+import { catalogLocaleModules } from "./helpers/catalogLocale.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -32,7 +33,7 @@ new Function("require", "exports", ...Object.keys(vue), code)(
   (name) => name === "vue" ? vue : name.endsWith("BaseSelect.vue") ? { default: select }
     : name.endsWith("BaseInput.vue") ? { default: field }
       : name.endsWith(".vue") ? { default: stub }
-        : name.includes("useCheckoutForm") ? { CHECKOUT_CASH_ON_DELIVERY_ENABLED: false } : require(name),
+        : name.includes("useCheckoutForm") ? { CHECKOUT_CASH_ON_DELIVERY_ENABLED: false } : (catalogLocaleModules[name] ?? require(name)),
   exports, ...Object.values(vue),
 );
 
@@ -43,9 +44,9 @@ const regions = [
 const localities = [
   { value: 301, label: "ბათუმი" }, { value: 302, label: "ქობულეთი" },
 ];
-const render = async ({ region = 1, city = 301, pending = false, buyerType = "individual", financing = {} } = {}) => {
+const render = async ({ region = 1, city = 301, pending = false, buyerType = "individual", financing = {}, locale } = {}) => {
   const app = vue.createSSRApp({ render: () => vue.h(exports.default, {
-    buyerType, personalNumber: "", companyName: "", companyIsVatRegistered: null,
+    locale, buyerType, personalNumber: "", companyName: "", companyIsVatRegistered: null,
     companyIdentificationCode: "", firstName: "Test", lastName: "Buyer", email: "", phone: "555000001",
     deliveryRegionId: region, deliveryCityId: city, addressLine: "Test address", note: "",
     termsAccepted: false, paymentMethod: "card", deliveryRegionOptions: regions,
@@ -64,6 +65,17 @@ test("actual checkout uses two shared selects and keeps the street address separ
   assert.match(html, /ქალაქი \/ სოფელი/);
   assert.match(html, /name="address_line" value="Test address"/);
   assert.doesNotMatch(html, /name="city"|name="delivery_type_id"|EasyWay|RedCap/);
+});
+
+test("English and Russian checkout forms preserve the same selected delivery IDs", async () => {
+  const english = await render({ locale: "en" });
+  const russian = await render({ locale: "ru" });
+  assert.match(english, /First name/);
+  assert.match(russian, /Введите|Имя/);
+  for (const html of [english, russian]) {
+    assert.match(html, /value="301" selected/);
+    assert.match(html, /name="address_line" value="Test address"/);
+  }
 });
 
 test("selected region and locality remain distinct even when their IDs differ", async () => {

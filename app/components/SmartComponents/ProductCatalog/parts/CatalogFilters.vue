@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { catalogCopy } from "~/utils/catalogCopy";
+import type { HomeLocale } from "~/utils/homeCopy";
 import { XMarkIcon } from "@heroicons/vue/24/outline";
 import { useDebounceFn } from "@vueuse/core";
 import BaseInput from "~/components/common/BaseInput.vue";
@@ -20,8 +22,10 @@ type SelectOption = {
   disabled?: boolean;
 };
 
+const copy = computed(() => catalogCopy[props.locale ?? "ka"]);
 const props = withDefaults(
   defineProps<{
+    locale?: HomeLocale;
     categories?: CatalogFilterCategory[];
     brands?: CatalogFacetBrand[];
     placements?: CatalogFacetOption[];
@@ -137,19 +141,19 @@ const vehicleYearOptions = computed<SelectOption[]>(() =>
   })),
 );
 const brandOptions = computed<SelectOption[]>(() =>
-  prependAllOption("ყველა ბრენდი", props.brands.map((brand) => ({
+  prependAllOption(copy.value.allBrands, props.brands.map((brand) => ({
     label: `${brand.name} (${brand.count})`,
     value: String(brand.id) === props.selectedBrand ? props.selectedBrand : brand.slug,
   }))),
 );
 const placementOptions = computed<SelectOption[]>(() =>
-  prependAllOption("ყველა მდებარეობა", props.placements.map((option) => ({
+  prependAllOption(copy.value.allPositions, props.placements.map((option) => ({
     label: `${option.label} (${option.count})`,
     value: option.value,
   }))),
 );
 const sideOptions = computed<SelectOption[]>(() =>
-  prependAllOption("ყველა მხარე", props.sides.map((option) => ({
+  prependAllOption(copy.value.allSides, props.sides.map((option) => ({
     label: `${option.label} (${option.count})`,
     value: option.value,
   }))),
@@ -210,15 +214,15 @@ const hasVehicleDraft = computed(() =>
 );
 const vehicleHelperText = computed(() => {
   if (props.vehicleOptionsError) {
-    return "მანქანის არჩევანის ჩატვირთვა ვერ მოხერხდა.";
+    return copy.value.vehicleError;
   }
 
   if (props.hasInvalidVehicle) {
-    return "მანქანის ფილტრი არასწორი თანმიმდევრობით არის არჩეული.";
+    return copy.value.vehicleInvalid;
   }
 
   return (
-    "შეგიძლია დაიწყო მხოლოდ მარკით და შემდეგ დააზუსტო მოდელი ან წელი."
+    copy.value.vehicleHint
   );
 });
 
@@ -263,23 +267,23 @@ watch([minPriceModel, maxPriceModel], () => {
     class="catalog-filter-panel rounded-lg border border-border-default bg-surface p-4"
   >
     <div class="flex items-center justify-between gap-3">
-      <h2 class="text-base font-bold text-text-primary">ფილტრები</h2>
+      <h2 class="text-base font-bold text-text-primary">{{ copy.filters }}</h2>
       <button
         type="button"
         class="text-xs font-semibold text-accent-primary transition-colors duration-200 hover:text-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
         :disabled="disabled"
         @click="emit('reset')"
       >
-        გასუფთავება
+        {{ copy.clear }}
       </button>
     </div>
 
     <section class="mt-4 border-t border-border-default pt-4">
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0 flex-1">
-          <h3 class="text-sm font-bold text-text-primary">მანქანით ძებნა</h3>
+          <h3 class="text-sm font-bold text-text-primary">{{ copy.byVehicle }}</h3>
           <p class="mt-1 text-xs leading-5 text-text-muted">
-            ფილტრი ავტომატურად ზუსტდება ყოველ არჩეულ საფეხურზე.
+            {{ copy.vehicleProgressive }}
           </p>
         </div>
         <button
@@ -287,8 +291,8 @@ watch([minPriceModel, maxPriceModel], () => {
           class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-default bg-surface-2/70 text-text-muted transition-colors duration-200 hover:border-accent-primary hover:text-accent-primary disabled:cursor-not-allowed disabled:opacity-60"
           :class="{ invisible: !hasVehicleDraft && !hasAppliedVehicle }"
           :disabled="disabled || vehicleOptionsPending"
-          aria-label="მანქანის ფილტრის გასუფთავება"
-          title="მანქანის ფილტრის გასუფთავება"
+          :aria-label="copy.clearVehicle"
+          :title="copy.clearVehicle"
           @click="emit('resetVehicle')"
         >
           <XMarkIcon class="h-4 w-4" aria-hidden="true" />
@@ -299,29 +303,29 @@ watch([minPriceModel, maxPriceModel], () => {
         <BaseSelect
           v-model="vehicleMakeModel"
           clearable
-          clear-label="მარკის გასუფთავება"
+          :clear-label="copy.clearMake"
           :options="vehicleMakeOptions"
-          :placeholder="vehicleMakesPending ? 'მარკები იტვირთება...' : 'მარკა'"
-          empty-text="მარკები ჯერ არ არის დამატებული"
+          :placeholder="vehicleMakesPending ? copy.loadingMakes : copy.make"
+          :empty-text="copy.emptyMakes"
           :disabled="vehicleDisabled || vehicleMakesPending"
           :aria-busy="vehicleMakesPending"
         />
         <BaseSelect
           v-model="vehicleModelModel"
           clearable
-          clear-label="მოდელის გასუფთავება"
+          :clear-label="copy.clearModel"
           :options="vehicleModelOptions"
-          placeholder="მოდელი"
-          empty-text="ჯერ აირჩიე მარკა ან დაამატე მოდელები"
+          :placeholder="copy.model"
+          :empty-text="copy.emptyModels"
           :disabled="vehicleDisabled || vehicleOptionsPending || !vehicleMake"
         />
         <BaseSelect
           v-model="vehicleYearModel"
           clearable
-          clear-label="წლის გასუფთავება"
+          :clear-label="copy.clearYear"
           :options="vehicleYearOptions"
-          placeholder="წელი"
-          empty-text="წლების დიაპაზონი ჯერ არ არის მიბმული"
+          :placeholder="copy.year"
+          :empty-text="copy.emptyYears"
           :disabled="vehicleDisabled || vehicleOptionsPending || !vehicleMake"
         />
       </div>
@@ -339,8 +343,9 @@ watch([minPriceModel, maxPriceModel], () => {
     </section>
 
     <section class="mt-4 border-t border-border-default pt-4">
-      <h3 class="text-sm font-bold text-text-primary">კატეგორია</h3>
+      <h3 class="text-sm font-bold text-text-primary">{{ copy.category }}</h3>
       <CatalogCategoryTree
+        :locale="locale"
         class="catalog-filter-scroll mt-3 max-h-[420px] overflow-y-auto"
         :categories="categories" :selected-id="selectedCategoryId" :selected-slug="selectedCategorySlug"
         :selected-slugs="selectedCategorySlugs" :links-to-category-pages="linksToCategoryPages"
@@ -348,39 +353,39 @@ watch([minPriceModel, maxPriceModel], () => {
     </section>
 
     <section class="mt-4 border-t border-border-default pt-4">
-      <h3 class="text-sm font-bold text-text-primary">დაზუსტება</h3>
+      <h3 class="text-sm font-bold text-text-primary">{{ copy.refine }}</h3>
       <div class="mt-3 grid gap-2">
         <BaseSelect
           v-model="brandModel"
           :options="brandOptions"
-          placeholder="ბრენდი"
-          empty-text="ბრენდები ჯერ არ არის შევსებული"
+          :placeholder="copy.brand"
+          :empty-text="copy.emptyBrands"
           :disabled="disabled"
         />
         <BaseSelect
           v-model="placementModel"
           :options="placementOptions"
-          placeholder="მდებარეობა"
-          empty-text="მდებარეობის მონაცემი ჯერ არ არის შევსებული"
+          :placeholder="copy.position"
+          :empty-text="copy.emptyPositions"
           :disabled="disabled"
         />
         <BaseSelect
           v-model="sideModel"
           :options="sideOptions"
-          placeholder="მხარე"
-          empty-text="მხარის მონაცემი ჯერ არ არის შევსებული"
+          :placeholder="copy.side"
+          :empty-text="copy.emptySides"
           :disabled="disabled"
         />
       </div>
     </section>
 
     <section class="mt-4 border-t border-border-default pt-4">
-      <h3 class="text-sm font-bold text-text-primary">სწრაფი ფილტრები</h3>
+      <h3 class="text-sm font-bold text-text-primary">{{ copy.quickFilters }}</h3>
       <div class="mt-3 grid gap-2">
         <label
           class="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg border border-border-default bg-surface px-3 py-2 text-sm font-semibold text-text-secondary transition-colors duration-200 hover:border-accent-primary hover:text-accent-primary"
         >
-          <span>მარაგშია</span>
+          <span>{{ copy.inStock }}</span>
           <input
             type="checkbox"
             :checked="inStock"
@@ -392,7 +397,7 @@ watch([minPriceModel, maxPriceModel], () => {
         <label
           class="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg border border-border-default bg-surface px-3 py-2 text-sm font-semibold text-text-secondary transition-colors duration-200 hover:border-accent-primary hover:text-accent-primary"
         >
-          <span>ფასდაკლება</span>
+          <span>{{ copy.sale }}</span>
           <input
             type="checkbox"
             :checked="onSale"
@@ -405,19 +410,19 @@ watch([minPriceModel, maxPriceModel], () => {
     </section>
 
     <section class="mt-4 border-t border-border-default pt-4">
-      <h3 class="text-sm font-bold text-text-primary">ფასის დიაპაზონი</h3>
+      <h3 class="text-sm font-bold text-text-primary">{{ copy.priceRange }}</h3>
       <div class="mt-3 grid grid-cols-2 gap-2">
         <BaseInput
           v-model="minPriceModel"
           type="number"
-          placeholder="დან"
+          :placeholder="copy.from"
           inputmode="numeric"
           min="0"
         />
         <BaseInput
           v-model="maxPriceModel"
           type="number"
-          placeholder="მდე"
+          :placeholder="copy.to"
           inputmode="numeric"
           min="0"
         />

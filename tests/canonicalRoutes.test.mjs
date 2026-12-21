@@ -1,3 +1,4 @@
+import { catalogLocaleModules } from "./helpers/catalogLocale.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -6,24 +7,27 @@ import test from "node:test";
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
 const pinia = require("pinia");
-function execute(path, globals = {}, mocks = {}, client = false) {
+function execute(path, globals = {}, mocks = {}, client = false, dev = false) {
   const source = readFileSync(new URL(`../${path}`, import.meta.url), "utf8")
-    .replaceAll("import.meta.client", String(client)).replaceAll("import.meta.server", String(!client));
+    .replaceAll("import.meta.dev", String(dev)).replaceAll("import.meta.client", String(client)).replaceAll("import.meta.server", String(!client));
   const code = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   return new Function("require", "exports", ...Object.keys(globals), `${code}\nreturn exports;`)(
-    (name) => mocks[name] ?? require(name), {}, ...Object.values(globals),
+    (name) => mocks[name] ?? catalogLocaleModules[name] ?? require(name), {}, ...Object.values(globals),
   );
 }
 const indexing = execute("app/utils/seoIndexing.ts");
 const paths = execute("app/utils/routePaths.ts", {}, { "~/utils/seoIndexing": indexing });
 const http = execute("app/utils/httpError.ts");
-function context(client = false) {
+function context(client = false, dev = false, storefrontLocales = "") {
   pinia.setActivePinia(pinia.createPinia());
   const calls = [], redirects = [];
   const apiFetchRaw = async (url, options) => {
     calls.push({ url, options });
+    if (options?.body?.slug === "main") {
+      return { secondary: { hero: { conf: { componentName: "HeroSection" }, data: { translations: { en: {}, ru: {} } } } } };
+    }
     if (options?.body?.single_id && options.body.slug !== "blogs") throw { statusCode: 404 };
     return { secondary: { page: { conf: { componentName: "BlogInner" }, data: { title: "Article" } } },
       seo: { title: "Article", canonical: "/blogs/108-real-article" },
@@ -40,8 +44,9 @@ function context(client = false) {
   const middleware = execute("app/middleware/pageLoader.global.ts", {
     defineNuxtRouteMiddleware: (handler) => handler,
     useGlobalStore: () => store,
+    useRuntimeConfig: () => ({ public: { storefrontLocales } }),
     navigateTo: (target, options) => { redirects.push({ target, options }); return { redirected: true }; },
-  }, mocks, client).default;
+  }, mocks, client, dev).default;
   return { store, middleware, calls, redirects };
 }
 const route = (path, query = {}, meta = {}) => ({ path, fullPath: path, query, meta });
@@ -126,4 +131,44 @@ test("derived listing base and pagination can index, but price/order/search quer
   for (const query of [{ min_price: "50" }, { ordering: "price_asc" }, { q: "arbitrary" }, { year: "2011" }]) {
     assert.deepEqual(policy.resolveCmsCollectionSeoPolicy(path, query, true), { canonicalPath: path, robots: "noindex, follow" });
   }
+});
+
+test("localized account and support routes reuse the canonical CMS payload when switching language", async () => {
+  for (const path of ["/login", "/delivery", "/contact", "/privacy-policy"]) {
+    const c = context(true, true);
+    await c.middleware(route(`/en${path}`), route("/"));
+    await c.middleware(route(`/ru${path}`), route(`/en${path}`));
+    assert.deepEqual(c.calls.map(({ options }) => options.body), [{ slug: path.slice(1) }]);
+  }
+});
+
+test("production keeps disabled languages closed, including home and dedicated checkout routes", async () => {
+  for (const client of [false, true]) {
+    for (const path of ["/en", "/ru/", "/en/login", "/ru/profile/orders/test", "/en/delivery", "/ru/catalog", "/en/checkout/payment/success"]) {
+      const c = context(client);
+      await assert.rejects(c.middleware(route(path, {}, { skipCmsLoader: path.includes("payment") }), route("/")),
+        (error) => error.statusCode === 404);
+      assert.equal(c.calls.length, 0);
+    }
+  }
+});
+
+test("production serves enabled languages over the existing CMS and dedicated route entry points", async () => {
+  for (const client of [false, true]) {
+    const c = context(client, false, "en");
+    await c.middleware(route("/en"), route("/catalog"));
+    await c.middleware(route("/en/catalog"), route("/en"));
+    await c.middleware(route("/en/checkout/payment/success", { payment_token: "test" }, { skipCmsLoader: true }), route("/"));
+    await assert.rejects(c.middleware(route("/ru/catalog"), route("/")), (error) => error.statusCode === 404);
+    assert.deepEqual(c.calls.map(({ options }) => options.body), [{ slug: "main" }, { slug: "catalog" }]);
+    assert.equal(c.redirects.length, 0);
+  }
+});
+
+test("both production language codes activate independently of the development build", async () => {
+  const c = context(false, false, "en, ru");
+  await c.middleware(route("/en/login"), route("/"));
+  await c.middleware(route("/ru/delivery"), route("/"));
+  await c.middleware(route("/catalog"), route("/ru/delivery"));
+  assert.deepEqual(c.calls.map(({ options }) => options.body), [{ slug: "login" }, { slug: "delivery" }, { slug: "catalog" }]);
 });

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { vehicleLocalePath } from "~/utils/vehicleLocale";
+import { catalogLocalePath } from "~/utils/catalogLocale";
+import { homeInterface, type HomeLocale } from "~/utils/homeCopy";
 import { ArrowRightIcon } from "@heroicons/vue/20/solid";
 import { sanitizeText } from "~/composables/helpers";
 import { sanitizeSvg } from "~/utils/contentSanitizer";
@@ -16,17 +19,21 @@ export type VehicleBrandItem = {
 };
 
 const props = defineProps<{
+  locale?: HomeLocale;
   brand: VehicleBrandItem;
 }>();
+const copy = computed(() => homeInterface[props.locale ?? "ka"]);
 
 const title = computed(() => sanitizeText(props.brand.title));
 const description = computed(() => sanitizeText(props.brand.description));
 const safeIconSvg = computed(() => sanitizeSvg(props.brand.iconSvg));
 const hasIcon = computed(() => Boolean(safeIconSvg.value));
 
-const brandPath = computed(() =>
-  vehicleBrandDestination(props.brand.slug, props.brand.vehiclePage),
-);
+const brandPath = computed(() => {
+  const route = vehicleBrandDestination(props.brand.slug, props.brand.vehiclePage);
+  return typeof route === "string" ? vehicleLocalePath(route, props.locale)
+    : { ...route, path: catalogLocalePath(route.path, props.locale) };
+});
 
 const fallbackLabel = computed(() => {
   const normalized = title.value.replace(/[^A-Za-z0-9]+/g, " ").trim();
@@ -51,7 +58,7 @@ const fallbackLabel = computed(() => {
 <template>
   <NuxtLink
     :to="brandPath"
-    :aria-label="`${title} მარკის ნაწილების ნახვა`"
+    :aria-label="`${title} — ${copy.viewParts}`"
     class="group flex h-full min-h-[208px] flex-col overflow-hidden rounded-lg border border-border-default bg-surface shadow-[0_18px_44px_-38px_var(--shadow-color)] transition-[border-color,box-shadow,background-color] duration-200 hover:border-accent-primary/70 hover:bg-surface-2 hover:shadow-[0_22px_54px_-36px_var(--shadow-color)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-primary sm:min-h-[218px]"
   >
     <span
@@ -98,7 +105,7 @@ const fallbackLabel = computed(() => {
       <span
         class="mt-3 flex items-center justify-center gap-1.5 text-[10px] min-[430px]:text-[12px] font-extrabold leading-5 text-accent-primary"
       >
-        <span>{{ brand.vehiclePage ? "მოდელების ნახვა" : "ნაწილების ნახვა" }}</span>
+        <span>{{ brand.vehiclePage ? copy.viewModels : copy.viewParts }}</span>
         <ArrowRightIcon
           class="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
           aria-hidden="true"

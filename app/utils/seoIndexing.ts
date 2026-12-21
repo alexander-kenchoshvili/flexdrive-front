@@ -12,8 +12,10 @@ const ALWAYS_NOINDEX_PREFIXES = [
   "/business",
   "/activate",
   "/checkout",
+  "/buy-now/checkout",
   "/profile",
   "/reset-password",
+  "/confirm-email",
   "/wishlist",
   "/auth",
   "/manager-fd",
@@ -55,7 +57,7 @@ export const normalizeSeoPath = (value: string) => {
 };
 
 export const isForcedNoindexPath = (path: string) => {
-  const normalizedPath = normalizeSeoPath(path);
+  const normalizedPath = normalizeSeoPath(path).replace(/^\/(?:en|ru)(?=\/(?:cart|checkout|buy-now|wishlist|profile|login|register|forgot-password|resend-activation|reset-password|activate|confirm-email|order-status)(?:\/|$))/, "");
 
   if (ALWAYS_NOINDEX_EXACT_PATHS.has(normalizedPath)) {
     return true;

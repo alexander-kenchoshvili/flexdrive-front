@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { vehicleCopy, vehicleLocale, vehicleLocalePath, vehicleSourcePath } from "~/utils/vehicleLocale";
+import { catalogCopy } from "~/utils/catalogCopy";
+import { catalogLocale, catalogLocalePath, catalogSourcePath } from "~/utils/catalogLocale";
 import { markPagePending, markPageReady } from "~/utils/pageScrollCoordinator";
 import { useMediaQuery } from "@vueuse/core";
 import type { LocationQuery, LocationQueryValue } from "vue-router";
@@ -66,8 +69,12 @@ const props = defineProps<{
 }>();
 
 const route = useRoute();
+const locale = computed(() => catalogLocale(route.path) ?? (props.data?.vehicle_model ? vehicleLocale(route.path) : undefined));
+const localizedPath = (path: string) => catalogLocalePath(path, locale.value);
+const copy = computed(() => catalogCopy[locale.value ?? "ka"]);
+const previewAvailability = useState<{ path: string; locales: string[] } | null>("catalog-preview-availability", () => null);
 const modelContext = computed(() => props.data?.vehicle_model);
-const onModelPage = computed(() => Boolean(modelContext.value && route.path === modelContext.value.url));
+const onModelPage = computed(() => Boolean(modelContext.value && vehicleSourcePath(route.path) === modelContext.value.url));
 const router = useRouter();
 const config = useRuntimeConfig();
 const {
@@ -96,12 +103,12 @@ const SORT_VALUES: CatalogSort[] = [
   "name_asc",
   "name_desc",
 ];
-const sortOptions: CatalogSortOption[] = [
-  { value: "recommended", label: "რეკომენდირებული" },
-  { value: "newest", label: "უახლესი" },
-  { value: "price_asc", label: "ფასი: ზრდადობით" },
-  { value: "price_desc", label: "ფასი: კლებადობით" },
-];
+const sortOptions = computed<CatalogSortOption[]>(() => [
+  { value: "recommended", label: copy.value.recommended },
+  { value: "newest", label: copy.value.newest },
+  { value: "price_asc", label: copy.value.priceAsc },
+  { value: "price_desc", label: copy.value.priceDesc },
+]);
 const PLACEMENT_LABELS: Record<string, string> = {
   front: "წინა",
   rear: "უკანა",
@@ -156,7 +163,14 @@ const selectedCategoryId = ref<number | null>(null);
 const selectedCategorySlug = ref<string | null>(null);
 const selectedCategorySlugs = ref<string[]>([]);
 const selectedPart = ref("");
-const selectedPartLabel = computed(() => (modelContext.value?.part === selectedPart.value ? modelContext.value?.part_name : undefined) || productsResponse.value?.part_name || "არჩეული ნაწილი");
+const selectedPartLabel = computed(() => {
+  const context = modelContext.value;
+  if (context && context.part === selectedPart.value) {
+    if (locale.value && context.localized_part_names?.[locale.value]) return context.localized_part_names[locale.value];
+    if (context.part_name) return context.part_name;
+  }
+  return productsResponse.value?.part_name || copy.value.part;
+});
 const selectedBrand = ref("");
 const selectedPlacement = ref("");
 const selectedSide = ref("");
@@ -221,15 +235,25 @@ const toAbsoluteUrl = (siteUrl: string, pathOrUrl: string) => {
   return `${normalizedSiteUrl}${normalizedPath}`;
 };
 
-const title = computed(() => (onModelPage.value ? props.data?.title as string : selectedCategory.value?.name) || (props.data?.title as string) || "კატალოგი");
+const title = computed(() => {
+  if (onModelPage.value && modelContext.value && locale.value) {
+    const model = modelContext.value;
+    return props.data?.home_translations?.[locale.value]?.title
+      || vehicleCopy[locale.value].modelTitle.replace("{name}", model.make.name + " " + model.model.name);
+  }
+  return (onModelPage.value ? props.data?.title as string : selectedCategory.value?.name)
+    || (locale.value ? copy.value.catalog : (props.data?.title as string)) || copy.value.catalog;
+});
 const subtitle = computed(
   () =>
-    (props.data?.subtitle as string) ||
-    "შეარჩიე სასურველი პროდუქტი კატეგორიისა და ფასის მიხედვით.",
+    (onModelPage.value && locale.value
+      ? props.data?.home_translations?.[locale.value]?.subtitle || vehicleCopy[locale.value].modelSubtitle
+      : locale.value ? copy.value.catalogSubtitle : (props.data?.subtitle as string)) ||
+    copy.value.catalogSubtitle,
 );
 const pageSubtitle = computed(() => {
   if (hasActiveSearch.value) {
-    return `ძიების შედეგები მოთხოვნისთვის "${normalizedSearchQuery.value}". გამოიყენე ფილტრები უფრო ზუსტი შედეგისთვის.`;
+    return copy.value.searchDescription.replace("{query}", normalizedSearchQuery.value);
   }
 
   return onModelPage.value ? subtitle.value : selectedCategory.value?.seo?.description || subtitle.value;
@@ -262,9 +286,9 @@ const resolveFacetLabel = (
   fallbackLabels[value] ||
   value;
 const toPlacementLabel = (value: string, fallback = "") =>
-  PLACEMENT_LABELS[value] || fallback || value;
+  (locale.value ? fallback : PLACEMENT_LABELS[value]) || fallback || value;
 const toSideLabel = (value: string, fallback = "") =>
-  SIDE_LABELS[value] || fallback || value;
+  (locale.value ? fallback : SIDE_LABELS[value]) || fallback || value;
 const selectedBrandLabel = computed(() => {
   if (!selectedBrand.value) return "";
   return (
@@ -374,18 +398,18 @@ const categoryCanonicalUrl = computed(() =>
   toAbsoluteUrl(siteUrl.value, categoryCanonicalPath.value),
 );
 const categorySeoTitle = computed(() => {
-  if (onModelPage.value) return currentPage.value > 1 ? `${title.value} - გვერდი ${currentPage.value}` : undefined;
+  if (onModelPage.value) return currentPage.value > 1 ? `${title.value} - ${copy.value.page} ${currentPage.value}` : undefined;
   if (selectedCategory.value) {
     const baseTitle =
       selectedCategorySeo.value?.title ||
       `${selectedCategory.value.name} კატეგორია`;
     return currentPage.value > 1
-      ? `${baseTitle} - გვერდი ${currentPage.value}`
+      ? `${baseTitle} - ${copy.value.page} ${currentPage.value}`
       : baseTitle;
   }
 
   if (currentPage.value > 1) {
-    return `${title.value} - გვერდი ${currentPage.value}`;
+    return `${title.value} - ${copy.value.page} ${currentPage.value}`;
   }
 
   return undefined;
@@ -402,7 +426,7 @@ const categorySeoDescription = computed(() => {
   );
 });
 const { robots: categoryRobots } = useIndexingPolicy({
-  pageNoindex: computed(() => Boolean(selectedCategorySeo.value?.noindex) || selectedCategory.value?.product_count === 0),
+  pageNoindex: computed(() => Boolean(locale.value || selectedCategorySeo.value?.noindex) || selectedCategory.value?.product_count === 0),
 });
 const breadcrumbSchema = computed(() =>
   buildBreadcrumbStructuredData({
@@ -415,17 +439,20 @@ const breadcrumbSchema = computed(() =>
 const breadcrumbItems = computed(() => {
   if (onModelPage.value && modelContext.value) {
     return modelContext.value.breadcrumbs.map((item, index, items) => ({
-      label: item.name,
-      ...(index < items.length - 1 ? { to: item.url } : {}),
+      label: item.url === "/" ? copy.value.home : item.url === "/catalog" ? copy.value.catalog
+        : locale.value && item.url.startsWith("/parts/")
+          ? (index === items.length - 1 ? title.value : modelContext.value?.localized_part_names?.[locale.value] ?? item.name)
+          : item.name,
+      ...(index < items.length - 1 ? { to: vehicleLocalePath(item.url, locale.value) } : {}),
     }));
   }
   const items: Array<{ label: string; to?: string }> = [
-    { label: "მთავარი", to: "/" },
-    { label: "კატალოგი", to: "/catalog" },
+    { label: copy.value.home, to: locale.value ? `/${locale.value}` : "/" },
+    { label: copy.value.catalog, to: localizedPath("/catalog") },
   ];
 
   for (const ancestor of selectedCategory.value?.ancestors || []) {
-    items.push({ label: ancestor.name, to: buildCatalogCategoryPath(ancestor.slug) });
+    items.push({ label: ancestor.name, to: localizedPath(buildCatalogCategoryPath(ancestor.slug)) });
   }
   if (selectedCategoryLabel.value) {
     items.push({ label: selectedCategoryLabel.value });
@@ -462,16 +489,16 @@ const hasCatalogControlsApplied = computed(
 );
 const emptyStateTitle = computed(() =>
   hasActiveSearch.value
-    ? "ასეთი პროდუქტი ვერ მოიძებნა."
-    : "პროდუქტები არ მოიძებნა.",
+    ? copy.value.noneMatch
+    : copy.value.empty,
 );
 const emptyStateDescription = computed(() => {
   if (hasActiveSearch.value) {
-    return `მოთხოვნა "${normalizedSearchQuery.value}" შედეგს არ აბრუნებს. სცადე სხვა სიტყვა ან გაასუფთავე ფილტრები.`;
+    return copy.value.noSearchResults.replace("{query}", normalizedSearchQuery.value);
   }
 
   if (hasCatalogControlsApplied.value) {
-    return "არჩეულ ფილტრებში პროდუქტები ვერ მოიძებნა. სცადე ფილტრების გასუფთავება.";
+    return copy.value.noFilterMatches;
   }
 
   return "";
@@ -540,12 +567,12 @@ const mappedSideOptions = computed<CatalogFacetOption[]>(() =>
 );
 const activeFilterChips = computed<CatalogActiveFilter[]>(() => {
   const chips: CatalogActiveFilter[] = [];
-  if (selectedPart.value) chips.push({ key: "part", label: "ნაწილი", value: selectedPartLabel.value });
+  if (selectedPart.value) chips.push({ key: "part", label: copy.value.part, value: selectedPartLabel.value });
 
   if (selectedVehicleLabel.value) {
     chips.push({
       key: "vehicle",
-      label: "მანქანა",
+      label: copy.value.vehicle,
       value: selectedVehicleLabel.value,
     });
   }
@@ -564,7 +591,7 @@ const activeFilterChips = computed<CatalogActiveFilter[]>(() => {
   if (selectedBrandLabel.value) {
     chips.push({
       key: "brand",
-      label: "ბრენდი",
+      label: copy.value.brand,
       value: selectedBrandLabel.value,
     });
   }
@@ -572,7 +599,7 @@ const activeFilterChips = computed<CatalogActiveFilter[]>(() => {
   if (selectedPlacementLabel.value) {
     chips.push({
       key: "placement",
-      label: "მდებარეობა",
+      label: copy.value.position,
       value: selectedPlacementLabel.value,
     });
   }
@@ -580,7 +607,7 @@ const activeFilterChips = computed<CatalogActiveFilter[]>(() => {
   if (selectedSideLabel.value) {
     chips.push({
       key: "side",
-      label: "მხარე",
+      label: copy.value.side,
       value: selectedSideLabel.value,
     });
   }
@@ -588,7 +615,7 @@ const activeFilterChips = computed<CatalogActiveFilter[]>(() => {
   if (minPrice.value.trim() || maxPrice.value.trim()) {
     chips.push({
       key: "price",
-      label: "ფასი",
+      label: copy.value.price,
       value: `${minPrice.value.trim() || "0"} - ${
         maxPrice.value.trim() || "..."
       } GEL`,
@@ -596,11 +623,11 @@ const activeFilterChips = computed<CatalogActiveFilter[]>(() => {
   }
 
   if (selectedInStock.value) {
-    chips.push({ key: "in_stock", label: "მარაგშია" });
+    chips.push({ key: "in_stock", label: copy.value.inStock });
   }
 
   if (selectedOnSale.value) {
-    chips.push({ key: "on_sale", label: "ფასდაკლება" });
+    chips.push({ key: "on_sale", label: copy.value.sale });
   }
 
 
@@ -1001,17 +1028,17 @@ const buildRouteQueryFromControls = (page: number): Record<string, string> => {
 
 const linksToCategoryPages = computed(() =>
   !onModelPage.value
-  && (route.path === "/catalog" || Boolean(getCatalogCategorySlugFromPath(route.path)))
+  && (catalogSourcePath(route.path) === "/catalog" || Boolean(getCatalogCategorySlugFromPath(route.path)))
   && Object.keys(buildRouteQueryFromControls(1)).length === 0,
 );
 
 const buildRoutePathFromControls = () => {
-  if (keepsModelPage()) return modelContext.value!.url;
+  if (keepsModelPage()) return vehicleLocalePath(modelContext.value!.url, locale.value);
   if (selectedCategorySlug.value) {
-    return buildCatalogCategoryPath(selectedCategorySlug.value);
+    return localizedPath(buildCatalogCategoryPath(selectedCategorySlug.value));
   }
 
-  return "/catalog";
+  return localizedPath("/catalog");
 };
 
 const normalizeRouteQuery = (query: LocationQuery): Record<string, string> => {
@@ -1083,7 +1110,7 @@ const pushQueryAndScrollToResults = async (options?: { resetPage?: boolean }) =>
 };
 
 const loadProducts = async () => {
-  const params = buildParamsFromControls();
+  const params = { ...buildParamsFromControls(), ...(locale.value ? { locale: locale.value } : {}) };
   const searchSnapshot = captureSearch(params);
   const vinKey = selectedVinKey.value;
   const requestId = ++latestProductsRequestId.value;
@@ -1140,12 +1167,12 @@ const loadCategories = async () => {
 
   if (hasInitialized.value) {
     try {
-      responseData = await getCatalogCategoriesRaw();
+      responseData = await getCatalogCategoriesRaw(false, locale.value);
     } catch (error) {
       requestError = error;
     }
   } else {
-    const request = await getCatalogCategories();
+    const request = await getCatalogCategories(false, locale.value);
     responseData = (request.data.value as CatalogCategoryItem[] | null) ?? [];
     requestError = request.error.value;
   }
@@ -1170,13 +1197,14 @@ const loadRouteCategory = async () => {
   if (routeCategory.value?.slug === categorySlug) return;
   try {
     const request = hasInitialized.value
-      ? { data: { value: await getCatalogCategoryRaw(categorySlug) }, error: { value: null } }
-      : await getCatalogCategory(categorySlug);
+      ? { data: { value: await getCatalogCategoryRaw(categorySlug, locale.value) }, error: { value: null } }
+      : await getCatalogCategory(categorySlug, locale.value);
     if (revision !== categoryDetailRevision || requestedPath !== route.path) return;
     if (request.error.value || !request.data.value) {
       throw createError(publicPageError(request.error.value, "კატეგორიის ჩატვირთვა დროებით ვერ მოხერხდა"));
     }
     routeCategory.value = request.data.value;
+    previewAvailability.value = { path: requestedPath, locales: routeCategory.value.available_locales ?? [] };
   } catch (error) {
     if (revision !== categoryDetailRevision || requestedPath !== route.path) return;
     throw createError(publicPageError(error, "კატეგორიის ჩატვირთვა დროებით ვერ მოხერხდა"));
@@ -1547,7 +1575,7 @@ onMounted(() => {
   if (loadedSearch) {
     recordSearchResults(loadedSearch.snapshot, loadedSearch.count);
     if (loadedSearch.snapshot.path === route.fullPath) {
-      const params = buildParamsFromControls();
+      const params = { ...buildParamsFromControls(), ...(locale.value ? { locale: locale.value } : {}) };
       void vehicleInterest.capture({ make: params.make, model: params.model, year: params.year, variant: params.variant, result_count: loadedSearch.count });
     }
   }
@@ -1615,7 +1643,7 @@ useSeoMeta({
           class="font-semibold text-text-primary transition-colors duration-200 hover:text-accent-primary"
           @click="handleClearCatalogState"
         >
-          გასუფთავება
+          {{ copy.clear }}
         </button>
       </div>
     </div>
@@ -1624,20 +1652,20 @@ useSeoMeta({
       v-if="isInitialLoading"
       class="rounded-xl border border-border-default bg-surface p-6 text-sm text-text-secondary"
     >
-      კატალოგი იტვირთება...
+      {{ copy.loading }}
     </div>
 
     <div
       v-else-if="hasBlockingError"
       class="rounded-xl border border-error/30 bg-surface p-6 text-sm text-text-secondary"
     >
-      <p class="text-text-primary">კატალოგის ჩატვირთვა ვერ მოხერხდა.</p>
+      <p class="text-text-primary">{{ copy.catalogError }}</p>
       <button
         type="button"
         class="mt-3 inline-flex min-h-10 items-center justify-center rounded-lg bg-accent-primary px-4 text-sm font-semibold text-text-invert transition-colors duration-200 hover:bg-accent-hover"
         @click="retryLoad"
       >
-        ხელახლა ცდა
+        {{ copy.retry }}
       </button>
     </div>
 
@@ -1647,6 +1675,7 @@ useSeoMeta({
       >
         <div class="hidden lg:block lg:sticky lg:top-40 lg:self-start">
           <CatalogFilters
+            :locale="locale"
             :categories="mappedCategories"
             :brands="mappedBrands"
             :placements="mappedPlacementOptions"
@@ -1705,6 +1734,7 @@ useSeoMeta({
         >
           <div class="lg:hidden">
             <CatalogMobileToolbar
+              :locale="locale"
               :result-count="resultCount"
               :vehicle-label="selectedVehicleLabel"
               :search-query="normalizedSearchQuery"
@@ -1721,6 +1751,7 @@ useSeoMeta({
 
           <div class="hidden lg:block">
             <CatalogToolbar
+              :locale="locale"
               :result-count="resultCount"
               :sort="selectedSort"
               :sort-options="sortOptions"
@@ -1742,6 +1773,7 @@ useSeoMeta({
 
           <div>
             <ProductGrid
+              :locale="locale"
               :products="mappedProducts"
               :vin-context="displayedVinContext"
               :loading="isRefreshingProducts"
@@ -1763,6 +1795,7 @@ useSeoMeta({
       </div>
 
       <CatalogMobileFilterSheet
+        :locale="locale"
         :open="isMobileFilterSheetOpen"
         :categories="mappedCategories"
         :brands="mappedBrands"

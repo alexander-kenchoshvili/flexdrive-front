@@ -10,6 +10,7 @@ export type CatalogSort =
   | "name_desc";
 
 export interface CatalogListParams {
+  locale?: "en" | "ru";
   part?: string;
   page?: number;
   page_size?: number;
@@ -73,6 +74,7 @@ export interface CatalogProductCardContent {
 }
 
 export interface CatalogProductListItem {
+  localized_cards?: Partial<Record<"en" | "ru", { name: string; subtitle: string; category: string }>>;
   id: number;
   name: string;
   slug: string;
@@ -148,6 +150,8 @@ export interface CatalogListResponse {
 }
 
 export interface CatalogCategoryItem {
+  localized_names?: Partial<Record<"en" | "ru", string>>;
+  available_locales?: Array<"en" | "ru">;
   ancestors?: Array<{ id: number; name: string; slug: string; url: string }>;
   id: number;
   name: string;
@@ -193,6 +197,7 @@ export interface CatalogVehicleSelection {
 }
 
 export interface CatalogProductSpec {
+  code?: "manufacturer" | "vehicle" | "generation" | "placement" | "side";
   key: string;
   value: string;
   sort_order: number;
@@ -217,6 +222,7 @@ export interface CatalogProductFitment {
 }
 
 export interface CatalogProductDetail extends CatalogProductListItem {
+  available_locales?: Array<"en" | "ru">;
   description: string;
   sku: string;
   display_sku?: string;

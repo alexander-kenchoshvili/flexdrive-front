@@ -1,4 +1,5 @@
 import { useAuthBootstrap } from "~/composables/useAuthBootstrap";
+import { accountLocale, accountLocalePath } from "~/utils/accountLocale";
 import { buildLoginRedirectLocation } from "~/utils/authRouting";
 
 export default defineNuxtRouteMiddleware(async (to) => {
@@ -6,7 +7,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
   if (import.meta.server) {
     if (globalStore.authResolved && !globalStore.currentUser) {
-      return navigateTo(buildLoginRedirectLocation(to.fullPath), {
+      return navigateTo(buildLoginRedirectLocation(to.fullPath, accountLocalePath("/login", accountLocale(to.path))), {
         replace: true,
       });
     }
@@ -18,7 +19,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
   await ensureAuthResolved();
 
   if (!globalStore.currentUser) {
-    return navigateTo(buildLoginRedirectLocation(to.fullPath), {
+    return navigateTo(buildLoginRedirectLocation(to.fullPath, accountLocalePath("/login", accountLocale(to.path))), {
       replace: true,
     });
   }

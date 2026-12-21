@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import type { HomeLocale } from "~/utils/homeCopy";
+import { blogResultLabel, blogText } from "~/utils/blogLocale";
 import BaseSelect from "~/components/common/BaseSelect.vue";
 import type { BlogSort } from "~/types/blog";
 
 const props = withDefaults(
   defineProps<{
+    locale?: HomeLocale;
     resultCount?: number;
     sort?: BlogSort;
     disabled?: boolean;
@@ -15,16 +18,18 @@ const props = withDefaults(
   },
 );
 
+const t = (value: string) => blogText(props.locale, value);
+
 const emit = defineEmits<{
   (e: "update:sort", value: BlogSort): void;
 }>();
 
-const sortOptions = [
-  { value: "newest", label: "უახლესი → უძველესი" },
-  { value: "oldest", label: "უძველესი → უახლესი" },
-  { value: "read_time_asc", label: "კითხვის დრო: მოკლე → გრძელი" },
-  { value: "read_time_desc", label: "კითხვის დრო: გრძელი → მოკლე" },
-];
+const sortOptions = computed(() => [
+  { value: "newest", label: t("უახლესი → უძველესი") },
+  { value: "oldest", label: t("უძველესი → უახლესი") },
+  { value: "read_time_asc", label: t("კითხვის დრო: მოკლე → გრძელი") },
+  { value: "read_time_desc", label: t("კითხვის დრო: გრძელი → მოკლე") },
+]);
 
 const sortModel = computed({
   get: () => props.sort ?? "newest",
@@ -41,17 +46,17 @@ const sortModel = computed({
     class="flex flex-col gap-3 rounded-lg border border-border-default bg-surface p-3 sm:p-4 md:flex-row md:items-center md:justify-between"
   >
     <p class="text-sm leading-6 text-text-secondary">
-      ნაპოვნია
+      {{ t("ნაპოვნია") }}
       <span class="font-semibold text-text-primary">{{ resultCount }}</span>
-      სტატია
+      {{ blogResultLabel(locale, resultCount) }}
     </p>
 
     <div class="flex flex-col gap-2 text-sm text-text-secondary sm:flex-row sm:items-center">
-      <span class="shrink-0">დალაგება</span>
+      <span class="shrink-0">{{ t("დალაგება") }}</span>
       <BaseSelect
         v-model="sortModel"
         :options="sortOptions"
-        placeholder="დალაგება"
+        :placeholder="t('დალაგება')"
         :disabled="disabled"
         class="w-full sm:w-[250px]"
       />

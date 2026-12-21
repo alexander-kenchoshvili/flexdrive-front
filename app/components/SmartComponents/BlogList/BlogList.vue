@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { blogLocale, blogLocalePath, blogText, isBlogListPath } from "~/utils/blogLocale";
 import { watchDebounced } from "@vueuse/core";
 import type { LocationQuery, LocationQueryValue } from "vue-router";
 import AppBreadcrumbs from "~/components/common/AppBreadcrumbs.vue";
@@ -25,6 +26,8 @@ const props = defineProps<{
 }>();
 
 const route = useRoute();
+const locale = computed(() => blogLocale(route.path));
+const t = (value: string) => blogText(locale.value, value);
 const router = useRouter();
 const config = useRuntimeConfig();
 const { fetchBlogPosts } = useBlogApi();
@@ -45,7 +48,7 @@ let disposed = false;
 const stopWatchers: Array<() => void> = [];
 // The CMS can still display this async component while another route loads.
 // Use the router's current path/query together, rather than its delayed page view.
-const isBlogListRoute = () => !disposed && /^\/blogs\/?$/.test(router.currentRoute.value.path);
+const isBlogListRoute = () => !disposed && isBlogListPath(router.currentRoute.value.path);
 
 onBeforeUnmount(() => {
   disposed = true;
@@ -60,11 +63,11 @@ const searchTerm = ref("");
 const currentPage = ref(1);
 
 
-const title = computed(() => (props.data?.title as string) || "ბლოგი");
+const title = computed(() => (props.data?.title as string) || t("ბლოგი"));
 const subtitle = computed(() => (props.data?.subtitle as string) || "");
 
 const breadcrumbItems = computed(() => [
-  { label: "მთავარი", to: "/" },
+  { label: t("მთავარი"), to: locale.value ? "/" + locale.value : "/" },
   { label: title.value },
 ]);
 
@@ -87,7 +90,7 @@ const categories = computed<BlogCategoryFacet[]>(
 );
 
 const paginationSeoTitle = computed(() =>
-  currentPage.value > 1 ? `${title.value} - გვერდი ${currentPage.value}` : undefined,
+  currentPage.value > 1 ? `${title.value} - ${t("გვერდი")} ${currentPage.value}` : undefined,
 );
 
 const hasBlogData = computed(() => postsResponse.value !== null);
@@ -125,6 +128,7 @@ const syncControlsFromQuery = (query: LocationQuery) => {
 const buildParamsFromControls = (): BlogListParams => {
   const params: BlogListParams = {
     placement: "list",
+    ...(locale.value ? { locale: locale.value } : {}),
     page: currentPage.value,
   };
 
@@ -231,7 +235,7 @@ const handleSortUpdate = async (value: BlogSort) => {
 };
 
 const pageTo = (page: number) => ({
-  path: route.path,
+  path: blogLocalePath("/blogs", locale.value),
   query: buildRouteQueryFromControls(page),
 });
 
@@ -249,7 +253,7 @@ syncControlsFromQuery(router.currentRoute.value.query);
 await loadPosts();
 if (isBlogListRoute()) {
   if (postsError.value || !postsResponse.value) {
-    throw createError(publicPageError(postsError.value, "ბლოგის ჩატვირთვა დროებით ვერ მოხერხდა"));
+    throw createError(publicPageError(postsError.value, t("ბლოგის ჩატვირთვა დროებით ვერ მოხერხდა")));
   }
   hasInitialized.value = true;
 }
@@ -318,7 +322,7 @@ useHead(() => ({
         </p>
       </header>
 
-      <BlogListFiltersBar
+      <BlogListFiltersBar :locale="locale"
         :categories="categories"
         :selected-category="selectedCategory"
         :search="searchTerm"
@@ -328,7 +332,7 @@ useHead(() => ({
       />
 
       <div class="mt-4 space-y-3 sm:mt-5 sm:space-y-4">
-        <BlogListResultsToolbar
+        <BlogListResultsToolbar :locale="locale"
           :result-count="resultCount"
           :sort="selectedSort"
           :disabled="controlsDisabled"
@@ -339,7 +343,7 @@ useHead(() => ({
           v-if="hasNonBlockingError"
           class="rounded-lg border border-warning/30 bg-surface px-4 py-3 text-sm text-text-secondary"
         >
-          მონაცემების განახლება ვერ მოხერხდა. ნაჩვენებია ბოლოს მიღებული შედეგები.
+          {{ t("მონაცემების განახლება ვერ მოხერხდა. ნაჩვენებია ბოლოს მიღებული შედეგები.") }}
         </div>
 
         <BlogGridSkeleton
@@ -353,10 +357,10 @@ useHead(() => ({
           class="rounded-lg border border-error/25 bg-surface p-4 sm:p-5"
         >
           <p class="text-base font-semibold text-text-primary">
-            ბლოგების ჩატვირთვა ვერ მოხერხდა.
+            {{ t("ბლოგების ჩატვირთვა ვერ მოხერხდა.") }}
           </p>
           <p class="mt-2 text-sm leading-6 text-text-secondary">
-            სცადე თავიდან ან გადაამოწმე API კავშირი.
+            {{ t("სცადე თავიდან ან გადაამოწმე API კავშირი.") }}
           </p>
           <BaseButton
             type="button"
@@ -365,7 +369,7 @@ useHead(() => ({
             class="mt-4"
             @click="retryLoad"
           >
-            თავიდან ცდა
+            {{ t("თავიდან ცდა") }}
           </BaseButton>
         </div>
 
@@ -373,14 +377,14 @@ useHead(() => ({
           v-else-if="!posts.length"
           class="rounded-lg border border-dashed border-border-default bg-surface p-4 text-sm text-text-secondary sm:p-5"
         >
-          არჩეული პარამეტრებით სტატიები ვერ მოიძებნა.
+          {{ t("არჩეული პარამეტრებით სტატიები ვერ მოიძებნა.") }}
         </div>
 
         <div
           v-else
           class="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3"
         >
-          <BlogCard
+          <BlogCard :locale="locale"
             v-for="post in posts"
             :key="post.id"
             :post="post"

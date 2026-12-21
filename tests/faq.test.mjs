@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
+import * as homeCopy from "./helpers/homeCopy.mjs";
 
 const require = createRequire(import.meta.url);
 const vue = require("vue");
@@ -21,7 +22,7 @@ function component(path, mocks) {
   const { descriptor } = parse(readFileSync(new URL(path, import.meta.url), "utf8"));
   const output = transpile(compileScript(descriptor, { id: path, inlineTemplate: true }).content);
   const exports = {};
-  new Function("require", "exports", output)((id) => mocks[id] ?? require(id), exports);
+  new Function("require", "exports", output)((id) => id === "~/utils/homeCopy" ? homeCopy : mocks[id] ?? require(id), exports);
   return exports.default;
 }
 

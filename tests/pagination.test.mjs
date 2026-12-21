@@ -1,3 +1,4 @@
+import { catalogLocaleModules } from "./helpers/catalogLocale.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -14,14 +15,14 @@ const { renderToString } = require("vue/server-renderer");
 const { parse, compileScript } = require("@vue/compiler-sfc");
 const ts = require("typescript");
 const source = (path) => readFileSync(resolve(root, path), "utf8");
-const transpile = (code) => ts.transpileModule(code.replaceAll("import.meta.client", "false"), {
+const transpile = (code) => ts.transpileModule(code.replaceAll("import.meta.dev", "false").replaceAll("import.meta.client", "false"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 function execute(code, globals = {}, mocks = {}) {
   const exports = {};
-  return new Function("require", "exports", ...Object.keys(globals), `${transpile(code)}\nreturn exports;`)(
-    (name) => mocks[name] ?? (name.endsWith(".vue") ? { default: vue.defineComponent({ render: () => null }) } : require(name)),
-    exports, ...Object.values(globals),
+  return new Function("require", "exports", "useState", ...Object.keys(globals), `${transpile(code)}\nreturn exports;`)(
+    (name) => mocks[name] ?? catalogLocaleModules[name] ?? (name.endsWith(".vue") ? { default: vue.defineComponent({ render: () => null }) } : require(name)),
+    exports, (_key, initial) => vue.ref(initial()), ...Object.values(globals),
   );
 }
 function component(path, globals = {}, mocks = {}) {

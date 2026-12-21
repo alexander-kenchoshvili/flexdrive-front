@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { accountText } from "~/utils/accountCopy";
+import { accountLocale } from "~/utils/accountLocale";
 import { translateAuthError } from "~/utils/authErrors";
+import { presentError } from "~/utils/uiLocale";
 const props = withDefaults(
   defineProps<{
     disabled?: boolean;
@@ -33,6 +36,8 @@ const emit = defineEmits<{
 }>();
 
 const route = useRoute();
+const locale = computed(() => accountLocale(route.path));
+const t = (value: string) => accountText(locale.value, value);
 const renderError = ref("");
 const requestInFlight = ref(false);
 const showSecureBrowserModal = ref(false);
@@ -169,12 +174,12 @@ const handleClick = () => {
     </BaseButton>
 
     <p v-if="renderError" class="text-center text-xs leading-5 text-error">
-      {{ renderError }}
+      {{ presentError(locale, renderError, t(renderError)) }}
     </p>
 
     <BaseModal
       :show="showSecureBrowserModal"
-      aria-label="Google-ით შესვლის ინსტრუქცია"
+      :aria-label="t('Google-ით შესვლის ინსტრუქცია')"
       @close="closeSecureBrowserModal"
     >
       <template #header>
@@ -187,14 +192,13 @@ const handleClick = () => {
           </span>
 
           <h2 class="upper text-base font-bold leading-6 text-text-primary sm:text-lg">
-            Google-ით შესვლა ამ ბრაუზერში ვერ ხერხდება
+            {{ t("Google-ით შესვლა ამ ბრაუზერში ვერ ხერხდება") }}
           </h2>
         </div>
       </template>
 
       <p class="text-sm leading-6 text-text-secondary">
-        iPhone-ზე Messenger-ის ბრაუზერი Google ავტორიზაციას ბლოკავს. გახსენი
-        FlexDrive Safari-ში ან Chrome-ში და სცადე თავიდან.
+        {{ t("iPhone-ზე Messenger-ის ბრაუზერი Google ავტორიზაციას ბლოკავს. გახსენი FlexDrive Safari-ში ან Chrome-ში და სცადე თავიდან.") }}
       </p>
 
       <template #footer>
@@ -204,7 +208,7 @@ const handleClick = () => {
           class="w-full sm:w-auto"
           @click="closeSecureBrowserModal"
         >
-          გასაგებია
+          {{ t("გასაგებია") }}
         </BaseButton>
       </template>
     </BaseModal>

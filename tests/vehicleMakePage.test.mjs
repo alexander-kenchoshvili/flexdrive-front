@@ -1,3 +1,4 @@
+import { catalogLocaleModules } from "./helpers/catalogLocale.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -10,7 +11,7 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const execute = (source, globals = {}, mocks = {}) => {
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
   return new Function("require", "exports", ...Object.keys(globals), `${outputText}\nreturn exports;`)(
-    (name) => mocks[name] ?? require(name), {}, ...Object.values(globals));
+    (name) => mocks[name] ?? catalogLocaleModules[name] ?? require(name), {}, ...Object.values(globals));
 };
 const utils = execute(read("app/utils/vehiclePages.ts"));
 const structured = execute(read("app/utils/structuredData.ts"));

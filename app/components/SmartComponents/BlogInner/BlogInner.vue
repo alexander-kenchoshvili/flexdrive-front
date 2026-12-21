@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { blogLocale, blogLocalePath, blogText, hasBlogTranslation } from "~/utils/blogLocale";
 import { storeToRefs } from "pinia";
 import AppBreadcrumbs from "~/components/common/AppBreadcrumbs.vue";
 import { sanitizeText } from "~/composables/helpers";
@@ -26,31 +27,36 @@ const props = defineProps<{
 }>();
 
 const route = useRoute();
+const locale = computed(() => blogLocale(route.path));
+const t = (value: string) => blogText(locale.value, value);
 const config = useRuntimeConfig();
 const siteSettingsStore = useSiteSettings();
 const { settings } = storeToRefs(siteSettingsStore);
 
+const translated = computed(() => locale.value ? props.data?.home_translations?.[locale.value] : undefined);
 const article = computed(() => props.data ?? ({} as BlogInnerData));
 const articleTitle = computed(
-  () => sanitizeText(article.value.title) || "ბლოგი",
+  () => sanitizeText(translated.value?.title ?? article.value.title) || t("ბლოგი"),
 );
 const articleExcerpt = computed(
   () =>
-    sanitizeText(article.value.blog_meta?.excerpt) ||
+    sanitizeText(translated.value?.excerpt ?? article.value.blog_meta?.excerpt) ||
     sanitizeText(article.value.description),
 );
 const articleCategory = computed(
-  () => sanitizeText(article.value.blog_meta?.category) || "ბლოგი",
+  () => sanitizeText(translated.value?.category ?? article.value.blog_meta?.category) || t("ბლოგი"),
 );
 const authorName = computed(
   () => sanitizeText(article.value.blog_meta?.author_name) || "FlexDrive",
 );
 const authorRole = computed(
-  () => sanitizeText(article.value.blog_meta?.author_role) || "რედაქცია",
+  () => sanitizeText(translated.value?.author_role ?? article.value.blog_meta?.author_role) || t("რედაქცია"),
 );
-const relatedPosts = computed<ContentItemData[]>(
-  () => article.value.related_posts ?? [],
-);
+const relatedPosts = computed<ContentItemData[]>(() => {
+  const language = locale.value;
+  const posts = article.value.related_posts ?? [];
+  return language ? posts.filter((post) => hasBlogTranslation(post.home_translations?.[language])) : posts;
+});
 const hasRelatedPosts = computed(() => relatedPosts.value.length > 0);
 
 const heroImage = computed<ImageAsset | null>(() => {
@@ -90,8 +96,8 @@ const heroImageUrl = computed(
 );
 
 const breadcrumbItems = computed(() => [
-  { label: "მთავარი", to: "/" },
-  { label: "ბლოგი", to: "/blogs" },
+  { label: t("მთავარი"), to: locale.value ? "/" + locale.value : "/" },
+  { label: t("ბლოგი"), to: blogLocalePath("/blogs", locale.value) },
   { label: articleTitle.value },
 ]);
 const breadcrumbSchema = computed(() =>
@@ -158,7 +164,7 @@ useHead(() => ({
         <article
           class="overflow-hidden rounded-lg border border-border-default bg-surface shadow-[0_18px_44px_-38px_var(--shadow-color)]"
         >
-          <BlogInnerHeader
+          <BlogInnerHeader :locale="locale"
             :title="articleTitle"
             :category="articleCategory"
             :excerpt="articleExcerpt"
@@ -170,11 +176,11 @@ useHead(() => ({
           />
 
           <div class="px-4 py-5 sm:px-5 sm:py-6 md:px-7 lg:px-8">
-            <BlogRichText :html="article.editor" />
+            <BlogRichText :html="translated?.editor || article.editor" :locale="locale" />
 
-            <BlogShareRow class="mt-6 sm:mt-7" :title="articleTitle" :url="shareUrl" />
+            <BlogShareRow :locale="locale" class="mt-6 sm:mt-7" :title="articleTitle" :url="shareUrl" />
 
-            <BlogAuthorBox
+            <BlogAuthorBox :locale="locale"
               class="mt-6 sm:mt-7"
               :name="authorName"
               :role="authorRole"
@@ -183,7 +189,7 @@ useHead(() => ({
         </article>
 
         <aside v-if="hasRelatedPosts" class="lg:sticky lg:top-40 lg:self-start">
-          <BlogRelatedPosts :posts="relatedPosts" />
+          <BlogRelatedPosts :locale="locale" :posts="relatedPosts" />
         </aside>
       </div>
     </div>

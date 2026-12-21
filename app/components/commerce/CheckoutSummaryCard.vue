@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { uiText } from "~/utils/uiLocale";
+import type { HomeLocale } from "~/utils/homeCopy";
+import { checkoutCount, commerceText } from "~/utils/commerceCopy";
+import { commerceLocalePath } from "~/utils/commerceLocale";
 import BaseButton from "~/components/common/BaseButton.vue";
 import BasePicture from "~/components/common/BasePicture.vue";
 import { useCatalogPlaceholderMedia } from "~/composables/catalog/useCatalogPlaceholderMedia";
@@ -9,6 +13,7 @@ type SummaryActionAs = "button" | "nuxt-link";
 
 const props = withDefaults(
   defineProps<{
+    locale?: HomeLocale;
     items: CommerceCheckoutSummaryItem[];
     itemCount: number;
     subtotal: string;
@@ -55,6 +60,9 @@ const props = withDefaults(
     sourceMode: "cart",
   },
 );
+const t = (value: string) => uiText(props.locale, commerceText(props.locale, value));
+const localPath = (path: string) => commerceLocalePath(path, props.locale);
+
 
 defineEmits<{
   confirm: [];
@@ -78,14 +86,14 @@ const resolveThumbnail = (item: CommerceCheckoutSummaryItem) => {
 
 const priceChangeLabel = (item: CommerceCheckoutSummaryItem) => {
   if (item.price_change_direction === "increase") {
-    return "ფასი გაიზარდა";
+    return t("ფასი გაიზარდა");
   }
 
   if (item.price_change_direction === "decrease") {
-    return "ფასი შემცირდა";
+    return t("ფასი შემცირდა");
   }
 
-  return "ფასი შეიცვალა";
+  return t("ფასი შეიცვალა");
 };
 </script>
 
@@ -96,17 +104,17 @@ const priceChangeLabel = (item: CommerceCheckoutSummaryItem) => {
     <div class="flex min-w-0 items-start justify-between gap-3">
       <div class="min-w-0">
         <p class="checkout-copy text-xs font-semibold uppercase tracking-[0.12em] text-accent-primary">
-          შეკვეთა
+          {{ t("შეკვეთა") }}
         </p>
         <h2 class="checkout-section-title mt-1.5 break-words text-[22px] font-extrabold leading-tight text-text-primary sm:mt-2 sm:text-[18px]">
-          შეკვეთის დეტალები
+          {{ t("შეკვეთის დეტალები") }}
         </h2>
       </div>
 
       <span
         class="inline-flex shrink-0 whitespace-nowrap rounded-full border border-border-default bg-surface-2 px-3 py-1 text-xs font-semibold text-text-secondary"
       >
-        {{ itemCount }} ც.
+        {{ checkoutCount(locale, itemCount, "ც.") }}
       </span>
     </div>
 
@@ -130,10 +138,10 @@ const priceChangeLabel = (item: CommerceCheckoutSummaryItem) => {
 
         <div class="min-w-0 flex-1">
           <p class="truncate text-[13px] font-bold text-text-primary">
-            {{ item.name }}
+            {{ locale ? item.localized_labels?.[locale]?.name ?? item.name : item.name }}
           </p>
           <p class="checkout-copy mt-1 text-xs text-text-muted">
-            {{ item.quantity }} ცალი
+            {{ checkoutCount(locale, item.quantity, "ცალი") }}
           </p>
 
           <div
@@ -144,8 +152,7 @@ const priceChangeLabel = (item: CommerceCheckoutSummaryItem) => {
               {{ priceChangeLabel(item) }}
             </p>
             <p class="checkout-copy mt-1 break-words text-[11px] leading-5 text-text-secondary">
-              იყო {{ formatMoney(item.price_snapshot) }}, ახლა
-              {{ formatMoney(item.price) }}
+              {{ t("იყო {old}, ახლა {new}").replace("{old}", formatMoney(item.price_snapshot)).replace("{new}", formatMoney(item.price)) }}
             </p>
           </div>
         </div>
@@ -160,25 +167,25 @@ const priceChangeLabel = (item: CommerceCheckoutSummaryItem) => {
 
     <div class="mt-4 space-y-2.5 rounded-[20px] border border-border-default bg-surface-2 p-3 sm:mt-6 sm:space-y-3 sm:p-4">
       <div class="checkout-copy flex min-w-0 items-center justify-between gap-3 text-sm text-text-secondary">
-        <span>პროდუქტები</span>
+        <span>{{ t("პროდუქტები") }}</span>
         <span class="shrink-0">{{ formatMoney(subtotal) }}</span>
       </div>
 
       <div class="checkout-copy flex min-w-0 items-center justify-between gap-3 text-sm text-text-secondary">
-        <span>{{ deliveryLabel || "მიწოდება" }}</span>
+        <span>{{ deliveryLabel || t("მიწოდება") }}</span>
         <span
           class="shrink-0 font-semibold"
           :class="deliveryError ? 'text-error' : 'text-success'"
         >
           {{
             deliveryPending
-              ? "ითვლება..."
+              ? t("ითვლება...")
               : deliveryError
-                ? "ვერ დაითვალა"
+                ? t("ვერ დაითვალა")
                 : deliveryPrice === null
-                  ? "აირჩიე მისამართი"
+                  ? t("აირჩიე მისამართი")
                   : Number(deliveryPrice) === 0
-                    ? "უფასო"
+                    ? t("უფასო")
                     : formatMoney(deliveryPrice)
           }}
         </span>
@@ -192,7 +199,7 @@ const priceChangeLabel = (item: CommerceCheckoutSummaryItem) => {
       </p>
 
       <div class="flex min-w-0 items-center justify-between gap-3 border-t border-border-default pt-3">
-        <span class="shrink-0 text-base font-semibold text-text-primary">სულ</span>
+        <span class="shrink-0 text-base font-semibold text-text-primary">{{ t("სულ") }}</span>
         <span class="min-w-0 break-words text-right text-[24px] font-extrabold leading-none text-accent-primary sm:text-[28px]">
           {{ formatMoney(total) }}
         </span>
@@ -201,7 +208,7 @@ const priceChangeLabel = (item: CommerceCheckoutSummaryItem) => {
         v-if="showVat"
         class="checkout-copy flex min-w-0 items-baseline justify-between gap-3 text-xs leading-5 text-text-secondary"
       >
-        <span class="min-w-0 break-words">მათ შორის დღგ (18%)</span>
+        <span class="min-w-0 break-words">{{ t("მათ შორის დღგ (18%)") }}</span>
         <span class="shrink-0 tabular-nums">
           {{ includedVat !== null ? `${includedVat} GEL` : '—' }}
         </span>
@@ -219,7 +226,7 @@ const priceChangeLabel = (item: CommerceCheckoutSummaryItem) => {
             : 'border border-error/30 bg-error/10 text-error'
         "
       >
-        {{ priceChangeMessage || errorMessage }}
+        {{ t(priceChangeMessage || errorMessage || "") }}
       </div>
 
       <BaseButton
@@ -232,7 +239,7 @@ const priceChangeLabel = (item: CommerceCheckoutSummaryItem) => {
         full-width
         @click="$emit('confirm')"
       >
-        {{ confirmationLabel }}
+        {{ t(confirmationLabel) }}
       </BaseButton>
 
       <BaseButton
@@ -244,7 +251,7 @@ const priceChangeLabel = (item: CommerceCheckoutSummaryItem) => {
         class="min-w-0 whitespace-normal px-4 py-2.5 text-center text-[12px] leading-tight upper sm:px-6 sm:py-3.5 sm:text-sm"
         full-width
       >
-        {{ submitLabel }}
+        {{ t(submitLabel) }}
       </BaseButton>
 
       <BaseButton
@@ -257,18 +264,18 @@ const priceChangeLabel = (item: CommerceCheckoutSummaryItem) => {
         full-width
         @click="$emit('secondaryAction')"
       >
-        {{ secondaryActionLabel }}
+        {{ t(secondaryActionLabel) }}
       </BaseButton>
 
       <BaseButton
         v-if="sourceMode === 'buy_now' && !allowSubmit"
         as="nuxt-link"
-        to="/catalog"
+        :to="localPath('/catalog')"
         variant="secondary"
         class="min-w-0 whitespace-normal px-4 py-2.5 text-center text-[12px] leading-tight upper sm:px-6 sm:py-3.5 sm:text-sm"
         full-width
       >
-        კატალოგში დაბრუნება
+        {{ t("კატალოგში დაბრუნება") }}
       </BaseButton>
     </div>
   </aside>

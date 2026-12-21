@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { accountText } from "~/utils/accountCopy";
+import { accountLocale, accountLocalePath } from "~/utils/accountLocale";
 import BaseButton from "~/components/common/BaseButton.vue";
 import ProfileOrderDetail from "~/components/profile/ProfileOrderDetail.vue";
 import ProfileOrderDetailSkeleton from "~/components/profile/ProfileOrderDetailSkeleton.vue";
@@ -7,12 +9,17 @@ import { useCommerceApi } from "~/composables/commerce/useCommerceApi";
 import type { CommerceOrderSummary } from "~/types/commerce";
 
 definePageMeta({
+  alias: ["/en/profile/orders/:token", "/ru/profile/orders/:token"],
   skipCmsLoader: true,
   middleware: "auth-required",
   key: (route) => route.fullPath,
 });
 
 const route = useRoute();
+const locale = computed(() => accountLocale(route.path));
+const localPath = (path: string) => accountLocalePath(path, locale.value);
+const t = (value: string) => accountText(locale.value, value);
+useHead(() => ({ htmlAttrs: { lang: locale.value ?? "ka" } }));
 const globalStore = useGlobalStore();
 const { getOwnedOrderDetail } = useCommerceApi();
 
@@ -70,19 +77,19 @@ onMounted(() => {
 });
 
 useNoindexPage({
-  title: "შეკვეთის დეტალი",
+  title: t("შეკვეთის დეტალი"),
   description:
-    "იხილე შეკვეთის დეტალები და მიმდინარე tracking სტატუსი FlexDrive-ის პროფილის გვერდიდან.",
+    t("იხილე შეკვეთის დეტალები და მიმდინარე tracking სტატუსი FlexDrive-ის პროფილის გვერდიდან."),
 });
 </script>
 
 <template>
-  <ProfileShell
+  <ProfileShell :locale="locale"
     active-section="orders"
-    title="შეკვეთის დეტალი"
-    eyebrow="სტატუსი"
+    :title="t('შეკვეთის დეტალი')"
+    :eyebrow="t('სტატუსი')"
     compact-mobile
-    subtitle="აქ ჩანს კონკრეტული შეკვეთის დეტალები, მიწოდების ინფორმაცია და მიმდინარე ეტაპი."
+    :subtitle="t('აქ ჩანს კონკრეტული შეკვეთის დეტალები, მიწოდების ინფორმაცია და მიმდინარე ეტაპი.')"
   >
     <ProfileOrderDetailSkeleton v-if="isInitialLoading" />
 
@@ -91,21 +98,21 @@ useNoindexPage({
       class="rounded-[24px] border border-error/30 bg-surface p-4 text-sm text-text-secondary shadow-[0_24px_60px_-38px_var(--shadow-color)] sm:rounded-[28px] sm:p-6"
     >
       <p class="text-base font-semibold text-text-primary">
-        შეკვეთის დეტალების ჩატვირთვა ვერ მოხერხდა.
+        {{ t("შეკვეთის დეტალების ჩატვირთვა ვერ მოხერხდა.") }}
       </p>
       <p class="mt-2">
-        ეს შეკვეთა ვერ მოიძებნა ან ამ ანგარიშს არ ეკუთვნის.
+        {{ t("ეს შეკვეთა ვერ მოიძებნა ან ამ ანგარიშს არ ეკუთვნის.") }}
       </p>
       <div class="mt-4 flex flex-col gap-3 sm:flex-row">
         <BaseButton type="button" variant="primary" @click="retryLoad">
-          თავიდან ცდა
+          {{ t("თავიდან ცდა") }}
         </BaseButton>
-        <BaseButton as="nuxt-link" to="/profile/orders" variant="secondary">
-          შეკვეთების სიაში დაბრუნება
+        <BaseButton as="nuxt-link" :to="localPath('/profile/orders')" variant="secondary">
+          {{ t("შეკვეთების სიაში დაბრუნება") }}
         </BaseButton>
       </div>
     </section>
 
-    <ProfileOrderDetail v-else :order="resolvedOrder" />
+    <ProfileOrderDetail :locale="locale" v-else :order="resolvedOrder" />
   </ProfileShell>
 </template>

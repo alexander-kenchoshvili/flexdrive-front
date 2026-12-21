@@ -1,9 +1,17 @@
 <script setup lang="ts">
+import { accountText } from "~/utils/accountCopy";
+import { accountLocale, accountLocalePath } from "~/utils/accountLocale";
+const route = useRoute();
+const locale = computed(() => accountLocale(route.path));
+const localPath = (path: string) => accountLocalePath(path, locale.value);
+const t = (value: string) => accountText(locale.value, value);
+useHead(() => ({ htmlAttrs: { lang: locale.value ?? "ka" } }));
 import { getAuthErrorMessage } from "~/utils/authErrors";
 import { toTypedSchema } from "@vee-validate/zod";
 import { useForm } from "vee-validate";
 
 definePageMeta({
+  alias: ["/en/resend-activation", "/ru/resend-activation"],
   skipCmsLoader: true,
 });
 
@@ -15,8 +23,8 @@ const message = ref<string | null>(null);
 const errorMessage = ref<string | null>(null);
 
 useNoindexPage({
-  title: "აქტივაციის ბმულის თავიდან გაგზავნა",
-  description: "აქტივაციის ბმულის თავიდან გაგზავნის ტექნიკური გვერდი.",
+  title: t("აქტივაციის ბმულის თავიდან გაგზავნა"),
+  description: t("აქტივაციის ბმულის თავიდან გაგზავნის ტექნიკური გვერდი."),
 });
 
 const { defineField, errors, handleSubmit, setFieldError } = useForm({
@@ -42,13 +50,14 @@ const resendActivation = handleSubmit(async (values) => {
         body: {
           email: values.email,
           recaptcha_token: recaptchaToken,
+          ...(locale.value ? { locale: locale.value } : {}),
         },
       },
     );
 
     message.value =
       response?.message ||
-      "თუ ეს ელფოსტა სისტემაში არსებობს და ანგარიში ჯერ არ არის გააქტიურებული, ახალი აქტივაციის ბმული გაიგზავნა.";
+      t("თუ ეს ელფოსტა სისტემაში არსებობს და ანგარიში ჯერ არ არის გააქტიურებული, ახალი აქტივაციის ბმული გაიგზავნა.");
   } catch (error: any) {
     const emailFieldError = error?.data?.email ? getAuthErrorMessage(error.data.email) : null;
     if (emailFieldError) {
@@ -78,17 +87,17 @@ const resendActivation = handleSubmit(async (values) => {
           <p
             class="text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-primary"
           >
-            აქტივაციის ბმული
+            {{ t("აქტივაციის ბმული") }}
           </p>
           <h1
             class="title-under-xs upper mt-2 text-[26px] font-extrabold leading-tight text-text-primary sm:text-[30px]"
           >
-            ბმულის თავიდან გაგზავნა
+            {{ t("ბმულის თავიდან გაგზავნა") }}
           </h1>
           <p
             class="subtitle-under-xs mt-2 text-sm leading-6 text-text-secondary"
           >
-            მიუთითე ელ.ფოსტა და ახალ აქტივაციის ბმულს გამოგიგზავნით.
+            {{ t("მიუთითე ელ.ფოსტა და ახალ აქტივაციის ბმულს გამოგიგზავნით.") }}
           </p>
         </div>
 
@@ -96,11 +105,11 @@ const resendActivation = handleSubmit(async (values) => {
           v-model="email"
           class="mb-3 sm:mb-4"
           v-bind="emailAttrs"
-          label="ელ.ფოსტა"
+          :label="t('ელ.ფოსტა')"
           type="email"
           autocomplete="email"
           placeholder="you@example.com"
-          :error="errors.email"
+          :error="errors.email ? t(errors.email) : undefined"
           :disabled="loading"
         />
 
@@ -110,30 +119,30 @@ const resendActivation = handleSubmit(async (values) => {
           class="mt-2 rounded-[16px]"
           :disabled="loading"
         >
-          {{ loading ? "იგზავნება..." : "ბმულის გაგზავნა" }}
+          {{ loading ? t("იგზავნება...") : t("ბმულის გაგზავნა") }}
         </BaseButton>
 
         <p
           v-if="message"
           class="mt-4 rounded-[16px] border border-success/20 bg-success/5 px-4 py-3 text-sm font-medium text-success"
         >
-          {{ message }}
+          {{ t(message ?? "") }}
         </p>
         <p
           v-if="errorMessage"
           class="mt-4 rounded-[16px] border border-error/20 bg-error/5 px-4 py-3 text-sm font-medium text-error"
         >
-          {{ errorMessage }}
+          {{ t(errorMessage ?? "") }}
         </p>
 
         <div
           class="mt-5 flex items-center justify-center border-t border-border-default pt-4 text-sm"
         >
           <NuxtLink
-            to="/login"
+            :to="localPath('/login')"
             class="font-semibold text-accent-primary transition-colors duration-200 hover:text-accent-hover"
           >
-            დაბრუნება ავტორიზაციაზე
+            {{ t("დაბრუნება ავტორიზაციაზე") }}
           </NuxtLink>
         </div>
       </form>

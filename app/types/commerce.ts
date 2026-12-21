@@ -23,7 +23,10 @@ export interface CommerceCheckoutCartIssue {
   available_quantity: number;
 }
 
+export type CommerceLocalizedLabels = Partial<Record<"en" | "ru", { name: string; category: string; product_localized: boolean; short_description?: string }>>;
+
 export interface CommerceCartItem {
+  localized_labels?: CommerceLocalizedLabels;
   id: number;
   product_id: number;
   slug: string;
@@ -47,6 +50,7 @@ export interface CommerceCartItem {
 }
 
 export interface CommerceCheckoutSummaryItem {
+  localized_labels?: CommerceLocalizedLabels;
   id: number | string;
   product_id: number;
   slug: string;
@@ -100,6 +104,7 @@ export type CommerceBuyNowErrorCode =
   | "buy_now_session_expired";
 
 export interface CommerceBuyNowSession {
+  localized_labels?: CommerceLocalizedLabels;
   id: number;
   product_id: number;
   slug: string;
@@ -125,6 +130,7 @@ export interface CommerceBuyNowSession {
 }
 
 export interface WishlistItem {
+  localized_labels?: CommerceLocalizedLabels;
   product_id: number;
   saved_at: string;
   name: string;

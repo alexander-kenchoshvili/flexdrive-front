@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { HomeLocale } from "~/utils/homeCopy";
+import { supportText } from "~/utils/supportCopy";
 import {
   ArrowDownTrayIcon,
   DocumentTextIcon,
@@ -6,8 +8,9 @@ import {
 } from "@heroicons/vue/24/outline";
 import BaseButton from "~/components/common/BaseButton.vue";
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
+    locale?: HomeLocale;
     preview?: boolean;
     loading?: boolean;
     error?: string;
@@ -18,6 +21,8 @@ withDefaults(
     error: "",
   },
 );
+
+const t = (value: string) => supportText(props.locale, value);
 
 defineEmits<{
   download: [];
@@ -45,20 +50,20 @@ defineEmits<{
               id="receipt-download-title"
               class="text-base font-extrabold text-text-primary sm:text-lg"
             >
-              ელექტრონული ჩეკი
+              {{ t("ელექტრონული ჩეკი") }}
             </h2>
             <span
               v-if="preview"
               class="inline-flex rounded-full border border-warning/30 bg-warning/10 px-2.5 py-1 text-[10px] font-bold upper tracking-[0.08em] text-warning"
             >
-              სატესტო PDF
+              {{ t("სატესტო PDF") }}
             </span>
           </div>
           <p class="mt-1.5 max-w-2xl text-xs leading-5 text-text-secondary sm:text-sm sm:leading-6">
             {{
               preview
-                ? "ჩამოტვირთე შეკვეთის სატესტო დოკუმენტი. იგი გადახდას არ ადასტურებს."
-                : "ჩამოტვირთე გადახდისა და შეკვეთის დეტალების PDF დოკუმენტი."
+                ? t("ჩამოტვირთე შეკვეთის სატესტო დოკუმენტი. იგი გადახდას არ ადასტურებს.")
+                : t("ჩამოტვირთე გადახდისა და შეკვეთის დეტალების PDF დოკუმენტი.")
             }}
           </p>
           <p
@@ -83,11 +88,11 @@ defineEmits<{
           <template #left>
             <ArrowDownTrayIcon class="h-4 w-4" aria-hidden="true" />
           </template>
-          {{ loading ? "მზადდება..." : "PDF-ის ჩამოტვირთვა" }}
+          {{ loading ? t("მზადდება...") : t("PDF-ის ჩამოტვირთვა") }}
         </BaseButton>
         <span class="inline-flex items-center gap-1.5 text-[11px] text-text-muted">
           <ShieldCheckIcon class="h-3.5 w-3.5" aria-hidden="true" />
-          დაცული ჩამოტვირთვა
+          {{ t("დაცული ჩამოტვირთვა") }}
         </span>
       </div>
     </div>

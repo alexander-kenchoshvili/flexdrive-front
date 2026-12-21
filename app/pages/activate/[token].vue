@@ -1,9 +1,16 @@
 <script setup lang="ts">
+import { accountText } from "~/utils/accountCopy";
+import { accountLocale, accountLocalePath } from "~/utils/accountLocale";
 import { getAuthErrorMessage } from "~/utils/authErrors";
 const route = useRoute();
+const locale = computed(() => accountLocale(route.path));
+const localPath = (path: string) => accountLocalePath(path, locale.value);
+const t = (value: string) => accountText(locale.value, value);
+useHead(() => ({ htmlAttrs: { lang: locale.value ?? "ka" } }));
 const router = useRouter();
 
 definePageMeta({
+  alias: ["/en/activate/:token", "/ru/activate/:token"],
   skipCmsLoader: true,
 });
 
@@ -12,8 +19,8 @@ const success = ref(false);
 const error = ref<string | null>(null);
 
 useNoindexPage({
-  title: "ანგარიშის აქტივაცია",
-  description: "ანგარიშის აქტივაციის ტექნიკური გვერდი.",
+  title: t("ანგარიშის აქტივაცია"),
+  description: t("ანგარიშის აქტივაციის ტექნიკური გვერდი."),
 });
 
 onMounted(async () => {
@@ -30,10 +37,10 @@ onMounted(async () => {
     success.value = true;
 
     setTimeout(() => {
-      router.push("/login");
+      router.push(localPath("/login"));
     }, 2000);
   } catch (e: any) {
-    error.value = getAuthErrorMessage(e?.data || e, "აქტივაცია ვერ შესრულდა. სცადეთ თავიდან.");
+    error.value = getAuthErrorMessage(e?.data || e, t("აქტივაცია ვერ შესრულდა. სცადეთ თავიდან."));
   } finally {
     loading.value = false;
   }
@@ -53,12 +60,12 @@ onMounted(async () => {
         <p
           class="text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-primary"
         >
-          ანგარიშის აქტივაცია
+          {{ t("ანგარიშის აქტივაცია") }}
         </p>
         <h1
           class="title-under-xs upper mt-2 text-[26px] font-extrabold leading-tight text-text-primary sm:text-[30px]"
         >
-          ელ.ფოსტის დადასტურება
+          {{ t("ელ.ფოსტის დადასტურება") }}
         </h1>
 
         <div class="mt-5">
@@ -66,25 +73,25 @@ onMounted(async () => {
             v-if="loading"
             class="rounded-[16px] border border-border-default bg-surface-2 px-4 py-3 text-sm font-medium text-text-secondary"
           >
-            თქვენი ანგარიშის აქტივაცია მიმდინარეობს...
+            {{ t("თქვენი ანგარიშის აქტივაცია მიმდინარეობს...") }}
           </p>
           <p
             v-else-if="success"
             class="rounded-[16px] border border-success/20 bg-success/5 px-4 py-3 text-sm font-medium text-success"
           >
-            ანგარიში წარმატებით გააქტიურდა. მალე გადახვალთ ავტორიზაციაზე...
+            {{ t("ანგარიში წარმატებით გააქტიურდა. მალე გადახვალთ ავტორიზაციაზე...") }}
           </p>
           <div v-else-if="error" class="space-y-4">
             <p
               class="rounded-[16px] border border-error/20 bg-error/5 px-4 py-3 text-sm font-medium text-error"
             >
-              {{ error }}
+              {{ t(error ?? "") }}
             </p>
             <NuxtLink
-              to="/resend-activation"
+              :to="localPath('/resend-activation')"
               class="inline-flex min-h-11 items-center justify-center rounded-[16px] border border-border-default px-4 py-2 text-sm font-semibold text-accent-primary transition-colors duration-200 hover:border-accent-primary hover:bg-accent-soft hover:text-accent-hover"
             >
-              ახალი აქტივაციის ბმულის გაგზავნა
+              {{ t("ახალი აქტივაციის ბმულის გაგზავნა") }}
             </NuxtLink>
           </div>
         </div>

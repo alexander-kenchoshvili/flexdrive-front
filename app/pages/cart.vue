@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { presentError, uiText } from "~/utils/uiLocale";
+import { commerceLocale, commerceLocalePath } from "~/utils/commerceLocale";
+import { checkoutCount, commerceText } from "~/utils/commerceCopy";
 import AppBreadcrumbs from "~/components/common/AppBreadcrumbs.vue";
 import BaseButton from "~/components/common/BaseButton.vue";
 import CartEmptyState from "~/components/commerce/CartEmptyState.vue";
@@ -14,8 +17,15 @@ type BreadcrumbItem = {
 
 definePageMeta({
   skipCmsLoader: true,
+  alias: ["/en/cart", "/ru/cart"],
 });
 
+const route = useRoute();
+const locale = computed(() => commerceLocale(route.path));
+useHead(() => ({ htmlAttrs: { lang: locale.value ?? "ka" } }));
+const t = (value: string) => uiText(locale.value, commerceText(locale.value, value));
+const showError = (value?: string | null) => presentError(locale.value, value, value ? t(value) : "");
+const localPath = (path: string) => commerceLocalePath(path, locale.value);
 const globalStore = useGlobalStore();
 const cartStore = useCartStore();
 const { trackRemoveFromCart, trackViewCart } = useEcommerceAnalytics();
@@ -25,11 +35,11 @@ const trackedCartView = ref(false);
 const desktopPriceFeedbackSelector = '[data-cart-price-feedback="desktop"]';
 
 const breadcrumbItems = computed<BreadcrumbItem[]>(() => [
-  { label: "მთავარი", to: "/" },
-  { label: "კალათა" },
+  { label: t("მთავარი"), to: localPath("/") },
+  { label: t("კალათა") },
 ]);
 
-const lineItemLabel = computed(() => `${cartStore.lineItemCount} პროდუქტი`);
+const lineItemLabel = computed(() => checkoutCount(locale.value, cartStore.lineItemCount));
 
 const toCartAnalyticsItem = (item: CommerceCartItem) => ({
   id: item.product_id,
@@ -172,7 +182,7 @@ const handlePrimaryCartAction = async () => {
       return;
     }
 
-    await navigateTo("/checkout");
+    await navigateTo(localPath("/checkout"));
   } catch {
     // Store error is already normalized for UI rendering.
   } finally {
@@ -210,9 +220,9 @@ watch(
 );
 
 useSeoMeta({
-  title: "კალათა",
+  title: t("კალათა"),
   description:
-    "შეამოწმე დამატებული პროდუქტები და მოემზადე შეკვეთის გასაფორმებლად.",
+    t("შეამოწმე დამატებული პროდუქტები და მოემზადე შეკვეთის გასაფორმებლად."),
 });
 </script>
 
@@ -229,13 +239,12 @@ useSeoMeta({
             <h1
               class="title-under-xs text-[34px] font-extrabold upper leading-tight text-text-primary md:text-[44px]"
             >
-              კალათა
+              {{ t("კალათა") }}
             </h1>
             <p
               class="subtitle-under-xs mt-3 text-sm leading-7 text-text-secondary md:text-base"
             >
-              გადაამოწმე დამატებული პროდუქტები, განსაზღვრე რაოდენობა და
-              შემდეგ ეტაპზე გადასვლამდე ნახე შეკვეთის ჯამი.
+              {{ t("გადაამოწმე დამატებული პროდუქტები, განსაზღვრე რაოდენობა და შემდეგ ეტაპზე გადასვლამდე ნახე შეკვეთის ჯამი.") }}
             </p>
           </div>
 
@@ -254,22 +263,22 @@ useSeoMeta({
           class="rounded-[24px] border border-error/30 bg-surface p-6 text-sm text-text-secondary shadow-[0_24px_60px_-38px_var(--shadow-color)]"
         >
           <p class="text-base font-semibold text-text-primary">
-            კალათის ჩატვირთვა ვერ მოხერხდა.
+            {{ t("კალათის ჩატვირთვა ვერ მოხერხდა.") }}
           </p>
           <p class="mt-2">
-            {{ cartStore.error || "გთხოვ სცადო ხელახლა ან დაბრუნდე კატალოგში." }}
+            {{ showError(cartStore.error) || t("გთხოვ სცადო ხელახლა ან დაბრუნდე კატალოგში.") }}
           </p>
           <div class="mt-4 flex flex-col gap-3 sm:flex-row">
             <BaseButton type="button" variant="primary" @click="retryLoad">
-              თავიდან ცდა
+              {{ t("თავიდან ცდა") }}
             </BaseButton>
-            <BaseButton as="nuxt-link" to="/catalog" variant="secondary">
-              კატალოგში დაბრუნება
+            <BaseButton as="nuxt-link" :to="localPath('/catalog')" variant="secondary">
+              {{ t("კატალოგში დაბრუნება") }}
             </BaseButton>
           </div>
         </section>
 
-        <CartEmptyState v-else-if="cartStore.isEmpty" />
+        <CartEmptyState :locale="locale" v-else-if="cartStore.isEmpty" />
 
         <section
           v-else
@@ -280,10 +289,10 @@ useSeoMeta({
               v-if="hasSoftError"
               class="rounded-[20px] border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-text-secondary"
             >
-              {{ cartStore.error }}
+              {{ showError(cartStore.error) }}
             </div>
 
-            <CartLineItem
+            <CartLineItem :locale="locale"
               v-for="item in cartStore.items"
               :key="item.id"
               :item="item"
@@ -296,15 +305,15 @@ useSeoMeta({
           </div>
 
           <div class="xl:sticky xl:top-40">
-            <CartSummaryCard
+            <CartSummaryCard :locale="locale"
               :item-count="cartStore.itemCount"
               :subtotal="cartStore.subtotal"
               :total="cartStore.total"
               :disabled="cartStore.mutating || cartStore.loading || cartActionPending"
               :primary-label="
                 cartStore.hasPriceChanges
-                  ? cartStore.priceConfirmationLabel
-                  : 'შეკვეთის გაფორმება'
+                  ? t(cartStore.priceConfirmationLabel)
+                  : t('შეკვეთის გაფორმება')
               "
               primary-as="button"
               :primary-loading="cartStore.mutating || cartActionPending"
@@ -328,14 +337,14 @@ useSeoMeta({
           data-cart-price-feedback="mobile"
           class="rounded-[18px] border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-text-secondary sm:basis-full"
         >
-          {{ cartStore.priceChangeMessage }}
+          {{ t(cartStore.priceChangeMessage ?? "") }}
         </div>
 
         <div class="min-w-0 flex-1">
           <p
             class="text-xs font-medium uppercase tracking-[0.12em] text-text-muted"
           >
-            შეკვეთის ჯამი
+            {{ t("შეკვეთის ჯამი") }}
           </p>
           <p
             class="mt-1 text-2xl font-extrabold leading-none text-accent-primary"
@@ -354,8 +363,8 @@ useSeoMeta({
         >
           {{
             cartStore.hasPriceChanges
-              ? cartStore.priceConfirmationLabel
-              : "შეკვეთის გაფორმება"
+              ? t(cartStore.priceConfirmationLabel)
+              : t("შეკვეთის გაფორმება")
           }}
         </BaseButton>
       </div>

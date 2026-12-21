@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import type { HomeLocale } from "~/utils/homeCopy";
+import { commerceText } from "~/utils/commerceCopy";
+import { accountLocalePath } from "~/utils/accountLocale";
+import { commerceLocalePath } from "~/utils/commerceLocale";
 import AppBreadcrumbs from "~/components/common/AppBreadcrumbs.vue";
 import ProfileSidebar from "~/components/profile/ProfileSidebar.vue";
 
@@ -12,6 +16,7 @@ type ProfileSectionKey = "info" | "orders" | "wishlist";
 const props = withDefaults(
   defineProps<{
     activeSection: ProfileSectionKey;
+    locale?: HomeLocale;
     title?: string;
     eyebrow?: string;
     subtitle?: string;
@@ -29,12 +34,13 @@ const props = withDefaults(
 );
 
 const globalStore = useGlobalStore();
+const t = (value: string) => commerceText(props.locale, value);
 const showSidebar = computed(
   () => !(props.hideSidebarWhenGuest && !globalStore.currentUser),
 );
 
 const breadcrumbItems = computed<BreadcrumbItem[]>(() => [
-  { label: "მთავარი", to: "/" },
+  { label: t("მთავარი"), to: accountLocalePath("/", props.locale) },
   { label: props.title },
 ]);
 </script>
@@ -95,7 +101,7 @@ const breadcrumbItems = computed<BreadcrumbItem[]>(() => [
           "
         >
           <aside v-if="showSidebar" class="min-w-0 xl:sticky xl:top-40">
-            <ProfileSidebar
+            <ProfileSidebar :locale="locale"
               :active-section="activeSection"
               :compact-mobile="compactMobile"
             />

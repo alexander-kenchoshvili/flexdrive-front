@@ -1,3 +1,4 @@
+import { catalogLocaleModules } from "./helpers/catalogLocale.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -20,7 +21,7 @@ function evaluate(source, mocks = {}, globals = {}) {
   }).outputText;
   const exports = {};
   new Function("require", "exports", ...Object.keys(vue), ...Object.keys(globals), code)(
-    (name) => mocks[name] ?? require(name), exports, ...Object.values(vue), ...Object.values(globals),
+    (name) => mocks[name] ?? (catalogLocaleModules[name] ?? require(name)), exports, ...Object.values(vue), ...Object.values(globals),
   );
   return exports;
 }
@@ -193,7 +194,7 @@ for (const [source, path] of [["cart", "app/pages/checkout/index.vue"], ["buy_no
       syncProfileBackfill: async () => {}, openCredoApplication: async (value, redirect) => events.push([value, redirect]),
       scrollToSubmitFeedback() {},
     };
-    const fn = evaluate("exports.submit = " + declaration.initializer.getText(ast), {}, mocks).submit;
+    const fn = evaluate("exports.submit = " + declaration.initializer.getText(ast), {}, { t: (value) => value, localPath: (path) => path, ...mocks }).submit;
     await fn({ payment_method: "credo_dayavi" });
     assert.equal(calls.length, 1); assert.equal(calls[0][0], source); assert.equal(calls[0][2], key);
     assert.equal(calls[0][1].payment_method, "credo"); assert.equal(calls[0][1].requested_offer, "dayavi");

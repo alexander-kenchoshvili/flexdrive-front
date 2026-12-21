@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { catalogLocalePath } from "~/utils/catalogLocale";
+import { homeInterface } from "~/utils/homeCopy";
 import { ArrowRightIcon } from "@heroicons/vue/20/solid";
 import { Swiper, SwiperSlide } from "swiper/vue";
 import "swiper/css";
@@ -12,6 +14,8 @@ import CategoryShortcutCard from "./parts/CategoryShortcutCard.vue";
 const props = defineProps<{
   data?: SmartComponentData;
 }>();
+const locale = computed(() => props.data?.displayLocale);
+const copy = computed(() => homeInterface[locale.value ?? "ka"]);
 
 const { getCatalogCategories } = useCatalogApi();
 
@@ -25,18 +29,25 @@ const dotCount = ref(1);
 const sectionTitle = computed(() => {
   const title = String(props.data?.title || "").trim();
   if (!title || title.includes("Auto[[Mate]]") || title.includes("პრობლემ")) {
-    return "კატეგორიები";
+    return copy.value.categories;
   }
 
   return title;
 });
 
 const sectionButtonText = computed(
-  () => String(props.data?.buttonText || "").trim() || "ყველა კატეგორია",
+  () => String(props.data?.buttonText || "").trim() || copy.value.allCategories,
 );
 const sectionSubtitle = computed(() => String(props.data?.subtitle || "").trim());
 
-const categories = computed(() => categoriesResponse.value.filter(category => !category.parent));
+const categories = computed(() => {
+  const lang = locale.value;
+  const cards = lang ? props.data?.home_translations?.[lang]?.cards : undefined;
+  return categoriesResponse.value.filter((category) => !category.parent).map((category) => ({
+    ...category,
+    name: (lang ? category.localized_names?.[lang] : undefined) ?? cards?.[category.slug]?.name ?? category.name,
+  }));
+});
 
 const showDots = computed(() => dotCount.value > 1);
 
@@ -105,7 +116,7 @@ await loadCategories();
 
         <BaseButton
           as="nuxt-link"
-          to="/catalog"
+          :to="catalogLocalePath('/catalog', locale)"
           variant="accent-outline"
           size="sm"
           class="upper hidden shrink-0 !rounded-lg px-4 text-[13px] leading-5 sm:inline-flex"
@@ -121,21 +132,21 @@ await loadCategories();
         v-if="categoriesPending"
         class="rounded-lg border border-border-default bg-surface p-4 text-center text-[14px] font-medium leading-5 text-text-secondary"
       >
-        კატეგორიები იტვირთება...
+        {{ copy.categoriesLoading }}
       </div>
 
       <div
         v-else-if="categoriesError"
         class="rounded-lg border border-error/35 bg-surface p-4 text-center text-[14px] font-medium leading-5 text-text-secondary"
       >
-        კატეგორიების ჩატვირთვა ვერ მოხერხდა.
+        {{ copy.categoriesError }}
       </div>
 
       <div
         v-else-if="!categories.length"
         class="rounded-lg border border-dashed border-border-default bg-surface p-4 text-center text-[14px] font-medium leading-5 text-text-muted"
       >
-        კატეგორიები ჯერ არ არის დამატებული.
+        {{ copy.noCategories }}
       </div>
 
       <div v-else>
@@ -157,7 +168,7 @@ await loadCategories();
               }"
             >
               <SwiperSlide v-for="category in categories" :key="category.id">
-                <CategoryShortcutCard :category="category" />
+                <CategoryShortcutCard :locale="locale" :category="category" />
               </SwiperSlide>
             </Swiper>
 
@@ -168,7 +179,7 @@ await loadCategories();
                   :key="category.id"
                   class="w-[42%] shrink-0 sm:w-[23%] lg:w-[13%]"
                 >
-                  <CategoryShortcutCard :category="category" />
+                  <CategoryShortcutCard :locale="locale" :category="category" />
                 </div>
               </div>
             </template>
@@ -186,7 +197,7 @@ await loadCategories();
                 ? 'w-6 bg-accent-primary'
                 : 'w-2 bg-border-muted hover:bg-accent-primary/60'
             "
-            :aria-label="`კატეგორიების სლაიდი ${dotIndex}`"
+            :aria-label="`${copy.categorySlide} ${dotIndex}`"
             :aria-current="dotIndex - 1 === activeDotIndex ? 'true' : undefined"
             @click="goToDot(dotIndex - 1)"
           />
@@ -194,7 +205,7 @@ await loadCategories();
 
         <BaseButton
           as="nuxt-link"
-          to="/catalog"
+          :to="catalogLocalePath('/catalog', locale)"
           variant="accent-outline"
           size="sm"
           :full-width="true"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { homeInterface } from "~/utils/homeCopy";
 import { computed, useId, watch } from "vue";
 import { sanitizeText } from "~/composables/helpers";
 import { useFaqAccordion } from "~/composables/useFaqAccordion";
@@ -6,8 +7,10 @@ import type { SmartComponentData } from "~/types/page";
 import FaqItem from "./parts/FaqItem.vue";
 
 const props = defineProps<{ data?: SmartComponentData }>();
+const locale = computed(() => props.data?.displayLocale);
+const copy = computed(() => homeInterface[locale.value ?? "ka"]);
 const instanceId = `faq-${useId()}`;
-const title = computed(() => sanitizeText(props.data?.title) || "ხშირად დასმული კითხვები");
+const title = computed(() => sanitizeText(props.data?.title) || copy.value.faq);
 const subtitle = computed(() => sanitizeText(props.data?.subtitle));
 const questions = computed(() => (props.data?.contentData?.list || [])
   .map((item, index) => ({

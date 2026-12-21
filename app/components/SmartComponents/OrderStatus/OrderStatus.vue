@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { presentError, uiText } from "~/utils/uiLocale";
+import { supportText } from "~/utils/supportCopy";
+import { accountLocalePath } from "~/utils/accountLocale";
+import { checkoutCount, commerceText } from "~/utils/commerceCopy";
 import OrderRefundSummary from "~/components/commerce/OrderRefundSummary.vue";
 import OrderReceiptDownloadCard from "~/components/commerce/OrderReceiptDownloadCard.vue";
 import { useOrderReceipt } from "~/composables/commerce/useOrderReceipt";
@@ -40,6 +44,10 @@ const props = defineProps<{
 const globalStore = useGlobalStore();
 const { cardPlaceholderImage } = useCatalogPlaceholderMedia();
 const { lookupOrder } = useCommerceApi();
+const locale = computed(() => props.data?.displayLocale);
+const t = (value: string) => uiText(locale.value, commerceText(locale.value, supportText(locale.value, value)));
+const showError = (value?: string | null, field = false) =>
+  presentError(locale.value, value, value ? t(value) : "", field);
 const { downloadReceipt } = useOrderReceipt();
 const { executeRecaptcha } = useRecaptcha();
 const {
@@ -51,17 +59,17 @@ const {
 } = useCommercePresentation();
 
 const sectionTitle = computed(
-  () => sanitizeText(props.data?.title) || "შეკვეთის სტატუსი",
+  () => sanitizeText(props.data?.title) || t("შეკვეთის სტატუსი"),
 );
 const sectionSubtitle = computed(
   () =>
     sanitizeText(props.data?.subtitle) ||
-    "შეიყვანეთ შეკვეთის ნომერი და ტელეფონის ნომერი, რომ ნახოთ შეკვეთის მიმდინარე მდგომარეობა.",
+    t("შეიყვანეთ შეკვეთის ნომერი და ტელეფონის ნომერი, რომ ნახოთ შეკვეთის მიმდინარე მდგომარეობა."),
 );
 
 const breadcrumbItems = computed(() => [
-  { label: "მთავარი", to: "/" },
-  { label: "შეკვეთის სტატუსი" },
+  { label: t("მთავარი"), to: locale.value ? `/${locale.value}` : "/" },
+  { label: t("შეკვეთის სტატუსი") },
 ]);
 
 const form = reactive({
@@ -96,7 +104,7 @@ const handleReceiptDownload = async () => {
       accessToken: selectedOrder.receipt_access_token || undefined,
     });
   } catch {
-    receiptError.value = "PDF-ის ჩამოტვირთვა ვერ მოხერხდა. განაახლე შეკვეთის სტატუსი და სცადე ხელახლა.";
+    receiptError.value = t("PDF-ის ჩამოტვირთვა ვერ მოხერხდა. განაახლე შეკვეთის სტატუსი და სცადე ხელახლა.");
   } finally {
     receiptLoading.value = false;
   }
@@ -105,7 +113,7 @@ const formattedCheckedAt = computed(() => {
   if (!checkedAt.value) return "";
   const date = new Date(checkedAt.value);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("ka-GE", {
+  return new Intl.DateTimeFormat(locale.value ?? "ka-GE", {
     dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tbilisi",
   }).format(date);
 });
@@ -139,7 +147,7 @@ const formattedCreatedAt = computed(() => {
   const date = new Date(order.value.created_at);
   if (Number.isNaN(date.getTime())) return "";
 
-  return new Intl.DateTimeFormat("ka-GE", {
+  return new Intl.DateTimeFormat(locale.value ?? "ka-GE", {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);
@@ -172,11 +180,11 @@ const validateForm = () => {
   clearErrors();
 
   if (!trimmedOrderNumber.value) {
-    errors.order_number = "შეკვეთის ნომერი სავალდებულოა.";
+    errors.order_number = t("შეკვეთის ნომერი სავალდებულოა.");
   }
 
   if (!trimmedPhone.value) {
-    errors.phone = "ტელეფონის ნომერი სავალდებულოა.";
+    errors.phone = t("ტელეფონის ნომერი სავალდებულოა.");
   }
 
   return !errors.order_number && !errors.phone;
@@ -280,7 +288,7 @@ const submitLookup = async () => {
     clearStoredLookup();
     errorMessage.value =
       payload?.detail ||
-      "მოთხოვნის გაგზავნა ვერ მოხერხდა. სცადეთ ხელახლა.";
+      t("მოთხოვნის გაგზავნა ვერ მოხერხდა. სცადეთ ხელახლა.");
   } finally {
     loading.value = false;
   }
@@ -344,17 +352,17 @@ onMounted(async () => {
 
               <div class="min-w-0">
                 <h2 class="text-base font-extrabold text-text-primary sm:text-lg">
-                  შენი შეკვეთები პირად კაბინეტშია
+                  {{ t("შენი შეკვეთები პირად კაბინეტშია") }}
                 </h2>
                 <p class="mt-2 text-sm leading-7 text-text-secondary">
-                  ნახე მიმდინარე სტატუსები, მიწოდება და შეკვეთების ისტორია ერთ ადგილას.
+                  {{ t("ნახე მიმდინარე სტატუსები, მიწოდება და შეკვეთების ისტორია ერთ ადგილას.") }}
                 </p>
               </div>
             </div>
 
             <div class="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-              <BaseButton as="nuxt-link" to="/profile/orders" size="lg" full-width>
-                ჩემი შეკვეთები
+              <BaseButton as="nuxt-link" :to="accountLocalePath('/profile/orders', locale)" size="lg" full-width>
+                {{ t("ჩემი შეკვეთები") }}
               </BaseButton>
 
               <BaseButton
@@ -364,7 +372,7 @@ onMounted(async () => {
                 full-width
                 @click="showOtherOrderLookup"
               >
-                სხვა შეკვეთის შემოწმება
+                {{ t("სხვა შეკვეთის შემოწმება") }}
               </BaseButton>
             </div>
           </div>
@@ -377,23 +385,23 @@ onMounted(async () => {
           >
             <BaseInput
               v-model="form.order_number"
-              label="შეკვეთის ნომერი *"
+              :label="t('შეკვეთის ნომერი *')"
               name="order_number"
               autocomplete="off"
-              placeholder="მაგ: ORD-20260515-000001"
-              :error="errors.order_number"
+              :placeholder="t('მაგ: ORD-20260515-000001')"
+              :error="showError(errors.order_number, true) || undefined"
               :disabled="loading"
               required
             />
 
             <BaseInput
               v-model="form.phone"
-              label="ტელეფონის ნომერი *"
+              :label="t('ტელეფონის ნომერი *')"
               name="phone"
               type="tel"
               autocomplete="tel"
               placeholder="+995 5XX XX XX XX"
-              :error="errors.phone"
+              :error="showError(errors.phone, true) || undefined"
               :disabled="loading"
               required
             />
@@ -402,7 +410,7 @@ onMounted(async () => {
               <template #left>
                 <MagnifyingGlassIcon class="h-5 w-5" aria-hidden="true" />
               </template>
-              შემოწმება
+              {{ t("შემოწმება") }}
             </BaseButton>
           </form>
 
@@ -410,7 +418,7 @@ onMounted(async () => {
             v-if="errorMessage"
             class="mt-4 rounded-[16px] border border-error/30 bg-error/10 px-4 py-3 text-sm leading-6 text-error"
           >
-            {{ errorMessage }}
+            {{ showError(errorMessage) }}
           </p>
         </section>
 
@@ -418,7 +426,7 @@ onMounted(async () => {
           class="min-w-0 overflow-hidden rounded-[22px] border border-border-default bg-surface p-4 shadow-[0_22px_52px_-40px_var(--shadow-color)] sm:rounded-[26px] sm:p-6 lg:p-7"
         >
           <div v-if="order" class="min-w-0 space-y-5">
-            <OrderReceiptDownloadCard
+            <OrderReceiptDownloadCard :locale="locale"
               v-if="receiptAvailable"
               :preview="order.payment_method === 'cash_on_delivery'"
               :loading="receiptLoading"
@@ -428,7 +436,7 @@ onMounted(async () => {
             <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div class="min-w-0">
                 <p class="text-xs font-semibold uppercase tracking-[0.14em] text-accent-primary">
-                  შეკვეთა
+                  {{ t("შეკვეთა") }}
                 </p>
                 <h2 class="mt-2 break-words text-2xl font-extrabold text-text-primary sm:text-3xl">
                   {{ order.order_number }}
@@ -440,7 +448,7 @@ onMounted(async () => {
 
               <div class="min-w-0 text-left sm:text-right">
                 <p class="text-xs font-semibold uppercase tracking-[0.12em] text-text-muted">
-                  ჯამი
+                  {{ t("ჯამი") }}
                 </p>
                 <p class="mt-1 break-words text-3xl font-extrabold leading-none text-accent-primary">
                   {{ formatMoney(order.total) }}
@@ -454,17 +462,17 @@ onMounted(async () => {
             >
               <div class="min-w-0 text-sm leading-6 text-text-secondary">
                 <p v-if="formattedCheckedAt">
-                  ბოლო შემოწმება:
+                  {{ t("ბოლო შემოწმება:") }}
                   <time :datetime="checkedAt || undefined" class="font-semibold text-text-primary">{{ formattedCheckedAt }}</time>
-                  <span class="text-xs text-text-muted"> (თბილისის დროით)</span>
+                  <span class="text-xs text-text-muted"> {{ t("(თბილისის დროით)") }}</span>
                 </p>
-                <p v-else-if="restoredResult">წინა შემოწმების დრო შენახული არ არის.</p>
+                <p v-else-if="restoredResult">{{ t("წინა შემოწმების დრო შენახული არ არის.") }}</p>
                 <p v-if="restoredResult" class="mt-1">
-                  ეს წინა შემოწმების შენახული შედეგია. მიმდინარე სტატუსის სანახავად დააჭირე „სტატუსის განახლებას“.
+                  {{ t("ეს წინა შემოწმების შენახული შედეგია. მიმდინარე სტატუსის სანახავად დააჭირე „სტატუსის განახლებას“.") }}
                 </p>
               </div>
               <BaseButton type="button" variant="secondary" :loading="loading" :disabled="loading" @click="submitLookup">
-                სტატუსის განახლება
+                {{ t("სტატუსის განახლება") }}
               </BaseButton>
             </div>
 
@@ -476,9 +484,9 @@ onMounted(async () => {
                 ]"
               >
                 <p class="text-[11px] uppercase tracking-[0.12em] opacity-75">
-                  შეკვეთის სტატუსი
+                  {{ t("შეკვეთის სტატუსი") }}
                 </p>
-                <p class="mt-1">{{ getOrderStatusLabel(order.status) }}</p>
+                <p class="mt-1">{{ t(getOrderStatusLabel(order.status)) }}</p>
               </div>
 
               <div
@@ -488,12 +496,12 @@ onMounted(async () => {
                 ]"
               >
                 <p class="text-[11px] uppercase tracking-[0.12em] opacity-75">
-                  გადახდის სტატუსი
+                  {{ t("გადახდის სტატუსი") }}
                 </p>
                 <p class="mt-1">
-                  {{ getPaymentStatusLabel(order.payment_status, order.payment_method) }}
+                  {{ t(getPaymentStatusLabel(order.payment_status, order.payment_method)) }}
                 </p>
-                <OrderRefundSummary :refund="order.refund_summary" />
+                <OrderRefundSummary :locale="locale" :refund="order.refund_summary" />
               </div>
             </div>
 
@@ -507,17 +515,17 @@ onMounted(async () => {
               </span>
               <div class="min-w-0">
                 <p class="text-sm font-semibold text-text-primary">
-                  {{ getPaymentMethodLabel(order.payment_method) }}
+                  {{ t(getPaymentMethodLabel(order.payment_method)) }}
                 </p>
                 <p class="mt-1 text-xs text-text-secondary">
-                  პროდუქტი: {{ order.total_quantity }} ცალი
+                  {{ locale ? checkoutCount(locale, order.total_quantity) : `პროდუქტი: ${order.total_quantity} ცალი` }}
                 </p>
               </div>
             </div>
 
             <div>
               <h3 class="text-base font-extrabold text-text-primary">
-                პროდუქტები
+                {{ t("პროდუქტები") }}
               </h3>
 
               <div class="mt-3 space-y-3">
@@ -545,7 +553,7 @@ onMounted(async () => {
                       {{ item.product_name }}
                     </p>
                     <p class="mt-1 text-xs text-text-muted">
-                      {{ item.quantity }} ც. · SKU: {{ item.sku || "-" }}
+                      {{ checkoutCount(locale, item.quantity, "ც.") }} · SKU: {{ item.sku || "-" }}
                     </p>
                   </div>
 
@@ -567,10 +575,10 @@ onMounted(async () => {
               <PhoneIcon class="h-7 w-7" aria-hidden="true" />
             </span>
             <h2 class="mt-4 text-xl font-extrabold text-text-primary">
-              მონაცემები გამოჩნდება შემოწმების შემდეგ
+              {{ t("მონაცემები გამოჩნდება შემოწმების შემდეგ") }}
             </h2>
             <p class="mt-2 max-w-md text-sm leading-7 text-text-secondary">
-              გამოიყენეთ ის ტელეფონის ნომერი, რომელიც checkout-ში მიუთითეთ.
+              {{ t("გამოიყენეთ ის ტელეფონის ნომერი, რომელიც checkout-ში მიუთითეთ.") }}
             </p>
           </div>
         </section>

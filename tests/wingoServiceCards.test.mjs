@@ -1,3 +1,4 @@
+import { catalogLocaleModules } from "./helpers/catalogLocale.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -29,7 +30,7 @@ function component(name) {
       return module;
     }
     if (key.includes("checkoutVat")) return { calculateIncludedCheckoutVat: () => null };
-    return require(key);
+    return catalogLocaleModules[key] ?? require(key);
   }, exports, ...Object.values(vue));
   cache.set(name, exports.default);
   return exports.default;

@@ -92,6 +92,7 @@ export const useBuyNowStore = defineStore("buy-now", () => {
         product_id: session.value.product_id,
         slug: session.value.slug,
         name: session.value.name,
+        localized_labels: session.value.localized_labels,
         sku: session.value.sku,
         display_sku: session.value.display_sku,
         price: session.value.price,

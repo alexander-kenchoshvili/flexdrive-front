@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { presentError, uiText } from "~/utils/uiLocale";
+import { supportLocalePath } from "~/utils/supportLocale";
+import { accountText } from "~/utils/accountCopy";
+import { accountLocale, accountLocalePath } from "~/utils/accountLocale";
 import { translateAuthError, getAuthErrorMessage } from "~/utils/authErrors";
 import { CheckCircleIcon } from "@heroicons/vue/24/solid";
 import { toTypedSchema } from "@vee-validate/zod";
@@ -13,6 +17,10 @@ const props = defineProps<{
 
 const router = useRouter();
 const route = useRoute();
+const locale = computed(() => accountLocale(route.path));
+const localPath = (path: string) => accountLocalePath(path, locale.value);
+const t = (value: string) => uiText(locale.value, accountText(locale.value, value));
+const showError = (value?: string, field = false) => presentError(locale.value, value, value ? t(value) : "", field);
 const globalStore = useGlobalStore();
 const { executeRecaptcha } = useRecaptcha();
 const { passwordHint, registerSchema } = useAuthValidationSchemas();
@@ -43,7 +51,7 @@ const registerBenefits = computed<ContentItemData[]>(() => {
 });
 
 const redirectTarget = computed(() =>
-  normalizeAuthRedirect(route.query.redirect, "/"),
+  normalizeAuthRedirect(route.query.redirect, localPath("/")),
 );
 
 const redirectIfAuthenticated = async () => {
@@ -120,11 +128,12 @@ const submitForm = handleSubmit(async (values) => {
         confirm_password: values.confirmPassword,
         terms_accepted: values.termsAccepted,
         recaptcha_token: token,
+        ...(locale.value ? { locale: locale.value } : {}),
       },
     });
 
     successMessage.value =
-      "რეგისტრაცია წარმატებით დასრულდა. შეამოწმეთ ელფოსტა.";
+      t("რეგისტრაცია წარმატებით დასრულდა. შეამოწმეთ ელფოსტა.");
     resetForm({
       values: {
         email: "",
@@ -244,16 +253,15 @@ const handleFacebookError = (message: string) => {
             <p
               class="text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-primary"
             >
-              რეგისტრაცია
+              {{ t("რეგისტრაცია") }}
             </p>
             <h2
               class="title-under-xs upper mt-2 text-[26px] font-extrabold leading-tight text-text-primary sm:text-[30px]"
             >
-              ანგარიშის შექმნა
+              {{ t("ანგარიშის შექმნა") }}
             </h2>
             <p class="subtitle-under-xs mt-2 text-sm leading-6 text-text-secondary">
-              შექმენი პროფილი შეკვეთების, სურვილების სიის და მიწოდების
-              მონაცემებისთვის.
+              {{ t("შექმენი პროფილი შეკვეთების, სურვილების სიის და მიწოდების მონაცემებისთვის.") }}
             </p>
           </div>
 
@@ -261,11 +269,11 @@ const handleFacebookError = (message: string) => {
             v-model="email"
             class="mb-3 sm:mb-4"
             v-bind="emailAttrs"
-            label="ელ.ფოსტა"
+            :label="t('ელ.ფოსტა')"
             type="email"
             autocomplete="email"
             placeholder="you@example.com"
-            :error="errors.email"
+            :error="showError(errors.email, true) || undefined"
             :disabled="isAuthBusy"
           />
 
@@ -273,10 +281,10 @@ const handleFacebookError = (message: string) => {
             v-model="password"
             class="mb-3"
             v-bind="passwordAttrs"
-            label="პაროლი"
+            :label="t('პაროლი')"
             type="password"
             autocomplete="new-password"
-            :error="errors.password"
+            :error="showError(errors.password, true) || undefined"
             :disabled="isAuthBusy"
           />
 
@@ -284,19 +292,19 @@ const handleFacebookError = (message: string) => {
             class="mb-3 rounded-[16px] border border-border-default bg-surface-2 px-3 py-2.5 text-xs leading-5 text-text-secondary sm:mb-4 sm:px-4 sm:py-3 sm:text-sm sm:leading-6"
           >
             <span class="font-semibold text-text-primary">
-              პაროლის მოთხოვნა:
+              {{ t("პაროლის მოთხოვნა:") }}
             </span>
-            {{ passwordHint }}
+            {{ t(passwordHint ?? "") }}
           </div>
 
           <BaseInput
             v-model="confirmPassword"
             class="mb-3 sm:mb-4"
             v-bind="confirmPasswordAttrs"
-            label="გაიმეორე პაროლი"
+            :label="t('გაიმეორე პაროლი')"
             type="password"
             autocomplete="new-password"
-            :error="errors.confirmPassword"
+            :error="showError(errors.confirmPassword, true) || undefined"
             :disabled="isAuthBusy"
           />
 
@@ -311,30 +319,30 @@ const handleFacebookError = (message: string) => {
               :disabled="isAuthBusy"
             />
             <span>
-              ვეთანხმები
+              {{ t("ვეთანხმები") }}
               <NuxtLink
-                to="/terms"
+                :to="supportLocalePath('/terms', locale)"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="font-semibold text-accent-primary transition-colors duration-200 hover:text-accent-hover"
                 @click.stop
               >
-                წესებსა და პირობებს
+                {{ t("წესებსა და პირობებს") }}
               </NuxtLink>
-              და
+              {{ t("და") }}
               <NuxtLink
-                to="/privacy-policy"
+                :to="supportLocalePath('/privacy-policy', locale)"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="font-semibold text-accent-primary transition-colors duration-200 hover:text-accent-hover"
                 @click.stop
               >
-                კონფიდენციალურობის პოლიტიკას
+                {{ t("კონფიდენციალურობის პოლიტიკას") }}
               </NuxtLink>
             </span>
           </label>
           <p v-if="errors.termsAccepted" class="mb-4 text-sm text-error">
-            {{ errors.termsAccepted }}
+            {{ t(errors.termsAccepted ?? "") }}
           </p>
 
           <BaseButton
@@ -343,28 +351,28 @@ const handleFacebookError = (message: string) => {
             class="mt-3 rounded-[16px]"
             :disabled="isAuthBusy"
           >
-            {{ loading ? "მიმდინარეობს რეგისტრაცია..." : "რეგისტრაცია" }}
+            {{ loading ? t("მიმდინარეობს რეგისტრაცია...") : t("რეგისტრაცია") }}
           </BaseButton>
 
           <div
             v-if="successMessage && !isSuccessModalOpen"
             class="mt-4 rounded-[16px] border border-success/20 bg-success/5 px-4 py-3 text-sm font-medium text-success"
           >
-            {{ successMessage }}
+            {{ t(successMessage ?? "") }}
           </div>
 
           <div
             v-if="errorMessage"
             class="mt-4 rounded-[16px] border border-error/20 bg-error/5 px-4 py-3 text-sm font-medium text-error"
           >
-            {{ errorMessage }}
+            {{ showError(errorMessage) }}
           </div>
 
           <div class="mt-5">
             <div class="mb-4 flex items-center gap-3">
               <span class="h-px flex-1 bg-border-default" aria-hidden="true" />
               <span class="text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">
-                ან
+                {{ t("ან") }}
               </span>
               <span class="h-px flex-1 bg-border-default" aria-hidden="true" />
             </div>
@@ -387,23 +395,23 @@ const handleFacebookError = (message: string) => {
               <p
                 class="text-center text-[11px] leading-5 text-text-muted"
               >
-                სოციალური ანგარიშით გაგრძელებით ეთანხმები
+                {{ t("სოციალური ანგარიშით გაგრძელებით ეთანხმები") }}
                 <NuxtLink
-                  to="/terms"
+                  :to="supportLocalePath('/terms', locale)"
                   target="_blank"
                   rel="noopener noreferrer"
                   class="font-semibold text-accent-primary transition-colors duration-200 hover:text-accent-hover"
                 >
-                  წესებს
+                  {{ t("წესებს") }}
                 </NuxtLink>
-                და
+                {{ t("და") }}
                 <NuxtLink
-                  to="/privacy-policy"
+                  :to="supportLocalePath('/privacy-policy', locale)"
                   target="_blank"
                   rel="noopener noreferrer"
                   class="font-semibold text-accent-primary transition-colors duration-200 hover:text-accent-hover"
                 >
-                  კონფიდენციალურობის პოლიტიკას
+                  {{ t("კონფიდენციალურობის პოლიტიკას") }}
                 </NuxtLink>
                 .
               </p>
@@ -412,12 +420,12 @@ const handleFacebookError = (message: string) => {
 
           <div class="mt-5 border-t border-border-default pt-4 text-center text-sm">
             <p class="text-text-secondary">
-              უკვე გაქვს ანგარიში?
+              {{ t("უკვე გაქვს ანგარიში?") }}
               <NuxtLink
-                to="/login"
+                :to="localPath('/login')"
                 class="font-semibold text-accent-primary transition-colors duration-200 hover:text-accent-hover"
               >
-                შესვლა
+                {{ t("შესვლა") }}
               </NuxtLink>
             </p>
           </div>
@@ -428,7 +436,7 @@ const handleFacebookError = (message: string) => {
 
   <BaseModal
     :show="isSuccessModalOpen"
-    title="რეგისტრაცია"
+    :title="t('რეგისტრაცია')"
     @close="closeSuccessModal"
   >
     <div class="flex flex-col items-center text-center">
@@ -442,7 +450,7 @@ const handleFacebookError = (message: string) => {
         v-if="successMessage"
         class="mt-5 max-w-md text-sm leading-7 text-text-secondary md:text-base"
       >
-        {{ successMessage }}
+        {{ t(successMessage ?? "") }}
       </p>
     </div>
 
@@ -453,7 +461,7 @@ const handleFacebookError = (message: string) => {
         :full-width="true"
         @click="closeSuccessModal"
       >
-        გასაგებია
+        {{ t("გასაგებია") }}
       </BaseButton>
     </template>
   </BaseModal>

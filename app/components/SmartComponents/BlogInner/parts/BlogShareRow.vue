@@ -1,11 +1,16 @@
 ﻿<script setup lang="ts">
+import type { HomeLocale } from "~/utils/homeCopy";
+import { blogText } from "~/utils/blogLocale";
 import { DocumentDuplicateIcon } from "@heroicons/vue/24/outline";
 import BaseIcon from "~/components/common/BaseIcon.vue";
 
 const props = defineProps<{
+  locale?: HomeLocale;
   title: string;
   url: string;
 }>();
+const t = (value: string) => blogText(props.locale, value);
+
 
 const copied = ref(false);
 
@@ -36,15 +41,15 @@ const handleCopyLink = async () => {
   <section class="border-t border-border-default pt-5 sm:pt-6">
     <div class="flex justify-end">
       <div class="space-y-3 lg:text-right">
-        <p class="text-sm font-semibold text-text-primary">გააზიარე</p>
+        <p class="text-sm font-semibold text-text-primary">{{ t("გააზიარე") }}</p>
 
         <div class="mt-2 flex flex-wrap gap-2.5 lg:justify-end">
           <button
             type="button"
             class="share-action share-action--copy"
             :class="{ 'is-copied': copied }"
-            :aria-label="copied ? 'ბმული დაკოპირდა' : 'ბმულის კოპირება'"
-            :title="copied ? 'დაკოპირდა' : 'დააკოპირე ბმული'"
+            :aria-label="copied ? t('ბმული დაკოპირდა') : t('ბმულის კოპირება')"
+            :title="copied ? t('დაკოპირდა') : t('დააკოპირე ბმული')"
             @click="handleCopyLink"
           >
             <DocumentDuplicateIcon
@@ -58,7 +63,7 @@ const handleCopyLink = async () => {
             target="_blank"
             rel="noopener noreferrer"
             class="share-action share-action--telegram"
-            aria-label="Telegram-ზე გაზიარება"
+            :aria-label="t('Telegram-ზე გაზიარება')"
             title="Telegram"
           >
             <BaseIcon name="telegram" class="share-action__icon" />
@@ -69,7 +74,7 @@ const handleCopyLink = async () => {
             target="_blank"
             rel="noopener noreferrer"
             class="share-action share-action--facebook"
-            aria-label="Facebook-ზე გაზიარება"
+            :aria-label="t('Facebook-ზე გაზიარება')"
             title="Facebook"
           >
             <BaseIcon name="facebook" class="share-action__icon share-action__icon--facebook" />
@@ -77,7 +82,7 @@ const handleCopyLink = async () => {
         </div>
 
         <p class="share-feedback" :class="{ 'is-visible': copied }">
-          ბმული დაკოპირდა
+          {{ t("ბმული დაკოპირდა") }}
         </p>
       </div>
     </div>

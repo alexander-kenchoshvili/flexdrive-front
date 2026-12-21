@@ -1,3 +1,4 @@
+import { catalogLocaleModules } from "./helpers/catalogLocale.mjs";
 import assert from "node:assert/strict";
 import { socialImageRuntime } from "./helpers/socialImage.mjs";
 import { readFileSync } from "node:fs";
@@ -22,12 +23,12 @@ function execute(code, globals = {}, mocks = {}) {
   const compiled = ts.transpileModule(code.replaceAll("import.meta.client", "false").replaceAll("import.meta.dev", "false"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  return new Function("require", "exports", ...Object.keys(globals), `${compiled}\nreturn exports;`)(
+  return new Function("require", "exports", "useState", ...Object.keys(globals), `${compiled}\nreturn exports;`)(
     (name) => {
-      try { return mocks[name] ?? (name.endsWith(".vue") ? { default: stub } : name.endsWith(".css") ? {} : require(name)); }
+      try { return mocks[name] ?? catalogLocaleModules[name] ?? (name.endsWith(".vue") ? { default: stub } : name.endsWith(".css") ? {} : require(name)); }
       catch (error) { throw new Error(`Could not load ${name}: ${error.message}`, { cause: error }); }
     },
-    exports, ...Object.values(globals),
+    exports, (_key, initial) => vue.ref(initial()), ...Object.values(globals),
   );
 }
 function component(path, globals = {}, mocks = {}) {

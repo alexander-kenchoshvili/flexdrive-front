@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { presentError, uiText } from "~/utils/uiLocale";
+import { supportLocalePath } from "~/utils/supportLocale";
+import type { HomeLocale } from "~/utils/homeCopy";
+import { commerceText } from "~/utils/commerceCopy";
 import BaseInput from "~/components/common/BaseInput.vue";
 import BaseSelect, {
   type BaseSelectOption,
@@ -17,7 +21,8 @@ import {
 } from "~/composables/commerce/useCheckoutForm";
 
 
-defineProps<{
+const props = defineProps<{
+    locale?: HomeLocale;
   disabled?: boolean;
   cardPaymentEnabled?: boolean;
   credoPaymentEnabled?: boolean;
@@ -46,6 +51,15 @@ defineProps<{
   deliveryOptions?: CommerceDeliveryOption[];
   deliveryPending?: boolean;
 }>();
+const t = (value: string) => uiText(props.locale, commerceText(props.locale, value));
+const localizePlaceOptions = (options: BaseSelectOption[]) => options.map((option) => ({
+  ...option,
+  label: t(option.label),
+}));
+const regionOptions = computed(() => localizePlaceOptions(props.deliveryRegionOptions));
+const cityOptions = computed(() => localizePlaceOptions(props.deliveryCityOptions));
+const showError = (value?: string) => presentError(props.locale, value, value ? t(value) : "", true) || undefined;
+
 
 const buyerType = defineModel<CheckoutBuyerType>("buyerType", {
   required: true,
@@ -78,29 +92,29 @@ const emit = defineEmits<{
   retryDeliveryLocations: [];
 }>();
 
-const buyerTypeOptions: Array<{
+const buyerTypeOptions = computed<Array<{
   value: CheckoutBuyerType;
   title: string;
   description: string;
-}> = [
+}>>(() => [
   {
     value: "individual",
-    title: "ფიზიკური პირი",
-    description: "შეკვეთა გაფორმდება პირად საკონტაქტო მონაცემებზე.",
+    title: t("ფიზიკური პირი"),
+    description: t("შეკვეთა გაფორმდება პირად საკონტაქტო მონაცემებზე."),
   },
   {
     value: "legal_entity",
-    title: "იურიდიული პირი",
-    description: "შეკვეთას დაემატება კომპანიის რეკვიზიტები.",
+    title: t("იურიდიული პირი"),
+    description: t("შეკვეთას დაემატება კომპანიის რეკვიზიტები."),
   },
-];
+]);
 
 const isLegalBuyer = computed(() => buyerType.value === "legal_entity");
 const firstNameLabel = computed(() =>
-  isLegalBuyer.value ? "საკონტაქტო პირის სახელი *" : "სახელი *",
+  isLegalBuyer.value ? t("საკონტაქტო პირის სახელი *") : t("სახელი *"),
 );
 const lastNameLabel = computed(() =>
-  isLegalBuyer.value ? "საკონტაქტო პირის გვარი *" : "გვარი *",
+  isLegalBuyer.value ? t("საკონტაქტო პირის გვარი *") : t("გვარი *"),
 );
 
 </script>
@@ -109,7 +123,7 @@ const lastNameLabel = computed(() =>
   <section
     class="rounded-[24px] border border-border-default bg-surface p-4 shadow-[0_24px_60px_-38px_var(--shadow-color)] sm:p-6 md:p-7"
   >
-    <CheckoutSectionHeader :step="1" title="მყიდველის ინფორმაცია" />
+    <CheckoutSectionHeader :step="1" :title="t('მყიდველის ინფორმაცია')" />
 
     <div
       data-checkout-field="buyer_type"
@@ -148,7 +162,7 @@ const lastNameLabel = computed(() =>
     </div>
 
     <p v-if="errors.buyer_type" class="mt-3 text-sm text-error">
-      {{ errors.buyer_type }}
+      {{ showError(errors.buyer_type) }}
     </p>
 
     <div
@@ -160,10 +174,10 @@ const lastNameLabel = computed(() =>
         v-bind="companyNameAttrs"
         name="company_name"
         data-checkout-field="company_name"
-        label="კომპანიის დასახელება *"
+        :label="t('კომპანიის დასახელება *')"
         autocomplete="organization"
-        placeholder="მაგალითად: შპს ფლექსდრაივი"
-        :error="errors.company_name"
+        :placeholder="t('მაგალითად: შპს ფლექსდრაივი')"
+        :error="showError(errors.company_name)"
         :disabled="disabled"
         required
       />
@@ -173,11 +187,11 @@ const lastNameLabel = computed(() =>
         v-bind="companyIdentificationCodeAttrs"
         name="company_identification_code"
         data-checkout-field="company_identification_code"
-        label="საიდენტიფიკაციო კოდი *"
+        :label="t('საიდენტიფიკაციო კოდი *')"
         inputmode="numeric"
         maxlength="9"
-        placeholder="9-ნიშნა კოდი"
-        :error="errors.company_identification_code"
+        :placeholder="t('9-ნიშნა კოდი')"
+        :error="showError(errors.company_identification_code)"
         :disabled="disabled"
         required
       />
@@ -188,11 +202,11 @@ const lastNameLabel = computed(() =>
         :aria-describedby="errors.company_is_vat_registered ? 'company-vat-error' : undefined"
       >
         <legend class="text-sm font-medium leading-6 text-text-primary">
-          კომპანია დღგ-ის გადამხდელია? <span aria-hidden="true">*</span>
+          {{ t("კომპანია დღგ-ის გადამხდელია?") }} <span aria-hidden="true">*</span>
         </legend>
         <div class="mt-2 flex flex-wrap gap-3">
           <label
-            v-for="option in [{ value: true, label: 'დიახ' }, { value: false, label: 'არა' }]"
+            v-for="option in [{ value: true, label: t('დიახ') }, { value: false, label: t('არა') }]"
             :key="option.label"
             class="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border px-4 py-2 text-sm text-text-primary transition-colors"
             :class="[
@@ -215,7 +229,7 @@ const lastNameLabel = computed(() =>
           </label>
         </div>
         <p v-if="errors.company_is_vat_registered" id="company-vat-error" class="mt-2 text-sm text-error">
-          {{ errors.company_is_vat_registered }}
+          {{ showError(errors.company_is_vat_registered) }}
         </p>
       </fieldset>
     </div>
@@ -228,8 +242,8 @@ const lastNameLabel = computed(() =>
         data-checkout-field="first_name"
         :label="firstNameLabel"
         autocomplete="given-name"
-        placeholder="შეიყვანე სახელი"
-        :error="errors.first_name"
+        :placeholder="t('შეიყვანე სახელი')"
+        :error="showError(errors.first_name)"
         :disabled="disabled"
         required
       />
@@ -241,8 +255,8 @@ const lastNameLabel = computed(() =>
         data-checkout-field="last_name"
         :label="lastNameLabel"
         autocomplete="family-name"
-        placeholder="შეიყვანე გვარი"
-        :error="errors.last_name"
+        :placeholder="t('შეიყვანე გვარი')"
+        :error="showError(errors.last_name)"
         :disabled="disabled"
         required
       />
@@ -253,14 +267,14 @@ const lastNameLabel = computed(() =>
         v-bind="personalNumberAttrs"
         name="personal_number"
         data-checkout-field="personal_number"
-        label="პირადი ნომერი *"
+        :label="t('პირადი ნომერი *')"
         type="text"
         inputmode="numeric"
         autocomplete="off"
         maxlength="11"
-        placeholder="11-ნიშნა პირადი ნომერი"
-        hint="პირადი ნომერი გვჭირდება ტრანსპორტირების ზედნადების მოსამზადებლად."
-        :error="errors.personal_number"
+        :placeholder="t('11-ნიშნა პირადი ნომერი')"
+        :hint="t('პირადი ნომერი გვჭირდება ტრანსპორტირების ზედნადების მოსამზადებლად.')"
+        :error="showError(errors.personal_number)"
         :disabled="disabled"
         required
       />
@@ -270,11 +284,11 @@ const lastNameLabel = computed(() =>
         v-bind="emailAttrs"
         name="email"
         data-checkout-field="email"
-        label="ელფოსტა (არასავალდებულო)"
+        :label="t('ელფოსტა (არასავალდებულო)')"
         type="email"
         autocomplete="email"
         placeholder="name@example.com"
-        :error="errors.email"
+        :error="showError(errors.email)"
         :disabled="disabled"
       />
 
@@ -283,13 +297,13 @@ const lastNameLabel = computed(() =>
         v-bind="phoneAttrs"
         name="phone"
         data-checkout-field="phone"
-        label="ტელეფონის ნომერი *"
+        :label="t('ტელეფონის ნომერი *')"
         type="tel"
         autocomplete="tel"
         inputmode="tel"
         placeholder="555 12 34 56"
-        hint="ფორმატი: 555 12 34 56 ან +995 555 12 34 56"
-        :error="errors.phone"
+        :hint="t('ფორმატი: 555 12 34 56 ან +995 555 12 34 56')"
+        :error="showError(errors.phone)"
         :disabled="disabled"
         required
       />
@@ -299,9 +313,9 @@ const lastNameLabel = computed(() =>
   <section
     class="rounded-[24px] border border-border-default bg-surface p-4 shadow-[0_24px_60px_-38px_var(--shadow-color)] sm:p-6 md:p-7"
   >
-    <CheckoutSectionHeader :step="2" title="მიწოდების მისამართი" />
+    <CheckoutSectionHeader :step="2" :title="t('მიწოდების მისამართი')" />
     <p class="checkout-copy mt-4 text-sm leading-6 text-text-secondary sm:mt-6">
-      აირჩიე რეგიონი და ქალაქი ან სოფელი, შემდეგ მიუთითე სრული მისამართი.
+      {{ t("აირჩიე რეგიონი და ქალაქი ან სოფელი, შემდეგ მიუთითე სრული მისამართი.") }}
     </p>
 
     <div class="mt-4 grid gap-3 sm:mt-6 sm:gap-4 md:grid-cols-2">
@@ -309,14 +323,14 @@ const lastNameLabel = computed(() =>
         <BaseSelect
           v-model="deliveryRegionId"
           name="delivery_region_id"
-          label="რეგიონი *"
-          :options="deliveryRegionOptions"
-          :placeholder="deliveryRegionsPending ? 'იტვირთება...' : 'აირჩიე რეგიონი'"
-          :empty-text="deliveryRegionsPending ? 'იტვირთება...' : 'რეგიონები ვერ მოიძებნა'"
-          :error="errors.delivery_region_id"
+          :label="t('რეგიონი *')"
+          :options="regionOptions"
+          :placeholder="deliveryRegionsPending ? t('იტვირთება...') : t('აირჩიე რეგიონი')"
+          :empty-text="deliveryRegionsPending ? t('იტვირთება...') : t('რეგიონები ვერ მოიძებნა')"
+          :error="showError(errors.delivery_region_id)"
           :disabled="disabled || deliveryRegionsPending"
           searchable
-          search-placeholder="მოძებნე რეგიონი"
+          :search-placeholder="t('მოძებნე რეგიონი')"
         />
       </div>
 
@@ -324,14 +338,14 @@ const lastNameLabel = computed(() =>
         <BaseSelect
           v-model="deliveryCityId"
           name="delivery_city_id"
-          label="ქალაქი / სოფელი *"
-          :options="deliveryCityOptions"
-          :placeholder="!deliveryRegionId ? 'ჯერ აირჩიე რეგიონი' : deliveryCitiesPending ? 'იტვირთება...' : 'აირჩიე ქალაქი ან სოფელი'"
-          :empty-text="deliveryCitiesPending ? 'იტვირთება...' : 'დასახლებები ვერ მოიძებნა'"
-          :error="errors.delivery_city_id || errors.city"
+          :label="t('ქალაქი / სოფელი *')"
+          :options="cityOptions"
+          :placeholder="!deliveryRegionId ? t('ჯერ აირჩიე რეგიონი') : deliveryCitiesPending ? t('იტვირთება...') : t('აირჩიე ქალაქი ან სოფელი')"
+          :empty-text="deliveryCitiesPending ? t('იტვირთება...') : t('დასახლებები ვერ მოიძებნა')"
+          :error="showError(errors.delivery_city_id || errors.city)"
           :disabled="disabled || !deliveryRegionId || deliveryCitiesPending"
           searchable
-          search-placeholder="მოძებნე ქალაქი ან სოფელი"
+          :search-placeholder="t('მოძებნე ქალაქი ან სოფელი')"
         />
       </div>
 
@@ -340,20 +354,20 @@ const lastNameLabel = computed(() =>
         v-bind="addressLineAttrs"
         name="address_line"
         data-checkout-field="address_line"
-        label="მისამართი *"
+        :label="t('მისამართი *')"
         autocomplete="street-address"
-        placeholder="ქუჩა, ნომერი, ბინა"
-        :error="errors.address_line"
+        :placeholder="t('ქუჩა, ნომერი, ბინა')"
+        :error="showError(errors.address_line)"
         :disabled="disabled"
         class="md:col-span-2"
         required
       />
     </div>
 
-    <CheckoutDeliveryOptions
+    <CheckoutDeliveryOptions :locale="locale"
 v-if="deliveryOptions?.length" v-model="deliveryServiceSlug"
       :options="deliveryOptions" :pending="deliveryPending" :disabled="disabled" />
-    <p v-if="errors.delivery_service_slug" class="mt-3 text-sm text-error">{{ errors.delivery_service_slug }}</p>
+    <p v-if="errors.delivery_service_slug" class="mt-3 text-sm text-error">{{ showError(errors.delivery_service_slug) }}</p>
 
     <div
       v-if="deliveryLocationsError"
@@ -367,7 +381,7 @@ v-if="deliveryOptions?.length" v-model="deliveryServiceSlug"
         :disabled="disabled"
         @click="emit('retryDeliveryLocations')"
       >
-        ხელახლა ცდა
+        {{ t("ხელახლა ცდა") }}
       </button>
     </div>
 
@@ -377,9 +391,9 @@ v-if="deliveryOptions?.length" v-model="deliveryServiceSlug"
     data-checkout-field="terms_accepted"
     class="rounded-[24px] border border-border-default bg-surface p-4 shadow-[0_24px_60px_-38px_var(--shadow-color)] sm:p-6 md:p-7"
   >
-    <CheckoutSectionHeader :step="3" title="წესები და პირობები" />
+    <CheckoutSectionHeader :step="3" :title="t('წესები და პირობები')" />
     <p class="checkout-copy mt-4 text-sm leading-6 text-text-secondary sm:mt-6">
-      შეკვეთის დადასტურებამდე აუცილებელია დაეთანხმო წესებსა და პირობებს.
+      {{ t("შეკვეთის დადასტურებამდე აუცილებელია დაეთანხმო წესებსა და პირობებს.") }}
     </p>
 
     <label
@@ -393,31 +407,31 @@ v-if="deliveryOptions?.length" v-model="deliveryServiceSlug"
         :disabled="disabled"
       />
       <span>
-        ვეთანხმები
+        {{ t("ვეთანხმები") }}
         <NuxtLink
-          to="/terms"
+          :to="supportLocalePath('/terms', locale)"
           target="_blank"
           rel="noopener noreferrer"
           class="font-semibold text-accent-primary no-underline transition-colors duration-200 hover:text-accent-hover dark:text-[#ff8b63] dark:hover:text-[#ffb090]"
           @click.stop
         >
-          წესებსა და პირობებს
+          {{ t("წესებსა და პირობებს") }}
         </NuxtLink>
-        და
+        {{ t("და") }}
         <NuxtLink
-          to="/privacy-policy"
+          :to="supportLocalePath('/privacy-policy', locale)"
           target="_blank"
           rel="noopener noreferrer"
           class="font-semibold text-accent-primary no-underline transition-colors duration-200 hover:text-accent-hover dark:text-[#ff8b63] dark:hover:text-[#ffb090]"
           @click.stop
         >
-          კონფიდენციალურობის პოლიტიკას
+          {{ t("კონფიდენციალურობის პოლიტიკას") }}
         </NuxtLink>
       </span>
     </label>
 
     <p v-if="errors.terms_accepted" class="mt-3 text-sm text-error">
-      {{ errors.terms_accepted }}
+      {{ showError(errors.terms_accepted) }}
     </p>
   </section>
 
@@ -425,9 +439,9 @@ v-if="deliveryOptions?.length" v-model="deliveryServiceSlug"
     data-checkout-field="payment_method"
     class="rounded-[24px] border border-border-default bg-surface p-4 shadow-[0_24px_60px_-38px_var(--shadow-color)] sm:p-6 md:p-7"
   >
-    <CheckoutSectionHeader :step="4" title="გადახდა" />
+    <CheckoutSectionHeader :step="4" :title="t('გადახდა')" />
     <p class="checkout-copy mt-4 text-sm leading-6 text-text-secondary sm:mt-6">
-      აირჩიე შენთვის მოსახერხებელი გადახდის მეთოდი.
+      {{ t("აირჩიე შენთვის მოსახერხებელი გადახდის მეთოდი.") }}
     </p>
 
     <div class="checkout-payment-options mt-4 grid gap-3 sm:mt-6 sm:gap-4">
@@ -435,8 +449,8 @@ v-if="deliveryOptions?.length" v-model="deliveryServiceSlug"
         v-if="CHECKOUT_CASH_ON_DELIVERY_ENABLED"
         class="checkout-payment-option"
         method="cash_on_delivery"
-        title="ნაღდი ანგარიშსწორება"
-        description="დროებითი სატესტო რეჟიმი — თანხა გადაიხდება შეკვეთის მიღებისას."
+        :title="t('ნაღდი ანგარიშსწორება')"
+        :description="t('დროებითი სატესტო რეჟიმი — თანხა გადაიხდება შეკვეთის მიღებისას.')"
         :selected="paymentMethod === 'cash_on_delivery'"
         :disabled="disabled"
         @select="emit('selectPaymentMethod', $event)"
@@ -445,27 +459,27 @@ v-if="deliveryOptions?.length" v-model="deliveryServiceSlug"
       <CheckoutPaymentMethodCard
         class="checkout-payment-option checkout-payment-option--card"
         method="card"
-        title="ბარათით გადახდა"
+        :title="t('ბარათით გადახდა')"
         :description="
           cardPaymentLoading
-            ? 'ხელმისაწვდომობა მოწმდება.'
+            ? t('ხელმისაწვდომობა მოწმდება.')
             : cardPaymentEnabled
               ? ''
-              : 'ბარათით გადახდა ამ მომენტში მიუწვდომელია.'
+              : t('ბარათით გადახდა ამ მომენტში მიუწვდომელია.')
         "
         :selected="paymentMethod === 'card'"
         :badge="
           cardPaymentLoading
-            ? 'მოწმდება'
+            ? t('მოწმდება')
             : cardPaymentEnabled
               ? ''
-              : 'მიუწვდომელია'
+              : t('მიუწვდომელია')
         "
         :brands="cardPaymentEnabled ? ['Visa', 'Mastercard', 'American Express'] : []"
         :disabled="disabled || cardPaymentLoading || !cardPaymentEnabled"
         @select="emit('selectPaymentMethod', $event)"
       />
-      <CheckoutCredoPaymentMethods
+      <CheckoutCredoPaymentMethods :locale="locale"
         :model-value="paymentMethod" :enabled="credoPaymentEnabled"
         :loading="credoPaymentLoading" :disabled="disabled"
         :amount-eligible="credoAmountEligible" :minimum-label="credoMinimumLabel"
@@ -479,8 +493,8 @@ v-if="deliveryOptions?.length" v-model="deliveryServiceSlug"
       class="checkout-copy mt-3 break-words text-xs leading-[18px] text-text-secondary"
       role="status"
     >
-      <template v-if="credoSelectionReset">თანხა მინიმუმზე ნაკლებია. განვადების არჩევანი გაუქმდა. </template>
-      განვადებით ან დაყავით სარგებლობისთვის დაამატე კიდევ {{ credoShortfallLabel }} ₾.
+      <template v-if="credoSelectionReset">{{ t("თანხა მინიმუმზე ნაკლებია. განვადების არჩევანი გაუქმდა.") }} </template>
+      {{ t("განვადებით ან დაყავით სარგებლობისთვის დაამატე კიდევ {amount} ₾.").replace("{amount}", credoShortfallLabel ?? "") }}
     </p>
 
     <p
@@ -488,18 +502,18 @@ v-if="deliveryOptions?.length" v-model="deliveryServiceSlug"
       class="checkout-credo-desktop-note"
       aria-hidden="true"
     >
-      საბოლოო პირობებს ირჩევთ კრედოს გვერდზე. დამტკიცებას წყვეტს კრედო.
+      {{ t("საბოლოო პირობებს ირჩევთ კრედოს გვერდზე. დამტკიცებას წყვეტს კრედო.") }}
     </p>
 
     <p v-if="errors.payment_method" class="mt-3 text-sm text-error">
-      {{ errors.payment_method }}
+      {{ showError(errors.payment_method) }}
     </p>
   </section>
 
   <section
     class="rounded-[24px] border border-border-default bg-surface p-4 shadow-[0_24px_60px_-38px_var(--shadow-color)] sm:p-6 md:p-7"
   >
-    <CheckoutSectionHeader :step="5" title="დამატებითი ინფორმაცია" />
+    <CheckoutSectionHeader :step="5" :title="t('დამატებითი ინფორმაცია')" />
 
     <BaseTextarea
       v-model="note"
@@ -507,9 +521,9 @@ v-if="deliveryOptions?.length" v-model="deliveryServiceSlug"
       name="note"
       data-checkout-field="note"
       class="mt-4 sm:mt-6"
-      label="კომენტარი შეკვეთაზე"
-      placeholder="თუ გინდა, მიუთითე დამატებითი დეტალი შეკვეთასთან დაკავშირებით."
-      :error="errors.note"
+      :label="t('კომენტარი შეკვეთაზე')"
+      :placeholder="t('თუ გინდა, მიუთითე დამატებითი დეტალი შეკვეთასთან დაკავშირებით.')"
+      :error="showError(errors.note)"
       :disabled="disabled"
       :rows="5"
     />

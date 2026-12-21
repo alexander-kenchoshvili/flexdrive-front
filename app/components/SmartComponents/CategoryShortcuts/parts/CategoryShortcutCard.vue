@@ -1,16 +1,23 @@
 <script setup lang="ts">
+import { homeInterface, type HomeLocale } from "~/utils/homeCopy";
 import BasePicture from "~/components/common/BasePicture.vue";
 import { useCatalogPlaceholderMedia } from "~/composables/catalog/useCatalogPlaceholderMedia";
 import type { CatalogCategoryItem } from "~/types/catalog";
+import { catalogLocalePath } from "~/utils/catalogLocale";
 import { buildCatalogCategoryPath } from "~/utils/routePaths";
 
 const props = defineProps<{
+  locale?: HomeLocale;
   category: CatalogCategoryItem;
 }>();
+const copy = computed(() => homeInterface[props.locale ?? "ka"]);
 
 const { cardPlaceholderImage } = useCatalogPlaceholderMedia();
 
-const categoryPath = computed(() => buildCatalogCategoryPath(props.category.slug));
+const categoryPath = computed(() => catalogLocalePath(
+  buildCatalogCategoryPath(props.category.slug),
+  props.locale && props.category.available_locales?.includes(props.locale) ? props.locale : undefined,
+));
 const imageAsset = computed(() => {
   const asset = props.category.image;
 
@@ -28,7 +35,7 @@ const imageAlt = computed(
 <template>
   <NuxtLink
     :to="categoryPath"
-    :aria-label="`${category.name} კატეგორია`"
+    :aria-label="`${category.name} — ${copy.category}`"
     class="group flex h-full min-h-[170px] flex-col overflow-hidden rounded-lg border border-border-default bg-surface shadow-[0_16px_38px_-34px_var(--shadow-color)] transition-[border-color,box-shadow,background-color] duration-200 hover:border-accent-primary/70 hover:bg-surface-2 hover:shadow-[0_20px_46px_-34px_var(--shadow-color)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-primary sm:min-h-[184px]"
   >
     <span

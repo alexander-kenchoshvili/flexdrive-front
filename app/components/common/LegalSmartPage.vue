@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { supportText } from "~/utils/supportCopy";
 import LegalPageLayout from "~/components/common/LegalPageLayout.vue";
 import { sanitizeText } from "~/composables/helpers";
 import {
@@ -26,6 +27,8 @@ const props = defineProps<{
   emptyText: string;
 }>();
 
+const locale = computed(() => props.data?.displayLocale);
+const t = (value: string) => supportText(locale.value, value);
 const title = computed(
   () => sanitizeText(props.data?.title) || props.defaultTitle,
 );
@@ -39,13 +42,13 @@ const sections = computed(() =>
 );
 const updatedAt = computed(() => props.data?.updated_at);
 const breadcrumbItems = computed(() => [
-  { label: "მთავარი", to: "/" },
+  { label: t("მთავარი"), to: locale.value ? `/${locale.value}` : "/" },
   { label: title.value },
 ]);
 </script>
 
 <template>
-  <LegalPageLayout
+  <LegalPageLayout :locale="locale"
     :title="title"
     :subtitle="subtitle"
     :updated-at="updatedAt"

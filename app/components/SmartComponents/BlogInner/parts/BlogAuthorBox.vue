@@ -1,13 +1,18 @@
 <script setup lang="ts">
+import type { HomeLocale } from "~/utils/homeCopy";
+import { blogText } from "~/utils/blogLocale";
 import { sanitizeText } from "~/composables/helpers";
 
 const props = defineProps<{
+  locale?: HomeLocale;
   name?: string | null;
   role?: string | null;
 }>();
+const t = (value: string) => blogText(props.locale, value);
+
 
 const authorName = computed(() => sanitizeText(props.name) || "FlexDrive");
-const authorRole = computed(() => sanitizeText(props.role) || "რედაქცია");
+const authorRole = computed(() => sanitizeText(props.role) || t("რედაქცია"));
 const initials = computed(() => {
   const letters = authorName.value
     .split(/\s+/)
@@ -21,7 +26,9 @@ const initials = computed(() => {
 
 const description = computed(
   () =>
-    `${authorName.value} აქვეყნებს პრაქტიკულ სტატიებს ავტომობილის მოვლის, ავტონაწილების შერჩევისა და ონლაინ შეძენის შესახებ.`,
+    props.locale === "en" ? authorName.value + " publishes practical articles on car maintenance, choosing auto parts, and buying online."
+      : props.locale === "ru" ? authorName.value + " публикует практические статьи об уходе за автомобилем, выборе запчастей и покупках онлайн."
+      : `${authorName.value} აქვეყნებს პრაქტიკულ სტატიებს ავტომობილის მოვლის, ავტონაწილების შერჩევისა და ონლაინ შეძენის შესახებ.`,
 );
 </script>
 

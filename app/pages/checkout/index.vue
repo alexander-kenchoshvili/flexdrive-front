@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { presentError, uiText } from "~/utils/uiLocale";
+import { commerceLocale, commerceLocalePath } from "~/utils/commerceLocale";
+import { checkoutCount, commerceText } from "~/utils/commerceCopy";
 import AppBreadcrumbs from "~/components/common/AppBreadcrumbs.vue";
 import BaseButton from "~/components/common/BaseButton.vue";
 import CheckoutFormSections from "~/components/commerce/CheckoutFormSections.vue";
@@ -35,9 +38,20 @@ type BreadcrumbItem = {
 
 definePageMeta({
   skipCmsLoader: true,
+  alias: ["/en/checkout", "/ru/checkout"],
   middleware: "checkout-access",
 });
 
+const route = useRoute();
+const locale = computed(() => commerceLocale(route.path));
+useHead(() => ({ htmlAttrs: { lang: locale.value ?? "ka" } }));
+const t = (value: string) => uiText(locale.value, commerceText(locale.value, value));
+const showError = (value?: string | null) => {
+  const amount = value?.match(/^განვადება და დაყავი ხელმისაწვდომია ([\d.,\s]+) ₾-დან, მიწოდების ჩათვლით\.$/)?.[1];
+  if (amount) return t("განვადება და დაყავი ხელმისაწვდომია {amount} ₾-დან, მიწოდების ჩათვლით.").replace("{amount}", amount);
+  return presentError(locale.value, value, value ? t(value) : "");
+};
+const localPath = (path: string) => commerceLocalePath(path, locale.value);
 const globalStore = useGlobalStore();
 const cartStore = useCartStore();
 const { checkoutOrder, startCartCardPayment, startCredoApplication } = useCommerceApi();
@@ -116,18 +130,18 @@ const {
 });
 
 const breadcrumbItems = computed<BreadcrumbItem[]>(() => [
-  { label: "მთავარი", to: "/" },
-  { label: "კალათა", to: "/cart" },
-  { label: "შეკვეთის გაფორმება" },
+  { label: t("მთავარი"), to: localPath("/") },
+  { label: t("კალათა"), to: localPath("/cart") },
+  { label: t("შეკვეთის გაფორმება") },
 ]);
 
-const lineItemLabel = computed(() => `${cartStore.lineItemCount} პროდუქტი`);
+const lineItemLabel = computed(() => checkoutCount(locale.value, cartStore.lineItemCount));
 const cartPriceConfirmationLabel = computed(() =>
   cartStore.priceChangeCount === 1
-    ? "განახლებული ფასის დადასტურება"
-    : "განახლებული ფასების დადასტურება",
+    ? t("განახლებული ფასის დადასტურება")
+    : t("განახლებული ფასების დადასტურება"),
 );
-const submitLabel = computed(() => "შეკვეთის დადასტურება");
+const submitLabel = computed(() => t("შეკვეთის დადასტურება"));
 const deliveryPrice = computed(
   () => deliveryQuote.value?.customer_delivery_price ?? null,
 );
@@ -396,13 +410,13 @@ const submitForm = validateSubmit(
 
     recordCheckoutProgress("submitted");
     if (isCredoMethod(submittedValues.payment_method) && deliveryQuoteReady.value && !credoAmount.value.eligible) {
-      formError.value = `განვადება და დაყავი ხელმისაწვდომია ${credoAmount.value.minimumLabel} ₾-დან, მიწოდების ჩათვლით.`;
+      formError.value = "განვადება და დაყავი ხელმისაწვდომია {amount} ₾-დან, მიწოდების ჩათვლით.".replace("{amount}", credoAmount.value.minimumLabel);
       return;
     }
     if (!deliveryQuoteReady.value) {
       if (deliveryQuoteError.value) recordCheckoutProgress("quote_error");
       formError.value =
-        deliveryQuoteError.value || "ჯერ გამოთვალეთ მიწოდების ფასი.";
+        deliveryQuoteError.value || t("ჯერ გამოთვალეთ მიწოდების ფასი.");
       return;
     }
 
@@ -447,7 +461,7 @@ const submitForm = validateSubmit(
         await syncProfileBackfill(submittedValues);
         storeReturnContext(payment.payment_token, {
           source: "cart",
-          returnTo: "/checkout",
+          returnTo: localPath("/checkout"),
         });
 
         if (payment.result === "paid" && payment.order_public_token) {
@@ -456,7 +470,7 @@ const submitForm = validateSubmit(
           clearFormDraft();
           clearKey();
           await navigateTo(
-            `/checkout/success/${payment.order_public_token}`,
+            localPath(`/checkout/success/${payment.order_public_token}`),
           );
           return;
         }
@@ -475,7 +489,7 @@ const submitForm = validateSubmit(
       clearKey();
       cartStore.clearAvailabilityAttention();
       await cartStore.refreshCart();
-      await navigateTo(`/checkout/success/${order.public_token}`);
+      await navigateTo(localPath(`/checkout/success/${order.public_token}`));
     } catch (submitError) {
       if (isCredoMethod(submittedValues.payment_method)) {
         const payload = extractApiErrorPayload(submitError) as { application?: import("~/types/commerce").CommerceCredoApplication } | null;
@@ -503,7 +517,7 @@ const submitForm = validateSubmit(
         if (failedPayment) {
           storeReturnContext(failedPayment.payment_token, {
             source: "cart",
-            returnTo: "/checkout",
+            returnTo: localPath("/checkout"),
           });
 
           if (failedPayment.redirect_url) {
@@ -526,7 +540,7 @@ const submitForm = validateSubmit(
 
         formError.value =
           paymentError?.detail ||
-          "ბარათით გადახდის დაწყება ვერ მოხერხდა. თანხა არ ჩამოჭრილა.";
+          t("ბარათით გადახდის დაწყება ვერ მოხერხდა. თანხა არ ჩამოჭრილა.");
         await scrollToSubmitFeedback();
         return;
       }
@@ -657,7 +671,7 @@ watch(
       !checkoutCompleted.value &&
       !submitPending.value
     ) {
-      void navigateTo("/cart");
+      void navigateTo(localPath("/cart"));
     }
   },
   { immediate: true },
@@ -695,9 +709,9 @@ onMounted(() => {
 });
 
 useNoindexPage({
-  title: "შეკვეთის გაფორმება",
+  title: t("შეკვეთის გაფორმება"),
   description:
-    "შეავსე საკონტაქტო და მიწოდების ინფორმაცია შეკვეთის დასასრულებლად.",
+    t("შეავსე საკონტაქტო და მიწოდების ინფორმაცია შეკვეთის დასასრულებლად."),
 });
 </script>
 
@@ -718,13 +732,12 @@ useNoindexPage({
             <h1
               class="title-under-xs text-[34px] font-extrabold upper leading-tight text-text-primary md:text-[44px]"
             >
-              შეკვეთის გაფორმება
+              {{ t("შეკვეთის გაფორმება") }}
             </h1>
             <p
               class="subtitle-under-xs mt-2 text-sm leading-6 text-text-secondary md:mt-3 md:text-base md:leading-7"
             >
-              შეავსე საკონტაქტო და მიწოდების ინფორმაცია, შემდეგ დაადასტურე
-              შეკვეთა.
+              {{ t("შეავსე საკონტაქტო და მიწოდების ინფორმაცია, შემდეგ დაადასტურე შეკვეთა.") }}
             </p>
           </div>
 
@@ -743,17 +756,17 @@ useNoindexPage({
           class="rounded-[24px] border border-error/30 bg-surface p-4 text-sm text-text-secondary shadow-[0_24px_60px_-38px_var(--shadow-color)] md:p-6"
         >
           <p class="text-base font-semibold text-text-primary">
-            checkout-ის ჩატვირთვა ვერ მოხერხდა.
+            {{ t("checkout-ის ჩატვირთვა ვერ მოხერხდა.") }}
           </p>
           <p class="mt-2">
-            {{ cartStore.error || "გთხოვ სცადო ხელახლა ან დაბრუნდე კალათაში." }}
+            {{ showError(cartStore.error) || t("გთხოვ სცადო ხელახლა ან დაბრუნდე კალათაში.") }}
           </p>
           <div class="mt-4 flex flex-col gap-3 sm:flex-row">
             <BaseButton type="button" variant="primary" @click="retryLoad">
-              თავიდან ცდა
+              {{ t("თავიდან ცდა") }}
             </BaseButton>
-            <BaseButton as="nuxt-link" to="/cart" variant="secondary">
-              კალათაში დაბრუნება
+            <BaseButton as="nuxt-link" :to="localPath('/cart')" variant="secondary">
+              {{ t("კალათაში დაბრუნება") }}
             </BaseButton>
           </div>
         </section>
@@ -772,13 +785,13 @@ useNoindexPage({
                 v-if="hasSoftError"
                 class="rounded-[20px] border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-text-secondary md:px-4 md:py-3"
               >
-                {{ cartStore.error }}
+                {{ showError(cartStore.error) }}
               </div>
 
               <p v-if="activeCredoApplicationPath" class="mb-4 rounded-xl border border-border-default bg-surface p-4 text-sm text-text-primary">
-                <button type="button" class="font-semibold underline underline-offset-4" @click="navigateTo(activeCredoApplicationPath)">კრედოს განაცხადის ნახვა</button>
+                <button type="button" class="font-semibold underline underline-offset-4" @click="navigateTo(activeCredoApplicationPath)">{{ t("კრედოს განაცხადის ნახვა") }}</button>
               </p>
-              <CheckoutFormSections
+              <CheckoutFormSections :locale="locale"
                 v-model:buyer-type="buyerType"
                 v-model:personal-number="personalNumber"
                 v-model:company-name="companyName"
@@ -828,17 +841,17 @@ useNoindexPage({
             </div>
 
             <div class="min-w-0 max-w-full xl:sticky xl:top-40">
-              <CheckoutSummaryCard
+              <CheckoutSummaryCard :locale="locale"
                 :items="cartStore.items"
                 :item-count="cartStore.itemCount"
                 :subtotal="cartStore.subtotal"
                 :delivery-price="deliveryPrice"
-                :delivery-label="deliveryServiceSlug === 'fast' ? 'სწრაფი მიტანა' : 'სტანდარტული მიტანა'"
+                :delivery-label="deliveryServiceSlug === 'fast' ? t('სწრაფი მიტანა') : t('სტანდარტული მიტანა')"
                 :delivery-pending="deliveryQuotePending"
-                :delivery-error="deliveryQuoteError"
+                :delivery-error="deliveryQuoteError ? showError(deliveryQuoteError) : deliveryQuoteError"
                 :total="checkoutTotal"
                 :show-vat="buyerType === 'legal_entity'"
-                :error-message="formError"
+                :error-message="formError ? showError(formError) : formError"
                 :price-change-message="cartStore.priceChangeMessage"
                 :confirmation-label="cartPriceConfirmationLabel"
                 :confirming="cartStore.mutating"
@@ -871,14 +884,14 @@ useNoindexPage({
                     : 'border border-error/30 bg-error/10 text-error'
                 "
               >
-                {{ cartStore.priceChangeMessage || formError }}
+                {{ cartStore.priceChangeMessage ? t(cartStore.priceChangeMessage) : showError(formError) }}
               </div>
 
               <div class="min-w-0 flex-1">
                 <p
                   class="checkout-mobile-total-label text-xs font-medium uppercase tracking-[0.12em] text-text-muted"
                 >
-                  სულ
+                  {{ t("სულ") }}
                 </p>
                 <p
                   class="checkout-mobile-total mt-1 text-[22px] font-extrabold leading-none text-accent-primary md:text-2xl"

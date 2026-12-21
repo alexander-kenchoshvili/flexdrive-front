@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import { inject, type Ref } from "vue";
+import type { HomeLocale } from "~/utils/homeCopy";
+import { uiLocaleKey, uiText } from "~/utils/uiLocale";
+
+const locale = inject<Ref<HomeLocale | undefined> | undefined>(uiLocaleKey, undefined);
+const t = (value: string) => uiText(locale?.value, value);
 import {
   Listbox,
   ListboxButton,
@@ -106,7 +112,7 @@ const displayLabel = computed(
   () =>
     props.displayValue ||
     (props.multiple
-      ? props.options.filter((option) => props.selectedValues.includes(option.value)).map((option) => option.label).join(", ") || props.placeholder
+      ? props.options.filter((option) => props.selectedValues.includes(option.value)).map((option) => option.label).join(", ") || t(props.placeholder)
       : "") ||
     selectedOption.value?.label ||
     modelValueLabel.value ||
@@ -232,8 +238,8 @@ const handleSearchKeydown = (event: KeyboardEvent) => {
             type="button"
             class="absolute right-8 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded border-0 bg-transparent p-0 text-text-muted transition-colors hover:text-accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-primary disabled:cursor-not-allowed disabled:opacity-50 max-[767px]:h-5 max-[767px]:w-5"
             :disabled="disabled"
-            :aria-label="clearLabel"
-            :title="clearLabel"
+            :aria-label="t(clearLabel)"
+            :title="t(clearLabel)"
             @click.stop="clearSelection"
           >
             <XMarkIcon class="h-3.5 w-3.5 max-[767px]:h-3 max-[767px]:w-3" aria-hidden="true" />
@@ -262,8 +268,8 @@ const handleSearchKeydown = (event: KeyboardEvent) => {
                   ref="searchInput"
                   v-model="searchQuery"
                   type="search"
-                  :placeholder="searchPlaceholder"
-                  :aria-label="searchPlaceholder"
+                  :placeholder="t(searchPlaceholder)"
+                  :aria-label="t(searchPlaceholder)"
                   autocomplete="off"
                   class="h-10 w-full rounded-md border border-border-default bg-surface-2 py-2 pl-9 pr-3 text-sm text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-accent-primary focus-visible:!outline-none"
                   @click.stop
@@ -276,7 +282,7 @@ const handleSearchKeydown = (event: KeyboardEvent) => {
               v-if="!filteredOptions.length"
               class="mx-1 select-none rounded-md px-3 py-2.5 text-sm text-text-muted"
             >
-              {{ searchQuery ? searchEmptyText : emptyText }}
+              {{ t(searchQuery ? searchEmptyText : emptyText) }}
             </li>
 
             <ListboxOption

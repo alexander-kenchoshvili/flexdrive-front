@@ -1,7 +1,9 @@
+import { catalogLocaleModules } from "./helpers/catalogLocale.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
+import * as homeCopy from "./helpers/homeCopy.mjs";
 
 const require = createRequire(import.meta.url);
 const vue = require("vue");
@@ -20,7 +22,7 @@ function component(path, mocks = {}) {
   });
   const exports = {};
   return new Function("require", "exports", "computed", outputText)(
-    (name) => mocks[name] ?? (name.endsWith(".vue") ? { default: stub } : require(name)), exports, vue.computed,
+    (name) => name === "~/utils/homeCopy" ? homeCopy : mocks[name] ?? catalogLocaleModules[name] ?? (name.endsWith(".vue") ? { default: stub } : require(name)), exports, vue.computed,
   ) ?? exports.default;
 }
 

@@ -1,3 +1,4 @@
+import type { HomeLocale, HomeTranslations } from "~/utils/homeCopy";
 export interface ImageAsset {
   desktop: string | null;
   mobile: string | null;
@@ -53,6 +54,7 @@ export interface VehicleModelCatalogContext {
   year?: number | null;
   part?: string;
   part_name?: string;
+  localized_part_names?: Partial<Record<HomeLocale, string>>;
   category?: string;
   url: string;
   make: { id: number; name: string; slug: string };
@@ -70,6 +72,7 @@ export interface VehicleMakePageData {
 }
 
 export interface ContentItemData {
+  home_translations?: HomeTranslations;
   id: number;
   title: string | null;
   description: string | null;
@@ -97,6 +100,9 @@ export interface ContentData {
 }
 
 export interface SmartComponentData {
+  home_translations?: HomeTranslations;
+  displayLocale?: HomeLocale;
+  vehicle?: VehicleMakePageData | null;
   vehicle_model?: VehicleModelCatalogContext | null;
   title?: string | null;
   subtitle?: string | null;
@@ -108,7 +114,16 @@ export interface SmartComponentData {
   [key: string]: unknown;
 }
 
+export interface HeroBannerTranslation {
+  title: string;
+  subtitle: string;
+  buttonText: string;
+}
+
+type HeroTranslations = Partial<Record<"ru" | "en", HeroBannerTranslation>>;
+
 export interface HeroSlideData {
+  translations?: HeroTranslations;
   id: number;
   title: string;
   subtitle: string;
@@ -118,6 +133,7 @@ export interface HeroSlideData {
 }
 
 export interface HeroSectionData extends SmartComponentData {
+  translations?: HeroTranslations;
   slides?: HeroSlideData[];
   title: string | null;
   subtitle: string | null;

@@ -1,15 +1,22 @@
 <script setup lang="ts">
+import { accountText } from "~/utils/accountCopy";
+import { accountLocale, accountLocalePath } from "~/utils/accountLocale";
 import { getAuthErrorMessage } from "~/utils/authErrors";
 import { toTypedSchema } from "@vee-validate/zod";
 import { useForm } from "vee-validate";
 import { CheckCircleIcon } from "@heroicons/vue/24/solid";
 
 definePageMeta({
+  alias: ["/en/reset-password/:token", "/ru/reset-password/:token"],
   skipCmsLoader: true,
 });
 
 const { executeRecaptcha } = useRecaptcha();
 const route = useRoute();
+const locale = computed(() => accountLocale(route.path));
+const localPath = (path: string) => accountLocalePath(path, locale.value);
+const t = (value: string) => accountText(locale.value, value);
+useHead(() => ({ htmlAttrs: { lang: locale.value ?? "ka" } }));
 const router = useRouter();
 const { passwordHint, resetPasswordSchema } = useAuthValidationSchemas();
 
@@ -20,8 +27,8 @@ const loading = ref(false);
 const isSuccessModalOpen = ref(false);
 
 useNoindexPage({
-  title: "პაროლის აღდგენა",
-  description: "პაროლის აღდგენის ტექნიკური გვერდი.",
+  title: t("პაროლის აღდგენა"),
+  description: t("პაროლის აღდგენის ტექნიკური გვერდი."),
 });
 
 const { defineField, errors, handleSubmit, setFieldError } = useForm({
@@ -38,7 +45,7 @@ const [confirmPassword, confirmPasswordAttrs] = defineField("confirmPassword");
 const closeSuccessModal = () => {
   isSuccessModalOpen.value = false;
   message.value = null;
-  void router.push("/login");
+  void router.push(localPath("/login"));
 };
 
 const resetPassword = handleSubmit(async (values) => {
@@ -58,7 +65,7 @@ const resetPassword = handleSubmit(async (values) => {
       },
     });
 
-    message.value = "პაროლი წარმატებით განახლდა. ახლა შეგიძლიათ შეხვიდეთ სისტემაში.";
+    message.value = t("პაროლი წარმატებით განახლდა. ახლა შეგიძლიათ შეხვიდეთ სისტემაში.");
     isSuccessModalOpen.value = true;
   } catch (error: any) {
     const passwordFieldError = error?.data?.password ? getAuthErrorMessage(error.data.password) : null;
@@ -84,19 +91,19 @@ const resetPassword = handleSubmit(async (values) => {
         <span
           class="inline-flex items-center rounded-full border border-border-default bg-surface px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-primary shadow-[0_14px_34px_-30px_var(--shadow-color)] sm:px-4 sm:py-2"
         >
-          უსაფრთხო პაროლი
+          {{ t("უსაფრთხო პაროლი") }}
         </span>
 
         <div>
           <h1
             class="title-under-xs upper max-w-xl text-[28px] font-extrabold leading-[1.15] text-text-primary sm:text-[36px] lg:text-[44px]"
           >
-            ახალი პაროლის დაყენება
+            {{ t("ახალი პაროლის დაყენება") }}
           </h1>
           <p
             class="subtitle-under-xs mt-3 max-w-xl text-sm leading-6 text-text-secondary sm:text-base sm:leading-7"
           >
-            შექმენი ახალი პაროლი და შემდეგ ჩვეულებრივ გააგრძელე ავტორიზაცია.
+            {{ t("შექმენი ახალი პაროლი და შემდეგ ჩვეულებრივ გააგრძელე ავტორიზაცია.") }}
           </p>
         </div>
 
@@ -112,14 +119,14 @@ const resetPassword = handleSubmit(async (values) => {
               </span>
               <div class="min-w-0">
                 <p class="text-sm font-bold leading-5 text-text-primary">
-                  გამოიყენე ძლიერი პაროლი
+                  {{ t("გამოიყენე ძლიერი პაროლი") }}
                 </p>
               </div>
             </div>
             <p
               class="mt-3 text-xs leading-5 text-text-secondary sm:text-sm sm:leading-6"
             >
-              პაროლი უნდა აკმაყოფილებდეს ქვემოთ მოცემულ მოთხოვნებს.
+              {{ t("პაროლი უნდა აკმაყოფილებდეს ქვემოთ მოცემულ მოთხოვნებს.") }}
             </p>
           </article>
 
@@ -134,14 +141,14 @@ const resetPassword = handleSubmit(async (values) => {
               </span>
               <div class="min-w-0">
                 <p class="text-sm font-bold leading-5 text-text-primary">
-                  შედი განახლებული პაროლით
+                  {{ t("შედი განახლებული პაროლით") }}
                 </p>
               </div>
             </div>
             <p
               class="mt-3 text-xs leading-5 text-text-secondary sm:text-sm sm:leading-6"
             >
-              წარმატების შემდეგ ავტორიზაციის გვერდზე გადახვალ.
+              {{ t("წარმატების შემდეგ ავტორიზაციის გვერდზე გადახვალ.") }}
             </p>
           </article>
         </div>
@@ -157,15 +164,15 @@ const resetPassword = handleSubmit(async (values) => {
             <p
               class="text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-primary"
             >
-              პაროლის აღდგენა
+              {{ t("პაროლის აღდგენა") }}
             </p>
             <h2
               class="title-under-xs upper mt-2 text-[26px] font-extrabold leading-tight text-text-primary sm:text-[30px]"
             >
-              ახალი პაროლი
+              {{ t("ახალი პაროლი") }}
             </h2>
             <p class="subtitle-under-xs mt-2 text-sm leading-6 text-text-secondary">
-              შეიყვანე და გაიმეორე ახალი პაროლი ანგარიშისთვის.
+              {{ t("შეიყვანე და გაიმეორე ახალი პაროლი ანგარიშისთვის.") }}
             </p>
           </div>
 
@@ -173,10 +180,10 @@ const resetPassword = handleSubmit(async (values) => {
             v-model="password"
             class="mb-3"
             v-bind="passwordAttrs"
-            label="ახალი პაროლი"
+            :label="t('ახალი პაროლი')"
             type="password"
             autocomplete="new-password"
-            :error="errors.password"
+            :error="errors.password ? t(errors.password) : undefined"
             :disabled="loading"
           />
 
@@ -184,19 +191,19 @@ const resetPassword = handleSubmit(async (values) => {
             class="mb-3 rounded-[16px] border border-border-default bg-surface-2 px-3 py-2.5 text-xs leading-5 text-text-secondary sm:mb-4 sm:px-4 sm:py-3 sm:text-sm sm:leading-6"
           >
             <span class="font-semibold text-text-primary">
-              პაროლის მოთხოვნა:
+              {{ t("პაროლის მოთხოვნა:") }}
             </span>
-            {{ passwordHint }}
+            {{ t(passwordHint ?? "") }}
           </div>
 
           <BaseInput
             v-model="confirmPassword"
             class="mb-3 sm:mb-4"
             v-bind="confirmPasswordAttrs"
-            label="გაიმეორეთ ახალი პაროლი"
+            :label="t('გაიმეორეთ ახალი პაროლი')"
             type="password"
             autocomplete="new-password"
-            :error="errors.confirmPassword"
+            :error="errors.confirmPassword ? t(errors.confirmPassword) : undefined"
             :disabled="loading"
           />
 
@@ -206,24 +213,24 @@ const resetPassword = handleSubmit(async (values) => {
             class="mt-2 rounded-[16px]"
             :disabled="loading"
           >
-            {{ loading ? "იცვლება..." : "ახალი პაროლის შენახვა" }}
+            {{ loading ? t("იცვლება...") : t("ახალი პაროლის შენახვა") }}
           </BaseButton>
 
           <p
             v-if="errorMessage"
             class="mt-4 rounded-[16px] border border-error/20 bg-error/5 px-4 py-3 text-sm font-medium text-error"
           >
-            {{ errorMessage }}
+            {{ t(errorMessage ?? "") }}
           </p>
 
           <div
             class="mt-5 flex items-center justify-center border-t border-border-default pt-4 text-sm text-text-secondary"
           >
             <NuxtLink
-              to="/login"
+              :to="localPath('/login')"
               class="font-semibold text-accent-primary transition-colors duration-200 hover:text-accent-hover"
             >
-              დაბრუნება ავტორიზაციაზე
+              {{ t("დაბრუნება ავტორიზაციაზე") }}
             </NuxtLink>
           </div>
         </form>
@@ -233,7 +240,7 @@ const resetPassword = handleSubmit(async (values) => {
 
   <BaseModal
     :show="isSuccessModalOpen"
-    title="პაროლი განახლდა"
+    :title="t('პაროლი განახლდა')"
     @close="closeSuccessModal"
   >
     <div class="flex flex-col items-center text-center">
@@ -247,7 +254,7 @@ const resetPassword = handleSubmit(async (values) => {
         v-if="message"
         class="mt-5 max-w-md text-sm leading-7 text-text-secondary md:text-base"
       >
-        {{ message }}
+        {{ t(message ?? "") }}
       </p>
     </div>
 
@@ -258,7 +265,7 @@ const resetPassword = handleSubmit(async (values) => {
         :full-width="true"
         @click="closeSuccessModal"
       >
-        ავტორიზაციაზე გადასვლა
+        {{ t("ავტორიზაციაზე გადასვლა") }}
       </BaseButton>
     </template>
   </BaseModal>

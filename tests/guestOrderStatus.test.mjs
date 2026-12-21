@@ -1,3 +1,4 @@
+import { catalogLocaleModules } from "./helpers/catalogLocale.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -27,7 +28,7 @@ const refundCode = ts.transpileModule(compileScript(parse(refundSource).descript
   id: "refund-summary-test", inlineTemplate: true,
 }).content, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const refundExports = {};
-new Function("require", "exports", refundCode)(require, refundExports);
+new Function("require", "exports", refundCode)((name) => catalogLocaleModules[name] ?? require(name), refundExports);
 const stub = vue.defineComponent({ render: () => null });
 const button = vue.defineComponent({
   props: ["loading", "disabled"],
@@ -87,7 +88,7 @@ function mount({ snapshot = stored(), lookup = async () => result("delivered"), 
       getPaymentMethodLabel: (method) => method, getPaymentStatusBadgeClasses: () => "", getPaymentStatusLabel: (status) => status,
     }) };
     if (name.includes("helpers")) return { sanitizeText: (value) => String(value || "") };
-    return require(name);
+    return catalogLocaleModules[name] ?? require(name);
   }, exports, ...Object.values(globals));
   const container = { children: [] };
   const app = renderer.createApp(exports.default);

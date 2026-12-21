@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { blogLocalePath, hasBlogTranslation } from "~/utils/blogLocale";
+import { homeInterface, type HomeLocale } from "~/utils/homeCopy";
 import { ClockIcon } from "@heroicons/vue/24/outline";
 import BasePicture from "~/components/common/BasePicture.vue";
 import { sanitizeText } from "~/composables/helpers";
@@ -8,23 +10,31 @@ import BlogAuthorInfo from "./BlogAuthorInfo.vue";
 import BlogCardMetaRow from "./BlogCardMetaRow.vue";
 
 const props = defineProps<{
+  locale?: HomeLocale;
   post: BlogListItem;
 }>();
+const copy = computed(() => homeInterface[props.locale ?? "ka"]);
 
-const postUrl = computed(() => getSingleViewUrl(props.post));
+const postUrl = computed(() => {
+  const path = getSingleViewUrl(props.post);
+  return hasBlogTranslation(translated.value) ? blogLocalePath(path, props.locale) : path;
+});
 
-const categoryLabel = computed(() => sanitizeText(props.post.blog_meta?.category));
+const translated = computed(() => props.locale ? props.post.home_translations?.[props.locale] : undefined);
+const title = computed(() => translated.value?.title ?? props.post.title);
+const categoryLabel = computed(() => sanitizeText(translated.value?.category ?? props.post.blog_meta?.category));
 
 const excerpt = computed(
   () =>
-    sanitizeText(props.post.blog_meta?.excerpt) ||
-    sanitizeText(props.post.description),
+    translated.value?.excerpt ?? (
+      sanitizeText(props.post.blog_meta?.excerpt) || sanitizeText(props.post.description)
+    ),
 );
 
 const readTimeLabel = computed(() => {
   const readTime = props.post.blog_meta?.read_time_minutes;
   if (typeof readTime !== "number" || readTime <= 0) return "";
-  return `${readTime} წთ`;
+  return `${readTime} ${copy.value.minutes}`;
 });
 
 const pictureData = computed(() => {
@@ -55,7 +65,7 @@ const pictureData = computed(() => {
       <BasePicture
         v-if="pictureData"
         :data="pictureData"
-        :alt="sanitizeText(post.title) || categoryLabel"
+        :alt="sanitizeText(title) || categoryLabel"
         preset="blog"
         class="relative z-[1] h-full w-full transition-transform duration-500 group-hover:scale-[1.04]"
       />
@@ -77,12 +87,12 @@ const pictureData = computed(() => {
     </div>
 
     <div class="flex flex-1 flex-col p-3 sm:p-4">
-      <BlogCardMetaRow :published-at="post.blog_meta?.published_at" />
+      <BlogCardMetaRow :locale="locale" :published-at="post.blog_meta?.published_at" />
 
       <h3
         class="blog-card-title upper mt-2 text-[15px] font-bold leading-[21px] text-text-primary transition-colors duration-200 group-hover:text-accent-primary sm:text-[16px] sm:leading-[22px]"
       >
-        {{ post.title }}
+        {{ title }}
       </h3>
 
       <p
@@ -94,8 +104,8 @@ const pictureData = computed(() => {
 
       <div class="mt-auto border-t border-border-default pt-3">
         <BlogAuthorInfo
-          :name="post.blog_meta?.author_name"
-          :role="post.blog_meta?.author_role"
+          :name="translated?.author_name ?? post.blog_meta?.author_name"
+          :role="translated?.author_role ?? post.blog_meta?.author_role ?? copy.editorialTeam"
         />
       </div>
     </div>

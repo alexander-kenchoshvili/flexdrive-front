@@ -1,18 +1,23 @@
 <script setup lang="ts">
+import { catalogLocalePath } from "~/utils/catalogLocale";
 import { ArrowRightIcon } from "@heroicons/vue/20/solid";
 import { sanitizeText } from "~/composables/helpers";
 import { heroDestination } from "~/utils/hero";
 import type { HeroSlideData } from "~/types/page";
 
-const props = defineProps<{ slide: HeroSlideData }>();
+import { heroInterfaceCopy, type HeroPreviewLocale } from "~/utils/russianHeroPreview";
+
+const props = defineProps<{ slide: HeroSlideData; locale?: HeroPreviewLocale }>();
+const translated = computed(() => props.locale ? props.slide.translations?.[props.locale] : undefined);
+const copy = computed(() => props.locale ? heroInterfaceCopy[props.locale] : undefined);
 </script>
 
 <template>
-  <div class="catalog-slide relative isolate h-full w-full overflow-hidden bg-surface-2">
+  <div :lang="locale" class="catalog-slide relative isolate h-full w-full overflow-hidden bg-surface-2">
     <div class="catalog-backdrop absolute inset-0 -z-20" aria-hidden="true" />
     <BasePicture
       :data="props.slide.image"
-      :alt="sanitizeText(props.slide.title)"
+      :alt="sanitizeText(translated?.title ?? props.slide.title)"
       preset="hero"
       fit="contain"
       position="center bottom"
@@ -24,22 +29,22 @@ const props = defineProps<{ slide: HeroSlideData }>();
     <div class="container-fluid relative z-0 flex h-full items-start md:items-center">
       <div class="catalog-copy w-full max-w-[360px] pb-5 pt-3 min-[400px]:pt-4 md:max-w-[44%] md:py-10 lg:max-w-[46%] lg:py-12">
         <p class="upper mb-2 hidden text-[12px] font-bold leading-4 tracking-wide text-accent-primary min-[400px]:block md:mb-3 md:text-[13px] md:leading-5">
-          ავტონაწილების კატალოგი
+          {{ copy?.catalogLabel ?? 'ავტონაწილების კატალოგი' }}
         </p>
         <h2 class="upper text-[23px] font-extrabold leading-[26px] text-text-primary min-[400px]:text-[26px] min-[400px]:leading-[29px] md:text-[24px] md:leading-[30px] lg:text-[32px] lg:leading-[40px] xl:text-[42px] xl:leading-[50px]">
-          {{ sanitizeText(props.slide.title) }}
+          {{ sanitizeText(translated?.title ?? props.slide.title) }}
         </h2>
-        <p v-if="props.slide.subtitle" class="mt-2 max-w-[340px] text-[14px] font-medium leading-5 text-text-secondary max-[359px]:hidden md:mt-3 md:text-[15px] md:leading-6 lg:max-w-[440px] lg:text-[17px] lg:leading-[26px]">
-          {{ sanitizeText(props.slide.subtitle) }}
+        <p v-if="translated?.subtitle ?? props.slide.subtitle" class="mt-2 max-w-[340px] text-[14px] font-medium leading-5 text-text-secondary max-[359px]:hidden md:mt-3 md:text-[15px] md:leading-6 lg:max-w-[440px] lg:text-[17px] lg:leading-[26px]">
+          {{ sanitizeText(translated?.subtitle ?? props.slide.subtitle) }}
         </p>
         <BaseButton
-          v-if="props.slide.buttonText"
+          v-if="translated?.buttonText ?? props.slide.buttonText"
           as="nuxt-link"
-          :to="heroDestination(props.slide.buttonUrl)"
+          :to="catalogLocalePath(heroDestination(props.slide.buttonUrl), heroDestination(props.slide.buttonUrl) === '/catalog' ? locale : undefined)"
           variant="primary"
           class="upper mt-3 min-h-11 rounded-[8px] px-5 py-2.5 text-[14px] leading-5 md:mt-6 md:py-3"
         >
-          {{ sanitizeText(props.slide.buttonText) }}
+          {{ sanitizeText(translated?.buttonText ?? props.slide.buttonText) }}
           <template #right><ArrowRightIcon class="h-4 w-4" aria-hidden="true" /></template>
         </BaseButton>
       </div>

@@ -1,11 +1,16 @@
 <script setup lang="ts">
+import { uiText } from "~/utils/uiLocale";
+import { catalogCopy, catalogCountLabel } from "~/utils/catalogCopy";
+import type { HomeLocale } from "~/utils/homeCopy";
 import { AdjustmentsHorizontalIcon, XMarkIcon } from "@heroicons/vue/24/outline";
 
 type ActiveFilterKey = "part" | "vehicle" | "category" | `category:${string}` | "brand" | "placement" | "side" | "price" | "in_stock" | "on_sale";
 type ActiveFilter = { key: ActiveFilterKey; label: string; value?: string };
 
+const copy = computed(() => catalogCopy[props.locale ?? "ka"]);
 const props = withDefaults(
   defineProps<{
+    locale?: HomeLocale;
     resultCount?: number;
     vehicleLabel?: string;
     searchQuery?: string;
@@ -25,6 +30,8 @@ const props = withDefaults(
   },
 );
 
+const t = (value: string) => uiText(props.locale, value);
+
 const emit = defineEmits<{
   (e: "open-filters"): void;
   (e: "remove-vehicle"): void;
@@ -42,7 +49,7 @@ const emit = defineEmits<{
       type="button"
       class="mb-3 hidden min-[769px]:flex min-h-11 w-full min-w-0 items-center justify-center gap-2 rounded-xl border border-border-default bg-accent-soft px-3 py-2 text-center text-xs font-semibold leading-relaxed text-accent-primary transition-colors duration-200 hover:border-accent-primary hover:bg-surface-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-primary disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
       :disabled="disabled"
-      :aria-label="`${vehicleLabel} — მანქანის ფილტრის მოხსნა`"
+      :aria-label="`${t('მანქანის ფილტრის მოხსნა')} — ${vehicleLabel}`"
       @click="emit('remove-vehicle')"
     >
       <span class="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{{ vehicleLabel }}</span>
@@ -64,9 +71,9 @@ const emit = defineEmits<{
         @click="emit('open-filters')"
       >
         <AdjustmentsHorizontalIcon class="h-5 w-5" aria-hidden="true" />
-        <span>ფილტრი და დალაგება</span>
+        <span>{{ copy.filterSort }}</span>
         <span v-if="activeFilterCount" class="ml-auto inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft px-1.5 text-xs text-accent-primary min-[769px]:hidden">
-          <span class="sr-only">აქტიური ფილტრების რაოდენობა: </span>{{ activeFilterCount }}
+          <span class="sr-only">{{ t("აქტიური ფილტრების რაოდენობა:") }} </span>{{ activeFilterCount }}
         </span>
         <span
           v-if="hasActiveFilters"
@@ -76,18 +83,18 @@ const emit = defineEmits<{
       </button>
 
       <p class="hidden xs:block text-sm text-text-secondary">
-        ნაპოვნია
+        {{ copy.found }}
         <span class="font-semibold text-text-primary">{{
           props.resultCount
         }}</span>
-        პროდუქტი
+        {{ catalogCountLabel(locale, resultCount, "product") }}
       </p>
     </div>
-    <div v-if="searchQuery || activeFilters.length" class="mt-2 flex min-w-0 flex-wrap gap-2 min-[769px]:hidden" aria-label="არჩეული ძიება და ფილტრები">
+    <div v-if="searchQuery || activeFilters.length" class="mt-2 flex min-w-0 flex-wrap gap-2 min-[769px]:hidden" :aria-label="t('არჩეული ძიება და ფილტრები')">
       <button
         v-if="searchQuery" type="button"
         class="inline-flex min-h-9 min-w-0 max-w-full items-center gap-2 rounded-full border border-border-default bg-accent-soft px-3 py-1 text-left text-xs font-semibold text-accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-primary disabled:opacity-60"
-        :disabled="disabled" :aria-label="`${searchQuery} — საძიებო სიტყვის მოხსნა`"
+        :disabled="disabled" :aria-label="`${t('საძიებო სიტყვის მოხსნა')} — ${searchQuery}`"
         @click="emit('remove-search')"
       >
         <span class="min-w-0 [overflow-wrap:anywhere]">{{ searchQuery }}</span>
@@ -96,7 +103,7 @@ const emit = defineEmits<{
       <button
         v-for="filter in activeFilters" :key="filter.key" type="button"
         class="inline-flex min-h-9 min-w-0 max-w-full items-center gap-2 rounded-full border border-border-default bg-accent-soft px-3 py-1 text-left text-xs font-semibold text-accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-primary disabled:opacity-60"
-        :disabled="disabled" :aria-label="`${filter.value ? `${filter.label}: ${filter.value}` : filter.label} — მოხსნა`"
+        :disabled="disabled" :aria-label="`${t('ფილტრის მოხსნა')} — ${filter.value ? `${filter.label}: ${filter.value}` : filter.label}`"
         @click="emit('remove-filter', filter.key)"
       >
         <span class="min-w-0 [overflow-wrap:anywhere]">{{ filter.value || filter.label }}</span>

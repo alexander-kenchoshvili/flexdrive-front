@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { presentError, uiText } from "~/utils/uiLocale";
+import { commerceLocalePath } from "~/utils/commerceLocale";
+import { catalogCopy } from "~/utils/catalogCopy";
+import { catalogLocale, catalogLocalePath } from "~/utils/catalogLocale";
 import {
   MagnifyingGlassPlusIcon,
   MinusIcon,
@@ -49,11 +53,17 @@ type BreadcrumbItem = {
 };
 
 definePageMeta({
+  alias: ["/en/catalog/:slug", "/ru/catalog/:slug"],
   skipCmsLoader: true,
   key: (route) => route.fullPath,
 });
 
 const route = useRoute();
+const locale = computed(() => catalogLocale(route.path));
+const tUi = (value: string) => uiText(locale.value, value);
+const localizedPath = (path: string) => catalogLocalePath(path, locale.value);
+const copy = computed(() => catalogCopy[locale.value ?? "ka"]);
+const previewAvailability = useState<{ path: string; locales: string[] } | null>("catalog-preview-availability", () => null);
 const config = useRuntimeConfig();
 const globalStore = useGlobalStore();
 const siteSettingsStore = useSiteSettings();
@@ -147,7 +157,7 @@ const loadProduct = async () => {
 
   let request;
   try {
-    request = await getCatalogProduct(slug.value, vinContext.value);
+    request = await getCatalogProduct(slug.value, vinContext.value, locale.value);
   } catch (error) {
     loadError.value = error;
     pending.value = false;
@@ -182,11 +192,15 @@ if (!product.value && !loadError.value) {
   throw createError(publicPageError(null, "პროდუქტის ჩატვირთვა დროებით ვერ მოხერხდა"));
 }
 
+if (product.value) {
+  previewAvailability.value = { path: route.path, locales: product.value.available_locales ?? [] };
+}
+
 const productTitle = computed(
-  () => sanitizeText(product.value?.name) || "პროდუქტი",
+  () => sanitizeText(product.value?.name) || copy.value.product,
 );
 const productCategory = computed(
-  () => sanitizeText(product.value?.category?.name) || "კატალოგი",
+  () => sanitizeText(product.value?.category?.name) || copy.value.catalog,
 );
 const productLead = computed(() =>
   sanitizeText(product.value?.short_description),
@@ -200,7 +214,9 @@ const hasProductFitments = computed(() =>
 const visibleProductSpecs = computed(() => {
   const specs = product.value?.specs ?? [];
   return hasProductFitments.value
-    ? specs.filter((spec) => !["მანქანა", "თაობა"].includes(sanitizeText(spec.key).toLowerCase()))
+    ? specs.filter((spec) => spec.code
+      ? spec.code !== "vehicle" && spec.code !== "generation"
+      : !["მანქანა", "თაობა"].includes(sanitizeText(spec.key).toLowerCase()))
     : specs;
 });
 const productSku = computed(() =>
@@ -269,8 +285,8 @@ const isAtSelectableStockLimit = computed(
     selectedQuantity.value >= maxSelectableQuantity.value,
 );
 const productPurchaseLabel = computed(() => {
-  if (!priceAvailable.value) return "ფასი დასაზუსტებელია";
-  if (!product.value?.in_stock) return "მარაგში არ არის";
+  if (!priceAvailable.value) return copy.value.askPrice;
+  if (!product.value?.in_stock) return copy.value.unavailable;
   return "";
 });
 const discountPercent = computed(() => {
@@ -309,7 +325,12 @@ const galleryImages = computed<CatalogProductImage[]>(() => {
   );
 
   if (realImages.length) {
-    return realImages;
+    return realImages.map((image, index) => ({
+      ...image,
+      alt_text: locale.value && /[ა-ჰ]/u.test(image.alt_text ?? "")
+        ? `${productTitle.value} — ${tUi("სურათი")} ${index + 1}`
+        : image.alt_text,
+    }));
   }
 
   return galleryPlaceholderImages.map((image, index) => ({
@@ -563,17 +584,17 @@ if (import.meta.client) {
 
 const breadcrumbItems = computed<BreadcrumbItem[]>(() => {
   const items: BreadcrumbItem[] = [
-    { label: "მთავარი", to: "/" },
-    { label: "კატალოგი", to: "/catalog" },
+    { label: copy.value.home, to: locale.value ? `/${locale.value}` : "/" },
+    { label: copy.value.catalog, to: localizedPath("/catalog") },
   ];
 
   for (const ancestor of product.value?.category?.ancestors || []) {
-    items.push({ label: ancestor.name, to: buildCatalogCategoryPath(ancestor.slug) });
+    items.push({ label: ancestor.name, to: localizedPath(buildCatalogCategoryPath(ancestor.slug)) });
   }
   if (product.value?.category?.id) {
     items.push({
       label: productCategory.value,
-      to: buildCatalogCategoryPath(product.value.category.slug),
+      to: localizedPath(buildCatalogCategoryPath(product.value.category.slug)),
     });
   }
 
@@ -626,7 +647,7 @@ const productCanonicalUrl = computed(() =>
 );
 const productSeoImage = useSocialImage(primarySeoImage, productSeoTitle);
 const { robots: productRobots } = useIndexingPolicy({
-  pageNoindex: computed(() => Boolean(product.value?.seo?.noindex)),
+  pageNoindex: computed(() => Boolean(locale.value || product.value?.seo?.noindex)),
 });
 const siteName = computed(
   () => settings.value?.site_name || String(config.public.siteName || "FlexDrive"),
@@ -660,6 +681,7 @@ const productSchema = computed(() => {
 });
 
 useHead(() => ({
+  htmlAttrs: { lang: locale.value ?? "ka" },
   link: [{ rel: "canonical", href: productCanonicalUrl.value }],
   script: [
     ...(breadcrumbSchema.value
@@ -727,13 +749,13 @@ const handleAddToCart = async () => {
 
   if (remainingAddableQuantity.value <= 0) {
     cartFeedback.value =
-      "ამ პროდუქტის მაქსიმალური რაოდენობა უკვე გაქვს კალათაში.";
+      copy.value.maxInCart;
     cartFeedbackTone.value = "error";
     return;
   }
 
   if (selectedQuantity.value > remainingAddableQuantity.value) {
-    cartFeedback.value = `კალათაში დამატებით შეგიძლია მაქსიმუმ ${remainingAddableQuantity.value} ცალი.`;
+    cartFeedback.value = tUi("კალათაში დამატებით შეგიძლია მაქსიმუმ {count} ცალი.").replace("{count}", String(remainingAddableQuantity.value));
     cartFeedbackTone.value = "error";
     return;
   }
@@ -747,12 +769,12 @@ const handleAddToCart = async () => {
     if (productAnalyticsItem.value) {
       trackAddToCart(productAnalyticsItem.value, selectedQuantity.value);
     }
-    cartFeedback.value = `${selectedQuantity.value} ცალი წარმატებით დაემატა კალათაში.`;
+    cartFeedback.value = tUi("{count} ცალი წარმატებით დაემატა კალათაში.").replace("{count}", String(selectedQuantity.value));
     cartFeedbackTone.value = "success";
   } catch {
     await Promise.allSettled([cartStore.refreshCart(), loadProduct()]);
     cartFeedback.value =
-      cartStore.error || "პროდუქტის კალათაში დამატება ვერ მოხერხდა.";
+      cartStore.error ? presentError(locale.value, cartStore.error) : copy.value.addError;
     cartFeedbackTone.value = "error";
   } finally {
     addToCartPending.value = false;
@@ -771,13 +793,11 @@ const handleBuyNow = async () => {
       returnToProduct: route.fullPath,
     });
     await navigateTo(
-      `/buy-now/checkout?return_to=${encodeURIComponent(route.fullPath)}`,
+      { path: commerceLocalePath("/buy-now/checkout", locale.value), query: { return_to: route.fullPath } },
     );
   } catch (error) {
-    buyNowFeedback.value = normalizeApiErrorMessage(
-      error,
-      "სწრაფი ყიდვის დაწყება ვერ მოხერხდა. გთხოვ, სცადო ხელახლა.",
-    );
+    const message = normalizeApiErrorMessage(error, "");
+    buyNowFeedback.value = message ? presentError(locale.value, message) : copy.value.quickBuyError;
     buyNowFeedbackTone.value = "error";
   } finally {
     buyNowPending.value = false;
@@ -795,15 +815,15 @@ const handleBuyNow = async () => {
         class="rounded-[24px] border border-error/30 bg-surface p-6 text-sm text-text-secondary shadow-[0_24px_60px_-38px_var(--shadow-color)]"
       >
         <p class="text-base font-semibold text-text-primary">
-          პროდუქტის ჩატვირთვა ვერ მოხერხდა.
+          {{ copy.productError }}
         </p>
-        <p class="mt-2">სცადე თავიდან ან დაბრუნდი კატალოგში.</p>
+        <p class="mt-2">{{ copy.productErrorHint }}</p>
         <div class="mt-4 flex flex-col gap-3 sm:flex-row">
           <BaseButton type="button" variant="primary" @click="retryLoad">
-            თავიდან ცდა
+            {{ copy.retryLoading }}
           </BaseButton>
-          <BaseButton as="nuxt-link" to="/catalog" variant="secondary">
-            კატალოგში დაბრუნება
+          <BaseButton as="nuxt-link" :to="localizedPath('/catalog')" variant="secondary">
+            {{ copy.backCatalog }}
           </BaseButton>
         </div>
       </div>
@@ -828,7 +848,7 @@ const handleBuyNow = async () => {
                   ref="galleryMainTriggerRef"
                   type="button"
                   class="product-gallery-main-trigger group relative block h-full w-full cursor-zoom-in overflow-hidden text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-inset"
-                  aria-label="სურათის დიდად ნახვა"
+                  :aria-label="copy.zoomImage"
                   @click="openLightbox()"
                   @pointerenter="handleProductZoomEnter"
                   @pointermove="handleProductZoomMove"
@@ -865,7 +885,7 @@ const handleBuyNow = async () => {
                       class="h-4 w-4"
                       aria-hidden="true"
                     />
-                    <span class="hidden sm:inline">გადიდება</span>
+                    <span class="hidden sm:inline">{{ copy.zoom }}</span>
                   </span>
                 </button>
 
@@ -990,10 +1010,10 @@ const handleBuyNow = async () => {
                 >
                   {{
                     !priceAvailable
-                      ? "ფასი დასაზუსტებელია"
+                      ? copy.askPrice
                       : product.in_stock
-                        ? "მარაგშია"
-                        : "მარაგში არ არის"
+                        ? copy.inStock
+                        : copy.unavailable
                   }}
                 </span>
 
@@ -1007,7 +1027,7 @@ const handleBuyNow = async () => {
                 <WishlistToggleButton
                   :product-id="product.id"
                   :analytics-item="productAnalyticsItem"
-                  label="სასურველებში შენახვა"
+                  :label="copy.save"
                 />
               </div>
 
@@ -1036,10 +1056,10 @@ const handleBuyNow = async () => {
                   </span>
                 </div>
 
-                <FinancingNotice v-if="priceAvailable" />
+                <FinancingNotice :locale="locale" v-if="priceAvailable" />
 
                 <p v-if="priceAvailable" class="mt-3 text-sm text-text-secondary">
-                  დამატებითი კითხვების შემთხვევაში დაგვიკავშირდით
+                  {{ copy.contactUs }}
                 </p>
                 <p v-else class="mt-3 text-sm text-warning">
                   ფასი მომწოდებელთან დასაზუსტებელია. პროდუქტი ჩანს კატალოგში,
@@ -1060,7 +1080,7 @@ const handleBuyNow = async () => {
 
                   <div class="min-w-0 flex-1">
                     <p class="text-sm font-bold text-text-primary">
-                      შემდეგი ნაბიჯი მზად არის
+                      {{ copy.nextStep }}
                     </p>
                     <p class="mt-1 text-sm leading-6 text-text-secondary">
                       კალათაშია {{ cartStore.itemCount }} ცალი • ჯამი
@@ -1075,7 +1095,7 @@ const handleBuyNow = async () => {
                         class="px-5 py-3 text-sm upper"
                         full-width
                       >
-                        ყიდვის გაგრძელება
+                        {{ copy.continueCheckout }}
                       </BaseButton>
                     </div>
                   </div>
@@ -1086,7 +1106,7 @@ const handleBuyNow = async () => {
                 <p
                   class="text-xs font-semibold uppercase tracking-[0.12em] text-text-muted"
                 >
-                  რაოდენობა
+                  {{ copy.quantity }}
                 </p>
 
                 <div
@@ -1094,7 +1114,7 @@ const handleBuyNow = async () => {
                 >
                   <button
                     type="button"
-                    aria-label="რაოდენობის შემცირება"
+                    :aria-label="copy.decrease"
                     :disabled="!canDecreaseQuantity"
                     class="inline-flex h-11 w-11 items-center justify-center rounded-full text-text-primary transition-colors duration-200 hover:bg-surface hover:text-accent-primary disabled:cursor-not-allowed disabled:opacity-40"
                     @click="decrementQuantity"
@@ -1110,7 +1130,7 @@ const handleBuyNow = async () => {
 
                   <button
                     type="button"
-                    aria-label="რაოდენობის გაზრდა"
+                    :aria-label="copy.increase"
                     :disabled="!canIncreaseQuantity"
                     class="inline-flex h-11 w-11 items-center justify-center rounded-full text-text-primary transition-colors duration-200 hover:bg-surface hover:text-accent-primary disabled:cursor-not-allowed disabled:opacity-40"
                     @click="incrementQuantity"
@@ -1131,7 +1151,7 @@ const handleBuyNow = async () => {
                   v-else-if="priceAvailable && remainingAddableQuantity < 1"
                   class="text-sm text-warning"
                 >
-                  ამ პროდუქტის მთელი ხელმისაწვდომი რაოდენობა უკვე გაქვს კალათაში.
+                  {{ copy.allInCart }}
                 </p>
 
                 <p
@@ -1143,10 +1163,10 @@ const handleBuyNow = async () => {
                 </p>
 
                 <p v-if="!priceAvailable" class="text-sm text-warning">
-                  ფასი დასაზუსტებელია, ამიტომ ყიდვა დროებით გამორთულია.
+                  {{ copy.priceUnconfirmed }}
                 </p>
                 <p v-else-if="!product.in_stock" class="text-sm text-warning">
-                  პროდუქტი ამჟამად მარაგში არ არის.
+                  {{ copy.outOfStockNow }}
                 </p>
               </div>
 
@@ -1160,7 +1180,7 @@ const handleBuyNow = async () => {
                   full-width
                   @click="handleBuyNow"
                 >
-                  {{ productPurchaseLabel || "ახლავე ყიდვა" }}
+                  {{ productPurchaseLabel || copy.buyNow }}
                 </BaseButton>
 
                 <BaseButton
@@ -1173,7 +1193,7 @@ const handleBuyNow = async () => {
                   full-width
                   @click="handleAddToCart"
                 >
-                  კალათაში დამატება
+                  {{ copy.addToCart }}
                 </BaseButton>
               </div>
 
@@ -1214,7 +1234,7 @@ const handleBuyNow = async () => {
 
                   <div class="min-w-0 flex-1">
                     <p class="text-sm font-bold text-text-primary">
-                      შემდეგი ნაბიჯი მზად არის
+                      {{ copy.nextStep }}
                     </p>
                     <p class="mt-1 text-sm leading-6 text-text-secondary">
                       კალათაშია {{ cartStore.itemCount }} ცალი • ჯამი
@@ -1229,7 +1249,7 @@ const handleBuyNow = async () => {
                         class="px-5 py-3 text-sm upper"
                         full-width
                       >
-                        ყიდვის გაგრძელება
+                        {{ copy.continueCheckout }}
                       </BaseButton>
                     </div>
                   </div>
@@ -1253,7 +1273,7 @@ const handleBuyNow = async () => {
                   ]"
                   @click="activeTab = 'specs'"
                 >
-                  მახასიათებლები
+                  {{ copy.specifications }}
                 </button>
 
                 <button
@@ -1266,7 +1286,7 @@ const handleBuyNow = async () => {
                   ]"
                   @click="activeTab = 'description'"
                 >
-                  აღწერა
+                  {{ copy.description }}
                 </button>
               </div>
 
@@ -1279,7 +1299,7 @@ const handleBuyNow = async () => {
                 </p>
 
                 <p v-else class="text-sm leading-7 text-text-secondary">
-                  აღწერა მალე დაემატება.
+                  {{ copy.noDescription }}
                 </p>
               </div>
 
@@ -1303,12 +1323,13 @@ const handleBuyNow = async () => {
                 </div>
 
                 <ProductFitments
+              :locale="locale"
                   :fitments="product.fitments"
                   :universal="product.is_universal_fitment"
                 />
 
                 <p v-if="!visibleProductSpecs.length && !hasProductFitments" class="text-sm leading-7 text-text-secondary">
-                  მახასიათებლები მალე დაემატება.
+                  {{ copy.noSpecifications }}
                 </p>
               </div>
             </div>
@@ -1320,9 +1341,9 @@ const handleBuyNow = async () => {
                 to="/delivery"
                 class="rounded-[18px] border border-border-default bg-surface-2 px-4 py-4 transition-colors duration-200 hover:border-accent-primary hover:bg-surface"
               >
-                <p class="text-sm font-bold text-text-primary">მიწოდება</p>
+                <p class="text-sm font-bold text-text-primary">{{ copy.delivery }}</p>
                 <p class="mt-1 text-xs leading-6 text-text-secondary">
-                  წესები და ვადები
+                  {{ copy.deliveryTerms }}
                 </p>
               </NuxtLink>
 
@@ -1330,9 +1351,9 @@ const handleBuyNow = async () => {
                 to="/returns"
                 class="rounded-[18px] border border-border-default bg-surface-2 px-4 py-4 transition-colors duration-200 hover:border-accent-primary hover:bg-surface"
               >
-                <p class="text-sm font-bold text-text-primary">დაბრუნება</p>
+                <p class="text-sm font-bold text-text-primary">{{ copy.returns }}</p>
                 <p class="mt-1 text-xs leading-6 text-text-secondary">
-                  პირობები და პროცესი
+                  {{ copy.returnTerms }}
                 </p>
               </NuxtLink>
             </div>
@@ -1347,10 +1368,10 @@ const handleBuyNow = async () => {
             <h2
               class="title-under-xs upper text-[28px] font-extrabold text-text-primary md:text-[32px]"
             >
-              მსგავსი პროდუქტები
+              {{ copy.related }}
             </h2>
             <p class="subtitle-under-xs text-sm text-text-secondary">
-              მარაგში არსებული სხვა ვარიანტები.
+              {{ copy.relatedHint }}
             </p>
           </div>
 
@@ -1371,7 +1392,7 @@ const handleBuyNow = async () => {
               :key="relatedProduct.id"
               class="h-auto"
             >
-              <ProductCard :product="relatedProduct" :vin-context="vinContext" />
+              <ProductCard :locale="locale" :localized-link="Boolean(locale)" :product="relatedProduct" :vin-context="vinContext" />
             </SwiperSlide>
           </Swiper>
         </section>
@@ -1431,7 +1452,7 @@ const handleBuyNow = async () => {
             :disabled="!hasStockForBuyNow"
             @click="handleBuyNow"
           >
-            {{ productPurchaseLabel || "ახლავე ყიდვა" }}
+            {{ productPurchaseLabel || copy.buyNow }}
           </BaseButton>
 
           <BaseButton
@@ -1447,7 +1468,7 @@ const handleBuyNow = async () => {
               class="product-mobile-cart-icon hidden h-5 w-5"
               aria-hidden="true"
             />
-            <span class="product-mobile-cart-label">კალათაში დამატება</span>
+            <span class="product-mobile-cart-label">{{ copy.addToCart }}</span>
           </BaseButton>
         </div>
 

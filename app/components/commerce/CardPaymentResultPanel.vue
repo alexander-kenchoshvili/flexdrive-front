@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import type { HomeLocale } from "~/utils/homeCopy";
+import { paymentText } from "~/utils/paymentCopy";
+import { catalogLocalePath } from "~/utils/catalogLocale";
+import { supportLocalePath } from "~/utils/supportLocale";
 import {
   ArrowPathIcon,
   ArrowTopRightOnSquareIcon,
@@ -28,6 +32,7 @@ type VisualState =
 
 const props = withDefaults(
   defineProps<{
+    locale?: HomeLocale;
     payment?: CommerceCardPayment | null;
     hint: ResultHint;
     initialLoading?: boolean;
@@ -53,6 +58,8 @@ defineEmits<{
   continuePayment: [];
   recover: [];
 }>();
+
+const t = (value: string) => paymentText(props.locale, value);
 
 const visualState = computed<VisualState>(() => {
   if (props.initialLoading && !props.payment) return "loading";
@@ -81,87 +88,87 @@ const visualState = computed<VisualState>(() => {
 const stateContent = computed(() => {
   const waitingDescription =
     props.hint === "fail"
-      ? "ბანკის გვერდიდან დაბრუნდი, თუმცა საბოლოო პასუხი ჯერ არ მიგვიღია. სტატუსს უსაფრთხოდ ვამოწმებთ."
-      : "ბანკის პასუხს ველოდებით. გვერდი ავტომატურად განახლდება და შეკვეთა მხოლოდ დადასტურებული გადახდის შემდეგ შეიქმნება.";
+      ? t("ბანკის გვერდიდან დაბრუნდი, თუმცა საბოლოო პასუხი ჯერ არ მიგვიღია. სტატუსს უსაფრთხოდ ვამოწმებთ.")
+      : t("ბანკის პასუხს ველოდებით. გვერდი ავტომატურად განახლდება და შეკვეთა მხოლოდ დადასტურებული გადახდის შემდეგ შეიქმნება.");
 
   const content = {
     loading: {
-      eyebrow: "გადახდის შემოწმება",
-      title: "სტატუსს ვამოწმებთ",
+      eyebrow: t("გადახდის შემოწმება"),
+      title: t("სტატუსს ვამოწმებთ"),
       description:
-        "FlexDrive ბანკისგან მიღებულ საბოლოო პასუხს ამოწმებს. გვერდის დახურვა საჭირო არ არის.",
+        t("FlexDrive ბანკისგან მიღებულ საბოლოო პასუხს ამოწმებს. გვერდის დახურვა საჭირო არ არის."),
       icon: ClockIcon,
       tone: "waiting",
     },
     waiting: {
-      eyebrow: "ბანკის პასუხი მოლოდინშია",
-      title: "გადახდა ჯერ დასადასტურებელია",
+      eyebrow: t("ბანკის პასუხი მოლოდინშია"),
+      title: t("გადახდა ჯერ დასადასტურებელია"),
       description: waitingDescription,
       icon: ClockIcon,
       tone: "waiting",
     },
     paid: {
-      eyebrow: "გადახდა დადასტურებულია",
-      title: "გადახდა წარმატებულია",
+      eyebrow: t("გადახდა დადასტურებულია"),
+      title: t("გადახდა წარმატებულია"),
       description: props.payment?.order_number
-        ? `თანხა მიღებულია და შეკვეთა FlexDrive-ში შეიქმნა. შეკვეთის ნომერია ${props.payment.order_number}. ამ ნომრით შეგიძლია მოგვიანებით გადაამოწმო სტატუსი.`
-        : "თანხა მიღებულია და შეკვეთა FlexDrive-ში შეიქმნა. შეკვეთის ნომრით შეგიძლია მოგვიანებით გადაამოწმო სტატუსი.",
+        ? t("თანხა მიღებულია და შეკვეთა FlexDrive-ში შეიქმნა. შეკვეთის ნომერია {number}. ამ ნომრით შეგიძლია მოგვიანებით გადაამოწმო სტატუსი.").replace("{number}", props.payment.order_number)
+        : t("თანხა მიღებულია და შეკვეთა FlexDrive-ში შეიქმნა. შეკვეთის ნომრით შეგიძლია მოგვიანებით გადაამოწმო სტატუსი."),
       icon: CheckCircleIcon,
       tone: "success",
     },
     paid_review: {
-      eyebrow: "გადახდა მიღებულია",
-      title: "შეკვეთას დამატებით ვამოწმებთ",
+      eyebrow: t("გადახდა მიღებულია"),
+      title: t("შეკვეთას დამატებით ვამოწმებთ"),
       description:
-        "თანხა დადასტურდა, თუმცა შეკვეთის უსაფრთხოდ შექმნას დამატებითი შემოწმება სჭირდება. ახალი გადახდა აღარ დაიწყო — საჭიროების შემთხვევაში თანხის დაბრუნება იმავე ბარათზე დაიწყება.",
+        t("თანხა დადასტურდა, თუმცა შეკვეთის უსაფრთხოდ შექმნას დამატებითი შემოწმება სჭირდება. ახალი გადახდა აღარ დაიწყო — საჭიროების შემთხვევაში თანხის დაბრუნება იმავე ბარათზე დაიწყება."),
       icon: ExclamationTriangleIcon,
       tone: "warning",
     },
     failed: {
-      eyebrow: "გადახდა ვერ შესრულდა",
-      title: "თანხა არ ჩამოჭრილა",
+      eyebrow: t("გადახდა ვერ შესრულდა"),
+      title: t("თანხა არ ჩამოჭრილა"),
       description:
-        "გადახდა ბანკმა ვერ დაადასტურა. შეგიძლია დაბრუნდე შეკვეთაზე და თავიდან სცადო ბარათით გადახდა.",
+        t("გადახდა ბანკმა ვერ დაადასტურა. შეგიძლია დაბრუნდე შეკვეთაზე და თავიდან სცადო ბარათით გადახდა."),
       icon: XCircleIcon,
       tone: "error",
     },
     cancelled: {
-      eyebrow: "გადახდა შეწყდა",
-      title: "ოპერაცია გაუქმებულია",
+      eyebrow: t("გადახდა შეწყდა"),
+      title: t("ოპერაცია გაუქმებულია"),
       description:
-        "გადახდა არ დასრულებულა და თანხა არ ჩამოჭრილა. შეკვეთის მონაცემები შეგიძლია კვლავ გამოიყენო.",
+        t("გადახდა არ დასრულებულა და თანხა არ ჩამოჭრილა. შეკვეთის მონაცემები შეგიძლია კვლავ გამოიყენო."),
       icon: XCircleIcon,
       tone: "error",
     },
     verification: {
-      eyebrow: "დამატებითი შემოწმება",
-      title: "ბანკის საბოლოო პასუხს ვაზუსტებთ",
+      eyebrow: t("დამატებითი შემოწმება"),
+      title: t("ბანკის საბოლოო პასუხს ვაზუსტებთ"),
       description:
-        "გადახდის ფანჯრის დრო დასრულდა, მაგრამ საბოლოო შედეგის გამოცნობა უსაფრთხო არ არის. ხელახლა გადავამოწმებთ ბანკის სტატუსს.",
+        t("გადახდის ფანჯრის დრო დასრულდა, მაგრამ საბოლოო შედეგის გამოცნობა უსაფრთხო არ არის. ხელახლა გადავამოწმებთ ბანკის სტატუსს."),
       icon: ExclamationTriangleIcon,
       tone: "warning",
     },
     refund_pending: {
-      eyebrow: "დაბრუნება მუშავდება",
-      title: "თანხის დაბრუნება დაწყებულია",
+      eyebrow: t("დაბრუნება მუშავდება"),
+      title: t("თანხის დაბრუნება დაწყებულია"),
       description:
-        "ბანკმა დაბრუნების მოთხოვნა მიიღო. საბოლოო სტატუსს ბანკის დადასტურების შემდეგ გაჩვენებთ.",
+        t("ბანკმა დაბრუნების მოთხოვნა მიიღო. საბოლოო სტატუსს ბანკის დადასტურების შემდეგ გაჩვენებთ."),
       icon: ReceiptRefundIcon,
       tone: "warning",
     },
     refunded: {
-      eyebrow: "დაბრუნება დასრულებულია",
-      title: "თანხა დაბრუნებულია",
+      eyebrow: t("დაბრუნება დასრულებულია"),
+      title: t("თანხა დაბრუნებულია"),
       description:
-        "ბანკმა თანხის სრული დაბრუნება დაადასტურა. შეკვეთის სტატუსი დეტალების გვერდზეც განახლებულია.",
+        t("ბანკმა თანხის სრული დაბრუნება დაადასტურა. შეკვეთის სტატუსი დეტალების გვერდზეც განახლებულია."),
       icon: ReceiptRefundIcon,
       tone: "success",
     },
     error: {
-      eyebrow: "კავშირის დროებითი პრობლემა",
-      title: "სტატუსი ვერ გადავამოწმეთ",
+      eyebrow: t("კავშირის დროებითი პრობლემა"),
+      title: t("სტატუსი ვერ გადავამოწმეთ"),
       description:
-        "გადახდის შედეგი არ შეგვიცვლია. სცადე სტატუსის ხელახლა შემოწმება — თანხის მდგომარეობას გამოცნობით არ ვადგენთ.",
+        t("გადახდის შედეგი არ შეგვიცვლია. სცადე სტატუსის ხელახლა შემოწმება — თანხის მდგომარეობას გამოცნობით არ ვადგენთ."),
       icon: ExclamationTriangleIcon,
       tone: "error",
     },
@@ -228,43 +235,43 @@ const shouldShowOrderNumber = computed(() =>
 );
 
 const orderNumberLabel = computed(() =>
-  props.payment?.order_number ? props.payment.order_number : "მუშავდება",
+  props.payment?.order_number ? props.payment.order_number : t("მუშავდება"),
 );
 
 const sideContent = computed(() => {
   if (visualState.value === "paid") {
     return {
-      title: "შეკვეთა მიღებულია",
-      description: "გადახდა დადასტურებულია და შეკვეთა შენახულია FlexDrive-ში.",
+      title: t("შეკვეთა მიღებულია"),
+      description: t("გადახდა დადასტურებულია და შეკვეთა შენახულია FlexDrive-ში."),
     };
   }
   if (visualState.value === "paid_review") {
     return {
-      title: "შეკვეთა მოწმდება",
-      description: "გადახდა მიღებულია, მაგრამ შეკვეთას დამატებით ვამოწმებთ.",
+      title: t("შეკვეთა მოწმდება"),
+      description: t("გადახდა მიღებულია, მაგრამ შეკვეთას დამატებით ვამოწმებთ."),
     };
   }
   if (visualState.value === "refund_pending") {
     return {
-      title: "დაბრუნება მუშავდება",
-      description: "თანხის დაბრუნების საბოლოო სტატუსს ბანკისგან ველოდებით.",
+      title: t("დაბრუნება მუშავდება"),
+      description: t("თანხის დაბრუნების საბოლოო სტატუსს ბანკისგან ველოდებით."),
     };
   }
   if (visualState.value === "refunded") {
     return {
-      title: "თანხა დაბრუნებულია",
-      description: "ბანკმა თანხის დაბრუნება დაადასტურა.",
+      title: t("თანხა დაბრუნებულია"),
+      description: t("ბანკმა თანხის დაბრუნება დაადასტურა."),
     };
   }
   if (["failed", "cancelled"].includes(visualState.value)) {
     return {
-      title: "გადახდა ვერ შესრულდა",
-      description: "თანხა არ ჩამოჭრილა და შეკვეთა არ შექმნილა.",
+      title: t("გადახდა ვერ შესრულდა"),
+      description: t("თანხა არ ჩამოჭრილა და შეკვეთა არ შექმნილა."),
     };
   }
   return {
-    title: "უსაფრთხო შემოწმება",
-    description: "FlexDrive გადახდის საბოლოო სტატუსს ამოწმებს.",
+    title: t("უსაფრთხო შემოწმება"),
+    description: t("FlexDrive გადახდის საბოლოო სტატუსს ამოწმებს."),
   };
 });
 </script>
@@ -319,8 +326,7 @@ const sideContent = computed(() => {
                 v-if="automaticChecksComplete && isWaiting"
                 class="mt-4 rounded-[16px] border border-border-default bg-surface-2 px-3 py-2.5 text-xs leading-5 text-text-secondary"
               >
-                ავტომატური შემოწმება დასრულდა. სტატუსი კვლავ შეგიძლია ხელით
-                განაახლო — ახალი გადახდის დაწყება ჯერ არ სცადო.
+                {{ t("ავტომატური შემოწმება დასრულდა. სტატუსი კვლავ შეგიძლია ხელით განაახლო — ახალი გადახდის დაწყება ჯერ არ სცადო.") }}
               </p>
             </div>
           </div>
@@ -333,7 +339,7 @@ const sideContent = computed(() => {
               class="min-h-11"
               @click="$emit('continuePayment')"
             >
-              გადახდის გაგრძელება
+              {{ t("გადახდის გაგრძელება") }}
               <ArrowTopRightOnSquareIcon
                 class="ml-2 h-4 w-4"
                 aria-hidden="true"
@@ -352,7 +358,7 @@ const sideContent = computed(() => {
                 :class="['mr-2 h-4 w-4', refreshing ? 'animate-spin' : '']"
                 aria-hidden="true"
               />
-              {{ refreshing ? "ვამოწმებთ..." : "სტატუსის განახლება" }}
+              {{ refreshing ? t("ვამოწმებთ...") : t("სტატუსის განახლება") }}
             </BaseButton>
 
             <BaseButton
@@ -367,21 +373,21 @@ const sideContent = computed(() => {
 
             <BaseButton
               as="nuxt-link"
-              to="/catalog"
+              :to="catalogLocalePath('/catalog', locale)"
               :variant="hasFinalOrder ? 'primary' : 'ghost'"
               class="min-h-11"
             >
-              კატალოგში დაბრუნება
+              {{ t("კატალოგში დაბრუნება") }}
             </BaseButton>
 
             <BaseButton
               v-if="canCheckOrderStatus"
               as="nuxt-link"
-              to="/order-status"
+              :to="supportLocalePath('/order-status', locale)"
               variant="secondary"
               class="min-h-11"
             >
-              შეკვეთის სტატუსის შემოწმება
+              {{ t("შეკვეთის სტატუსის შემოწმება") }}
             </BaseButton>
           </div>
         </div>
@@ -407,16 +413,16 @@ const sideContent = computed(() => {
 
           <dl class="mt-6 divide-y divide-border-default">
             <div class="flex items-center justify-between gap-4 py-3 first:pt-0">
-              <dt class="text-xs font-semibold text-text-muted">თანხა</dt>
+              <dt class="text-xs font-semibold text-text-muted">{{ t("თანხა") }}</dt>
               <dd class="text-right text-base font-extrabold text-text-primary">
                 {{ formattedAmount }}
               </dd>
             </div>
             <div class="flex items-center justify-between gap-4 py-3">
-              <dt class="text-xs font-semibold text-text-muted">მეთოდი</dt>
+              <dt class="text-xs font-semibold text-text-muted">{{ t("მეთოდი") }}</dt>
               <dd class="inline-flex items-center gap-2 text-right text-sm font-bold text-text-primary">
                 <CreditCardIcon class="h-4 w-4" aria-hidden="true" />
-                ბარათი
+                {{ t("ბარათი") }}
               </dd>
             </div>
             <div
@@ -424,7 +430,7 @@ const sideContent = computed(() => {
               class="flex items-center justify-between gap-4 py-3"
             >
               <dt class="text-xs font-semibold text-text-muted">
-                შეკვეთის ნომერი
+                {{ t("შეკვეთის ნომერი") }}
               </dt>
               <dd
                 class="break-all text-right font-mono text-sm font-bold text-text-primary"
@@ -434,10 +440,10 @@ const sideContent = computed(() => {
             </div>
             <div class="flex items-center justify-between gap-4 py-3 last:pb-0">
               <dt class="text-xs font-semibold text-text-muted">
-                ბოლო შემოწმება
+                {{ t("ბოლო შემოწმება") }}
               </dt>
               <dd class="text-right text-xs font-semibold text-text-secondary">
-                {{ lastCheckedAt || "მიმდინარეობს" }}
+                {{ lastCheckedAt || t("მიმდინარეობს") }}
               </dd>
             </div>
           </dl>

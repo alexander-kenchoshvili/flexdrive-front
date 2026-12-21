@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { headerCopy, type HeaderLocale } from "~/utils/headerCopy";
 import BaseSelect from "~/components/common/BaseSelect.vue";
 import BaseButton from "~/components/common/BaseButton.vue";
 import type { BaseSelectOption } from "~/components/common/BaseSelect.vue";
 
 const props = defineProps<{
+  locale?: HeaderLocale;
   embedded?: boolean;
   hideActions?: boolean;
   make: string;
@@ -21,6 +23,7 @@ const props = defineProps<{
   canSubmit: boolean;
   canClear: boolean;
 }>();
+const copy = computed(() => headerCopy[props.locale ?? "ka"]);
 const emit = defineEmits<{
   (e: "make", value: string): void;
   (e: "model", value: string): void;
@@ -35,7 +38,7 @@ const handleFilterActivation = (event: MouseEvent | KeyboardEvent) => {
 };
 // Empty value is a UI-only reset choice; it never enters catalog filters.
 const categorySelectOptions = computed(() => [
-  { label: "ყველა კატეგორია", value: "" },
+  { label: copy.value.anyCategory, value: "" },
   ...props.categoryOptions,
 ]);
 const categorySelectValues = computed(() => props.selectedCategories.length ? props.selectedCategories : [""]);
@@ -50,7 +53,7 @@ const selectedOptions = computed(() => props.selectedCategories.map((value) => (
 </script>
 
 <template>
-  <section aria-label="ძიების ფილტრები" class="min-w-0" :class="embedded ? 'max-[767px]:[&_label]:sr-only max-[659px]:[&_[aria-haspopup=listbox]]:min-h-9 max-[659px]:[&_[aria-haspopup=listbox]]:py-2 max-[659px]:[&_[aria-haspopup=listbox]]:text-xs max-[639px]:[&_[aria-haspopup=listbox]]:min-h-7 max-[639px]:[&_[aria-haspopup=listbox]]:py-1 max-[639px]:[&_[aria-haspopup=listbox]]:pl-2.5 max-[639px]:[&_[aria-haspopup=listbox]]:pr-8 max-[639px]:[&_[aria-haspopup=listbox]]:text-[10px] max-[639px]:[&_[aria-haspopup=listbox]_svg]:h-4 max-[639px]:[&_[aria-haspopup=listbox]_svg]:w-4' : ''">
+  <section :aria-label="copy.filters" class="min-w-0" :class="embedded ? 'max-[767px]:[&_label]:sr-only max-[659px]:[&_[aria-haspopup=listbox]]:min-h-9 max-[659px]:[&_[aria-haspopup=listbox]]:py-2 max-[659px]:[&_[aria-haspopup=listbox]]:text-xs max-[639px]:[&_[aria-haspopup=listbox]]:min-h-7 max-[639px]:[&_[aria-haspopup=listbox]]:py-1 max-[639px]:[&_[aria-haspopup=listbox]]:pl-2.5 max-[639px]:[&_[aria-haspopup=listbox]]:pr-8 max-[639px]:[&_[aria-haspopup=listbox]]:text-[10px] max-[639px]:[&_[aria-haspopup=listbox]_svg]:h-4 max-[639px]:[&_[aria-haspopup=listbox]_svg]:w-4' : ''">
     <div
       class="grid min-w-0 items-start"
       @click.capture="handleFilterActivation"
@@ -59,11 +62,11 @@ const selectedOptions = computed(() => props.selectedCategories.map((value) => (
       <BaseSelect
         :model-value="make"
         clearable
-        clear-label="მარკის გასუფთავება"
+        :clear-label="copy.clearMake"
         :options="makeOptions"
-        label="მარკა"
-        placeholder="ყველა მარკა"
-        empty-text="მარკები ვერ მოიძებნა"
+        :label="copy.make"
+        :placeholder="copy.anyMake"
+        :empty-text="copy.noMakes"
         :inline-options="!embedded"
         :disabled="makesPending"
         @update:model-value="emit('make', String($event || ''))"
@@ -71,11 +74,11 @@ const selectedOptions = computed(() => props.selectedCategories.map((value) => (
       <BaseSelect
         :model-value="model"
         clearable
-        clear-label="მოდელის გასუფთავება"
+        :clear-label="copy.clearModel"
         :options="modelOptions"
-        label="მოდელი"
-        placeholder="ყველა მოდელი"
-        empty-text="მოდელები ვერ მოიძებნა"
+        :label="copy.model"
+        :placeholder="copy.anyModel"
+        :empty-text="copy.noModels"
         :inline-options="!embedded"
         :disabled="!make || vehiclePending"
         @update:model-value="emit('model', String($event || ''))"
@@ -83,11 +86,11 @@ const selectedOptions = computed(() => props.selectedCategories.map((value) => (
       <BaseSelect
         :model-value="year"
         clearable
-        clear-label="წლის გასუფთავება"
+        :clear-label="copy.clearYear"
         :options="yearOptions"
-        label="წელი"
-        placeholder="ყველა წელი"
-        empty-text="წლები ვერ მოიძებნა"
+        :label="copy.year"
+        :placeholder="copy.anyYear"
+        :empty-text="copy.noYears"
         :inline-options="!embedded"
         :disabled="!make || vehiclePending"
         @update:model-value="emit('year', String($event || ''))"
@@ -96,9 +99,9 @@ const selectedOptions = computed(() => props.selectedCategories.map((value) => (
         class="min-w-0"
         :selected-values="categorySelectValues"
         :options="categorySelectOptions"
-        label="კატეგორიები"
-        placeholder="ყველა კატეგორია"
-        empty-text="კატეგორიები ვერ მოიძებნა"
+        :label="copy.categories"
+        :placeholder="copy.anyCategory"
+        :empty-text="copy.noCategories"
         multiple
         :inline-options="!embedded"
         :disabled="categoriesPending"
@@ -106,12 +109,12 @@ const selectedOptions = computed(() => props.selectedCategories.map((value) => (
       />
     </div>
     <div v-if="selectedOptions.length || (canClear && !hideActions)" class="mt-3 flex min-w-0 items-center justify-between gap-3" :class="!selectedOptions.length ? (embedded ? 'hidden' : 'max-[768px]:hidden') : ''">
-      <ul v-if="selectedOptions.length" class="flex min-w-0 flex-1 flex-wrap gap-2" aria-label="არჩეული კატეგორიები">
+      <ul v-if="selectedOptions.length" class="flex min-w-0 flex-1 flex-wrap gap-2" :aria-label="copy.selectedCategories">
         <li v-for="option in selectedOptions" :key="option.value" class="min-w-0 max-w-full">
           <button
             type="button"
             class="inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg border border-accent-primary/30 bg-accent-soft px-3 py-2 text-left text-xs font-semibold text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
-            :aria-label="`${option.label} — მოხსნა`"
+            :aria-label="`${option.label} — ${copy.remove}`"
             @click="emit('categories', selectedCategories.filter((value) => value !== option.value))"
           >
             <span class="min-w-0 break-words">{{ option.label }}</span>
@@ -119,15 +122,15 @@ const selectedOptions = computed(() => props.selectedCategories.map((value) => (
           </button>
         </li>
       </ul>
-      <BaseButton v-if="canClear && !hideActions" class="ml-auto shrink-0" :class="embedded ? 'hidden' : 'hidden min-[769px]:inline-flex'" variant="ghost" size="sm" @click="emit('clear')">გასუფთავება</BaseButton>
+      <BaseButton v-if="canClear && !hideActions" class="ml-auto shrink-0" :class="embedded ? 'hidden' : 'hidden min-[769px]:inline-flex'" variant="ghost" size="sm" @click="emit('clear')">{{ copy.clear }}</BaseButton>
     </div>
     <div v-if="error" class="mt-3 flex flex-wrap items-center gap-2 text-sm text-warning" role="status">
       <p>{{ error }}</p>
-      <button type="button" class="min-h-11 font-semibold underline" @click="emit('retry')">ხელახლა ცდა</button>
+      <button type="button" class="min-h-11 font-semibold underline" @click="emit('retry')">{{ copy.retry }}</button>
     </div>
     <div v-if="!embedded && !hideActions" class="mt-4 flex items-center justify-end gap-3 border-t border-border-default pt-4 min-[769px]:hidden">
-      <BaseButton v-if="canClear" variant="ghost" size="sm" @click="emit('clear')">გასუფთავება</BaseButton>
-      <BaseButton :disabled="!canSubmit" @click="emit('search')">ძებნა</BaseButton>
+      <BaseButton v-if="canClear" variant="ghost" size="sm" @click="emit('clear')">{{ copy.clear }}</BaseButton>
+      <BaseButton :disabled="!canSubmit" @click="emit('search')">{{ copy.search }}</BaseButton>
     </div>
   </section>
 </template>

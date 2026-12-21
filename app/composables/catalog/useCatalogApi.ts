@@ -10,6 +10,7 @@ import type {
   CatalogVehicleModel,
   CatalogVehicleYear,
 } from "~/types/catalog";
+import type { HomeLocale } from "~/utils/homeCopy";
 import { apiFetchRaw } from "~/composables/apiFetch";
 import { useCatalogVehicleMakes } from "~/composables/catalog/useCatalogVehicleMakes";
 
@@ -84,17 +85,19 @@ export const useCatalogApi = () => {
     return apiFetchRaw<CatalogListResponse>(endpoint);
   };
 
-  const getCatalogCategory = (slug: string) =>
-    apiFetch<CatalogCategoryItem>(`/catalog/categories/${encodeURIComponent(slug)}/`);
-  const getCatalogCategoryRaw = (slug: string) =>
-    apiFetchRaw<CatalogCategoryItem>(`/catalog/categories/${encodeURIComponent(slug)}/`);
+  const getCatalogCategory = (slug: string, locale?: HomeLocale) =>
+    apiFetch<CatalogCategoryItem>(`/catalog/categories/${encodeURIComponent(slug)}/${locale ? `?locale=${locale}` : ""}`);
+  const getCatalogCategoryRaw = (slug: string, locale?: HomeLocale) =>
+    apiFetchRaw<CatalogCategoryItem>(`/catalog/categories/${encodeURIComponent(slug)}/${locale ? `?locale=${locale}` : ""}`);
 
-  const getCatalogCategories = async (includeEmpty = false) => {
-    return apiFetch<CatalogCategoryItem[]>(includeEmpty ? "/catalog/categories/?include_empty=true" : "/catalog/categories/");
+  const getCatalogCategories = async (includeEmpty = false, locale?: HomeLocale) => {
+    const query = buildQuery({ include_empty: includeEmpty ? "true" : undefined, locale });
+    return apiFetch<CatalogCategoryItem[]>(query ? `/catalog/categories/?${query}` : "/catalog/categories/");
   };
 
-  const getCatalogCategoriesRaw = async (includeEmpty = false) => {
-    return apiFetchRaw<CatalogCategoryItem[]>(includeEmpty ? "/catalog/categories/?include_empty=true" : "/catalog/categories/");
+  const getCatalogCategoriesRaw = async (includeEmpty = false, locale?: HomeLocale) => {
+    const query = buildQuery({ include_empty: includeEmpty ? "true" : undefined, locale });
+    return apiFetchRaw<CatalogCategoryItem[]>(query ? `/catalog/categories/?${query}` : "/catalog/categories/");
   };
 
   const getMakeOptions = async (make: string | number) => {
@@ -146,7 +149,7 @@ export const useCatalogApi = () => {
     );
   };
 
-  const getCatalogProductSuggestions = async (query: string, filters: Pick<CatalogListParams, "make" | "model" | "year" | "variant" | "categories"> = {}) => {
+  const getCatalogProductSuggestions = async (query: string, filters: Pick<CatalogListParams, "make" | "model" | "year" | "variant" | "categories" | "locale"> = {}) => {
     const normalizedQuery = query.trim();
     const endpoint = normalizedQuery
       ? `/catalog/products/suggestions/?${buildListQuery({ ...filters, q: normalizedQuery })}`
@@ -155,8 +158,9 @@ export const useCatalogApi = () => {
     return apiFetchRaw<CatalogProductSuggestion[]>(endpoint);
   };
 
-  const getCatalogProduct = async (slug: string, context?: CatalogVinContext) => {
-    const query = context ? `?${new URLSearchParams(context)}` : "";
+  const getCatalogProduct = async (slug: string, context?: CatalogVinContext, locale?: HomeLocale) => {
+    const params = buildQuery({ ...context, locale });
+    const query = params ? `?${params}` : "";
     return apiFetch<CatalogProductDetail>(`/catalog/products/${slug}/${query}`);
   };
 

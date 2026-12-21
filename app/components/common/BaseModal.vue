@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import { inject, type Ref } from "vue";
+import type { HomeLocale } from "~/utils/homeCopy";
+import { uiLocaleKey, uiText } from "~/utils/uiLocale";
+
+const locale = inject<Ref<HomeLocale | undefined> | undefined>(uiLocaleKey, undefined);
+const t = (value: string) => uiText(locale?.value, value);
 import { XMarkIcon } from "@heroicons/vue/24/outline";
 
 defineOptions({ inheritAttrs: false });
@@ -16,7 +22,7 @@ const modalPanelRef = ref<HTMLElement | null>(null);
 const previousActiveElement = ref<HTMLElement | null>(null);
 const modalTitleId = `modal-title-${useId()}`;
 const modalAriaLabel = computed(
-  () => props.ariaLabel || props.title || "დიალოგური ფანჯარა",
+  () => props.ariaLabel || props.title || t("დიალოგური ფანჯარა"),
 );
 
 const isLocked = useScrollLock(
@@ -180,7 +186,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border-default bg-surface-2 text-text-secondary transition-colors duration-200 hover:border-accent-primary hover:bg-accent-soft hover:text-accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-bg-primary"
-              :aria-label="closeLabel"
+              :aria-label="t(closeLabel)"
               @click="closeModal"
             >
               <XMarkIcon class="h-5 w-5" aria-hidden="true" />

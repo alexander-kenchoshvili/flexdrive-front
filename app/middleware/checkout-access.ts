@@ -1,4 +1,6 @@
-export default defineNuxtRouteMiddleware(async () => {
+import { commerceLocale, commerceLocalePath } from "~/utils/commerceLocale";
+
+export default defineNuxtRouteMiddleware(async (to) => {
   const cartStore = useCartStore();
 
   try {
@@ -8,6 +10,6 @@ export default defineNuxtRouteMiddleware(async () => {
   }
 
   if (cartStore.initialized && cartStore.isEmpty) {
-    return navigateTo("/cart");
+    return navigateTo(commerceLocalePath("/cart", commerceLocale(to.path)));
   }
 });

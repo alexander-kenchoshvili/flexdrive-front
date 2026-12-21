@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { HomeLocale } from "~/utils/homeCopy";
 import { CalendarDaysIcon } from "@heroicons/vue/24/outline";
 import AppBreadcrumbs from "~/components/common/AppBreadcrumbs.vue";
 import LegalDetailPanel from "~/components/common/LegalDetailPanel.vue";
@@ -12,6 +13,7 @@ type BreadcrumbItem = {
 };
 
 const props = defineProps<{
+  locale?: HomeLocale;
   title: string;
   subtitle?: string;
   updatedAt?: string | null;
@@ -21,7 +23,13 @@ const props = defineProps<{
   emptyText: string;
 }>();
 
-const formattedUpdatedAt = computed(() => formatGeorgianDate(props.updatedAt));
+const formattedUpdatedAt = computed(() => {
+  if (!props.locale) return formatGeorgianDate(props.updatedAt);
+  const value = props.updatedAt ? new Date(props.updatedAt) : null;
+  return value && !Number.isNaN(value.getTime())
+    ? new Intl.DateTimeFormat(props.locale, { dateStyle: "long", timeZone: "Asia/Tbilisi" }).format(value)
+    : "";
+});
 
 const scrollToSection = (event: MouseEvent, sectionId: string) => {
   if (!import.meta.client) return;

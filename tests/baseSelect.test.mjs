@@ -1,3 +1,4 @@
+import { catalogLocaleModules } from "./helpers/catalogLocale.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -14,7 +15,7 @@ const { descriptor } = parse(source);
 function execute(code, globals = {}) {
   const exports = {};
   const output = ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  return new Function("require", "exports", ...Object.keys(globals), `${output}\nreturn exports;`)(require, exports, ...Object.values(globals));
+  return new Function("require", "exports", ...Object.keys(globals), `${output}\nreturn exports;`)((name) => catalogLocaleModules[name] ?? require(name), exports, ...Object.values(globals));
 }
 
 function select(props) {
@@ -26,7 +27,7 @@ function select(props) {
     defineEmits: () => (...args) => emitted.push(args),
   };
   const code = ts.transpileModule(descriptor.scriptSetup.content, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const state = new Function("require", "exports", ...Object.keys(globals), `${code}\nreturn { displayLabel, updateValue, searchQuery, filteredOptions, handleSearchKeydown, showClear, clearSelection };`)(require, {}, ...Object.values(globals));
+  const state = new Function("require", "exports", ...Object.keys(globals), `${code}\nreturn { displayLabel, updateValue, searchQuery, filteredOptions, handleSearchKeydown, showClear, clearSelection };`)((name) => catalogLocaleModules[name] ?? require(name), {}, ...Object.values(globals));
   return { ...state, emitted };
 }
 const options = [{ label: "ფარები", value: "lights" }, { label: "სარკეები", value: "mirrors" }];

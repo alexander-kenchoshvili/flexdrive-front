@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { provide } from "vue";
+import { enabledStorefrontLocales, uiLocaleFromPath, uiLocaleKey, uiText } from "~/utils/uiLocale";
 import {
   ArrowPathIcon,
   HomeIcon,
@@ -20,6 +22,18 @@ const props = defineProps<AppErrorProps>();
 const menuStore = useMenu();
 const footerStore = useFooter();
 const route = useRoute();
+const config = useRuntimeConfig();
+const locale = computed(() => {
+  const language = uiLocaleFromPath(route.path);
+  return language && enabledStorefrontLocales(config.public.storefrontLocales, import.meta.dev).includes(language)
+    ? language
+    : undefined;
+});
+const t = (value: string) => uiText(locale.value, value);
+const homePath = computed(() => locale.value ? "/" + locale.value : "/");
+const catalogPath = computed(() => locale.value ? "/" + locale.value + "/catalog" : "/catalog");
+provide(uiLocaleKey, locale);
+useHead(() => ({ htmlAttrs: { lang: locale.value ?? "ka" } }));
 
 await Promise.allSettled([menuStore.fetchMenu(), footerStore.fetchFooter()]);
 
@@ -28,58 +42,58 @@ const isNotFound = computed(() => statusCode.value === 404);
 const statusBadge = computed(() => String(statusCode.value || 500));
 
 const pageTitle = computed(() =>
-  isNotFound.value ? "გვერდი ვერ მოიძებნა" : "დროებითი შეფერხებაა",
+  isNotFound.value ? t("გვერდი ვერ მოიძებნა") : t("დროებითი შეფერხებაა"),
 );
 
 const pageDescription = computed(() =>
   isNotFound.value
-    ? "შესაძლოა მისამართი შეიცვალა, URL შეცდომით ჩაიწერა, ან ეს გვერდი ამჟამად აღარ არსებობს. შეგიძლია დაბრუნდე მთავარ გვერდზე ან კატალოგიდან გააგრძელო ძიება."
-    : "გვერდის ჩატვირთვისას დროებითი შეფერხება დაფიქსირდა. სცადე ხელახლა, ან დაბრუნდი მთავარ გვერდზე და განაგრძე ნავიგაცია საიტზე.",
+    ? t("შესაძლოა მისამართი შეიცვალა, URL შეცდომით ჩაიწერა, ან ეს გვერდი ამჟამად აღარ არსებობს. შეგიძლია დაბრუნდე მთავარ გვერდზე ან კატალოგიდან გააგრძელო ძიება.")
+    : t("გვერდის ჩატვირთვისას დროებითი შეფერხება დაფიქსირდა. სცადე ხელახლა, ან დაბრუნდი მთავარ გვერდზე და განაგრძე ნავიგაცია საიტზე."),
 );
 
 const helperLabel = computed(() =>
-  isNotFound.value ? "Not Found" : "System Error",
+  isNotFound.value ? t("Not Found") : t("System Error"),
 );
 
 const detailCards = computed(() =>
   isNotFound.value
     ? [
         {
-          title: "შეამოწმე მისამართი",
+          title: t("შეამოწმე მისამართი"),
           description:
-            "თუ URL ხელით შეიყვანე, გადაამოწმე რომ ყველა ნაწილი სწორად იყოს მითითებული.",
+            t("თუ URL ხელით შეიყვანე, გადაამოწმე რომ ყველა ნაწილი სწორად იყოს მითითებული."),
           icon: MagnifyingGlassCircleIcon,
         },
         {
-          title: "დაბრუნდი მთავარზე",
+          title: t("დაბრუნდი მთავარზე"),
           description:
-            "საიტის მთავარი გვერდიდან სწრაფად იპოვი ძირითად სექციებს და აქტიურ კატეგორიებს.",
+            t("საიტის მთავარი გვერდიდან სწრაფად იპოვი ძირითად სექციებს და აქტიურ კატეგორიებს."),
           icon: HomeIcon,
         },
         {
-          title: "გადადი კატალოგში",
+          title: t("გადადი კატალოგში"),
           description:
-            "თუ კონკრეტულ პროდუქტს ეძებ, კატალოგიდან ყველაზე მარტივად გააგრძელებ ნავიგაციას.",
+            t("თუ კონკრეტულ პროდუქტს ეძებ, კატალოგიდან ყველაზე მარტივად გააგრძელებ ნავიგაციას."),
           icon: Squares2X2Icon,
         },
       ]
     : [
         {
-          title: "ხელახლა სცადე",
+          title: t("ხელახლა სცადე"),
           description:
-            "ხარვეზი შეიძლება დროებითი იყოს და გვერდი რამდენიმე წამში უკვე სწორად ჩაიტვირთოს.",
+            t("ხარვეზი შეიძლება დროებითი იყოს და გვერდი რამდენიმე წამში უკვე სწორად ჩაიტვირთოს."),
           icon: ArrowPathIcon,
         },
         {
-          title: "დაუბრუნდი მთავარს",
+          title: t("დაუბრუნდი მთავარს"),
           description:
-            "სხვა გვერდებიდან შეგიძლია გააგრძელო მუშაობა, სანამ პრობლემური route აღდგება.",
+            t("სხვა გვერდებიდან შეგიძლია გააგრძელო მუშაობა, სანამ პრობლემური route აღდგება."),
           icon: HomeIcon,
         },
         {
-          title: "გამოიყენე კატალოგი",
+          title: t("გამოიყენე კატალოგი"),
           description:
-            "ძირითადი პროდუქტები და კატეგორიები კატალოგში ხელმისაწვდომი რჩება ნავიგაციისთვის.",
+            t("ძირითადი პროდუქტები და კატეგორიები კატალოგში ხელმისაწვდომი რჩება ნავიგაციისთვის."),
           icon: Squares2X2Icon,
         },
       ],
@@ -87,15 +101,15 @@ const detailCards = computed(() =>
 
 const handlePrimaryAction = async () => {
   if (isNotFound.value) {
-    await clearError({ redirect: "/" });
+    await clearError({ redirect: homePath.value });
     return;
   }
 
-  await clearError({ redirect: route.fullPath || "/" });
+  await clearError({ redirect: route.fullPath || homePath.value });
 };
 
 const handleSecondaryAction = async () => {
-  await clearError({ redirect: isNotFound.value ? "/catalog" : "/" });
+  await clearError({ redirect: isNotFound.value ? catalogPath.value : homePath.value });
 };
 
 useSeoMeta({
@@ -158,7 +172,7 @@ useSeoMeta({
                     class="px-6 py-3.5 text-sm upper sm:min-w-[220px]"
                     @click="handlePrimaryAction"
                   >
-                    {{ isNotFound ? "მთავარზე დაბრუნება" : "ხელახლა ცდა" }}
+                    {{ isNotFound ? t("მთავარზე დაბრუნება") : t("ხელახლა ცდა") }}
                   </BaseButton>
 
                   <BaseButton

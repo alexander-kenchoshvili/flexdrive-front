@@ -1,9 +1,12 @@
+import { commerceLocale, commerceLocalePath } from "~/utils/commerceLocale";
 import { useCommerceApi } from "~/composables/commerce/useCommerceApi";
 import { credoApplicationPath, readCredoApplication, storeCredoApplication } from "~/utils/credoCheckout";
 import type { CommerceCredoApplication, CommerceCredoAvailability } from "~/types/commerce";
 
 export const useCredoPaymentFlow = (source: "cart" | "buy_now") => {
   const store = useGlobalStore();
+  const route = useRoute();
+  const applicationPath = (token: string) => commerceLocalePath(credoApplicationPath(token), commerceLocale(route.path));
   const { getCredoAvailability } = useCommerceApi();
   const availability = useAsyncData<CommerceCredoAvailability>(
     "commerce-credo-availability", () => getCredoAvailability(), {
@@ -20,7 +23,7 @@ export const useCredoPaymentFlow = (source: "cart" | "buy_now") => {
     storeCredoApplication(source, owner.value, application.application_token);
     activeToken.value = application.application_token;
     await navigateTo({
-      path: credoApplicationPath(application.application_token),
+      path: applicationPath(application.application_token),
       query: continueToBank && application.redirect_url ? { continue: "1" } : {},
     });
   };
@@ -28,7 +31,7 @@ export const useCredoPaymentFlow = (source: "cart" | "buy_now") => {
     credoMinimumAmount: computed(() => availability.data.value?.minimum_amount ?? "150.00"),
     credoPaymentEnabled: computed(() => availability.data.value?.enabled === true),
     credoPaymentLoading: availability.pending,
-    activeCredoApplicationPath: computed(() => activeToken.value ? credoApplicationPath(activeToken.value) : null),
+    activeCredoApplicationPath: computed(() => activeToken.value ? applicationPath(activeToken.value) : null),
     openCredoApplication,
   };
 };

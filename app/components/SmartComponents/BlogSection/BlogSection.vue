@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { blogLocalePath } from "~/utils/blogLocale";
+import { homeInterface } from "~/utils/homeCopy";
 import { Swiper, SwiperSlide } from "swiper/vue";
 import type { Swiper as SwiperInstance } from "swiper";
 import "swiper/css";
@@ -13,6 +15,8 @@ import BlogGridSkeleton from "./parts/BlogGridSkeleton.vue";
 const props = defineProps<{
   data?: SmartComponentData;
 }>();
+const locale = computed(() => props.data?.displayLocale);
+const copy = computed(() => homeInterface[locale.value ?? "ka"]);
 
 const { getBlogPosts } = useBlogApi();
 const {
@@ -26,15 +30,15 @@ const {
 });
 
 const sectionTitle = computed(
-  () => sanitizeText(props.data?.title) || "სასარგებლო სტატიები",
+  () => sanitizeText(props.data?.title) || copy.value.articles,
 );
 const sectionSubtitle = computed(
   () =>
     sanitizeText(props.data?.subtitle) ||
-    "იხილეთ ექსპერტული რჩევები და გზამკვლევები ავტონაწილებზე, ავტომობილის მოვლასა და სწორ არჩევანზე.",
+    copy.value.articlesSubtitle,
 );
 const ctaLabel = computed(
-  () => sanitizeText(props.data?.buttonText) || "ყველა სტატია",
+  () => sanitizeText(props.data?.buttonText) || copy.value.allArticles,
 );
 
 const posts = computed<BlogListItem[]>(() => {
@@ -73,7 +77,7 @@ const goToDot = (index: number) => { swiperInstance.value?.slideTo(index); };
 
         <BaseButton
           as="nuxt-link"
-          to="/blogs"
+          :to="blogLocalePath('/blogs', locale)"
           variant="accent-outline"
           size="md"
           class="upper w-full sm:w-auto"
@@ -89,10 +93,10 @@ const goToDot = (index: number) => { swiperInstance.value?.slideTo(index); };
         class="mt-10 rounded-[20px] border border-error/25 bg-surface p-6"
       >
         <p class="text-base font-semibold text-text-primary">
-          ბლოგების ჩატვირთვა ვერ მოხერხდა.
+          {{ copy.articlesError }}
         </p>
         <p class="mt-2 text-sm leading-6 text-text-secondary">
-          სცადე თავიდან ან გადაამოწმე API კავშირი.
+          {{ copy.articlesErrorHint }}
         </p>
         <BaseButton
           type="button"
@@ -101,7 +105,7 @@ const goToDot = (index: number) => { swiperInstance.value?.slideTo(index); };
           class="mt-4"
           @click="refresh"
         >
-          თავიდან ცდა
+          {{ copy.retry }}
         </BaseButton>
       </div>
 
@@ -109,7 +113,7 @@ const goToDot = (index: number) => { swiperInstance.value?.slideTo(index); };
         v-else-if="!posts.length"
         class="mt-10 rounded-[20px] border border-dashed border-border-default bg-surface p-6 text-sm text-text-secondary"
       >
-        სტატიები ჯერ არ დამატებულა.
+        {{ copy.noArticles }}
       </div>
 
       <Swiper
@@ -130,17 +134,17 @@ const goToDot = (index: number) => { swiperInstance.value?.slideTo(index); };
         }"
       >
         <SwiperSlide v-for="post in posts" :key="post.id" class="h-auto">
-          <BlogCard :post="post" />
+          <BlogCard :locale="locale" :post="post" />
         </SwiperSlide>
       </Swiper>
-      <div v-if="!pending && !error && posts.length && dotCount > 1" class="mt-4 flex justify-center gap-2" role="group" aria-label="ბლოგის სლაიდები">
+      <div v-if="!pending && !error && posts.length && dotCount > 1" class="mt-4 flex justify-center gap-2" role="group" :aria-label="copy.blogSlides">
         <button
           v-for="dotIndex in dotCount"
           :key="dotIndex"
           type="button"
           class="h-2 rounded-full transition-[width,background-color] duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-primary"
           :class="dotIndex - 1 === activeDotIndex ? 'w-6 bg-accent-primary' : 'w-2 bg-border-muted hover:bg-accent-primary/60'"
-          :aria-label="`ბლოგის სლაიდი ${dotIndex}`"
+          :aria-label="`${copy.blogSlide} ${dotIndex}`"
           :aria-current="dotIndex - 1 === activeDotIndex ? 'true' : undefined"
           @click="goToDot(dotIndex - 1)"
         />

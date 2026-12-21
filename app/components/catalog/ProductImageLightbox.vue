@@ -5,8 +5,14 @@ import {
   XMarkIcon,
 } from "@heroicons/vue/24/outline";
 import BasePicture from "~/components/common/BasePicture.vue";
-import type { ComponentPublicInstance } from "vue";
+import { inject, type ComponentPublicInstance, type Ref } from "vue";
 import type { CatalogProductImage } from "~/types/catalog";
+
+import type { HomeLocale } from "~/utils/homeCopy";
+import { uiLocaleKey, uiText } from "~/utils/uiLocale";
+
+const locale = inject<Ref<HomeLocale | undefined> | undefined>(uiLocaleKey, undefined);
+const t = (value: string) => uiText(locale?.value, value);
 
 const props = withDefaults(
   defineProps<{
@@ -235,7 +241,7 @@ onBeforeUnmount(() => {
                 :id="lightboxTitleId"
                 class="product-lightbox-title upper text-[12px] font-bold leading-4 text-white sm:text-base sm:leading-5"
               >
-                {{ title }}
+                {{ t(title) }}
               </h2>
               <p class="mt-1 text-xs font-medium text-white/60 sm:mt-0.5">
                 {{ normalizedActiveIndex + 1 }} / {{ imageCount }}
@@ -245,7 +251,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-white/20 bg-white/[0.08] text-white transition-colors duration-200 hover:border-white/30 hover:bg-white/[0.14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 sm:h-11 sm:w-11"
-              aria-label="სურათების ფანჯრის დახურვა"
+              :aria-label="t('სურათების ფანჯრის დახურვა')"
               @click="closeLightbox"
             >
               <XMarkIcon class="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
@@ -260,7 +266,7 @@ onBeforeUnmount(() => {
               v-if="hasMultipleImages"
               type="button"
               class="absolute left-3 top-1/2 z-[1] grid h-11 w-11 -translate-y-1/2 place-items-center rounded-lg border border-white/20 bg-slate-950/60 text-white transition-colors duration-200 hover:border-white/30 hover:bg-slate-950/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 sm:left-5 sm:h-12 sm:w-12"
-              aria-label="წინა სურათი"
+              :aria-label="t('წინა სურათი')"
               @click="showPreviousImage"
             >
               <ChevronLeftIcon class="h-6 w-6" aria-hidden="true" />
@@ -273,7 +279,7 @@ onBeforeUnmount(() => {
               <BasePicture
                 product-image
                 :data="activeImage.image"
-                :alt="activeImage.alt_text || title"
+                :alt="activeImage.alt_text || t(title)"
                 preset="detail"
                 fit="contain"
                 class="h-full w-full"
@@ -285,7 +291,7 @@ onBeforeUnmount(() => {
               v-if="hasMultipleImages"
               type="button"
               class="absolute right-3 top-1/2 z-[1] grid h-11 w-11 -translate-y-1/2 place-items-center rounded-lg border border-white/20 bg-slate-950/60 text-white transition-colors duration-200 hover:border-white/30 hover:bg-slate-950/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 sm:right-5 sm:h-12 sm:w-12"
-              aria-label="შემდეგი სურათი"
+              :aria-label="t('შემდეგი სურათი')"
               @click="showNextImage"
             >
               <ChevronRightIcon class="h-6 w-6" aria-hidden="true" />
@@ -308,14 +314,14 @@ onBeforeUnmount(() => {
                   ? 'border-accent-primary'
                   : 'border-white/20 hover:border-white/50',
               ]"
-              :aria-label="`სურათი ${index + 1}`"
+              :aria-label="`${t('სურათი')} ${index + 1}`"
               :aria-current="index === normalizedActiveIndex ? 'true' : undefined"
               @click="updateActiveIndex(index)"
             >
               <BasePicture
                 product-image
                 :data="image.image"
-                :alt="image.alt_text || `${title} ${index + 1}`"
+                :alt="image.alt_text || `${t(title)} ${index + 1}`"
                 preset="thumb"
                 fit="contain"
                 class="h-full w-full"

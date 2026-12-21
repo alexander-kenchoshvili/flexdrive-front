@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { commerceText } from "~/utils/commerceCopy";
+import { commerceLocale, commerceLocalePath } from "~/utils/commerceLocale";
 import AppBreadcrumbs from "~/components/common/AppBreadcrumbs.vue";
 import BaseButton from "~/components/common/BaseButton.vue";
 import CheckoutSuccessSkeleton from "~/components/commerce/CheckoutSuccessSkeleton.vue";
@@ -14,10 +16,14 @@ type BreadcrumbItem = {
 
 definePageMeta({
   skipCmsLoader: true,
+  alias: ["/en/checkout/success/:token", "/ru/checkout/success/:token"],
   key: (route) => route.fullPath,
 });
 
 const route = useRoute();
+const locale = computed(() => commerceLocale(route.path));
+const localPath = (path: string) => commerceLocalePath(path, locale.value);
+const t = (value: string) => commerceText(locale.value, value);
 const { getOrderSummary } = useCommerceApi();
 const { downloadReceipt, readReceiptAccessToken } = useOrderReceipt();
 const { trackPurchase } = useEcommerceAnalytics();
@@ -54,9 +60,9 @@ const receiptRecoveryRequired = computed(() =>
 );
 
 const breadcrumbItems = computed<BreadcrumbItem[]>(() => [
-  { label: "მთავარი", to: "/" },
-  { label: "შეკვეთის გაფორმება" },
-  { label: "წარმატება" },
+  { label: t("მთავარი"), to: localPath("/") },
+  { label: t("შეკვეთის გაფორმება") },
+  { label: t("წარმატება") },
 ]);
 
 const purchaseAnalyticsItems = computed(() =>
@@ -135,7 +141,7 @@ const handleReceiptDownload = async () => {
     });
   } catch {
     receiptError.value =
-      "PDF-ის ჩამოტვირთვა ვერ მოხერხდა. სცადე ხელახლა ან გადაამოწმე შეკვეთის სტატუსი.";
+      t("PDF-ის ჩამოტვირთვა ვერ მოხერხდა. სცადე ხელახლა ან გადაამოწმე შეკვეთის სტატუსი.");
   } finally {
     receiptLoading.value = false;
   }
@@ -146,14 +152,14 @@ await loadOrder();
 if (!order.value && resolveStatusCode(loadError.value) === 404) {
   throw createError({
     statusCode: 404,
-    statusMessage: "შეკვეთა ვერ მოიძებნა",
+    statusMessage: t("შეკვეთა ვერ მოიძებნა"),
   });
 }
 
 if (!order.value && !loadError.value) {
   throw createError({
     statusCode: 404,
-    statusMessage: "შეკვეთა ვერ მოიძებნა",
+    statusMessage: t("შეკვეთა ვერ მოიძებნა"),
   });
 }
 
@@ -167,9 +173,9 @@ watch(order, () => {
 });
 
 useNoindexPage({
-  title: "შეკვეთა მიღებულია",
+  title: t("შეკვეთა მიღებულია"),
   description:
-    "შეკვეთა წარმატებით შეიქმნა და დამადასტურებელი ინფორმაცია ხელმისაწვდომია ამ გვერდზე.",
+    t("შეკვეთა წარმატებით შეიქმნა და დამადასტურებელი ინფორმაცია ხელმისაწვდომია ამ გვერდზე."),
 });
 </script>
 
@@ -186,22 +192,22 @@ useNoindexPage({
           class="rounded-[24px] border border-error/30 bg-surface p-6 text-sm text-text-secondary shadow-[0_24px_60px_-38px_var(--shadow-color)]"
         >
           <p class="text-base font-semibold text-text-primary">
-            შეკვეთის მონაცემების ჩატვირთვა ვერ მოხერხდა.
+            {{ t("შეკვეთის მონაცემების ჩატვირთვა ვერ მოხერხდა.") }}
           </p>
           <p class="mt-2">
-            გთხოვ სცადო ხელახლა ან დაბრუნდე მთავარ გვერდზე.
+            {{ t("გთხოვ სცადო ხელახლა ან დაბრუნდე მთავარ გვერდზე.") }}
           </p>
           <div class="mt-4 flex flex-col gap-3 sm:flex-row">
             <BaseButton type="button" variant="primary" @click="loadOrder">
-              თავიდან ცდა
+              {{ t("თავიდან ცდა") }}
             </BaseButton>
-            <BaseButton as="nuxt-link" to="/" variant="secondary">
-              მთავარზე დაბრუნება
+            <BaseButton as="nuxt-link" :to="localPath('/')" variant="secondary">
+              {{ t("მთავარზე დაბრუნება") }}
             </BaseButton>
           </div>
         </section>
 
-        <CheckoutSuccessSummary
+        <CheckoutSuccessSummary :locale="locale"
           v-else
           :order="order"
           :receipt-available="receiptAvailable"

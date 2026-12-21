@@ -4,6 +4,13 @@ import { HeartIcon as HeartOutlineIcon } from "@heroicons/vue/24/outline";
 import { useAuthBootstrap } from "~/composables/useAuthBootstrap";
 import type { EcommerceAnalyticsItemInput } from "~/composables/useEcommerceAnalytics";
 
+import { inject, type Ref } from "vue";
+import type { HomeLocale } from "~/utils/homeCopy";
+import { uiLocaleKey, uiText } from "~/utils/uiLocale";
+
+const locale = inject<Ref<HomeLocale | undefined> | undefined>(uiLocaleKey, undefined);
+const t = (value: string) => uiText(locale?.value, value);
+
 const props = withDefaults(
   defineProps<{
     productId: number;
@@ -66,9 +73,9 @@ const handleClick = async () => {
 <template>
   <button
     type="button"
-    :aria-label="label"
+    :aria-label="t(label)"
     :aria-pressed="isSaved"
-    :title="label"
+    :title="t(label)"
     :disabled="isPending"
     :class="buttonClasses"
     @click.prevent.stop="handleClick"

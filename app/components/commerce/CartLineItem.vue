@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { uiText } from "~/utils/uiLocale";
+import type { HomeLocale } from "~/utils/homeCopy";
+import { checkoutCount, commerceText } from "~/utils/commerceCopy";
+import { commerceLocalePath } from "~/utils/commerceLocale";
 import {
   MinusIcon,
   PlusIcon,
@@ -14,6 +18,7 @@ import type {
 
 const props = withDefaults(
   defineProps<{
+    locale?: HomeLocale;
     item: CommerceCartItem;
     attention?: CommerceCheckoutCartIssue | null;
     disabled?: boolean;
@@ -23,6 +28,9 @@ const props = withDefaults(
     disabled: false,
   },
 );
+const t = (value: string) => uiText(props.locale, commerceText(props.locale, value));
+const localPath = (path: string) => commerceLocalePath(path, props.locale);
+
 
 defineEmits<{
   increment: [];
@@ -46,17 +54,17 @@ const imageData = computed(() => {
 });
 
 const categoryLabel = computed(
-  () => sanitizeText(props.item.category?.name) || "კატეგორია",
+  () => sanitizeText(props.locale ? props.item.localized_labels?.[props.locale]?.category ?? props.item.category?.name : props.item.category?.name) || t("კატეგორია"),
 );
 const productTitle = computed(
-  () => sanitizeText(props.item.name) || "პროდუქტი",
+  () => sanitizeText(props.locale ? props.item.localized_labels?.[props.locale]?.name ?? props.item.name : props.item.name) || t("პროდუქტი"),
 );
 const stockLabel = computed(() => {
   if (props.item.availability_issue === "unavailable") {
-    return "ხელმისაწვდომი არ არის";
+    return t("ხელმისაწვდომი არ არის");
   }
 
-  return props.item.in_stock ? "მარაგშია" : "მარაგში არ არის";
+  return props.item.in_stock ? t("მარაგშია") : t("მარაგში არ არის");
 });
 const stockBadgeTone = computed(() =>
   props.item.availability_issue === "available" && props.item.in_stock
@@ -65,14 +73,14 @@ const stockBadgeTone = computed(() =>
 );
 const priceChangeLabel = computed(() => {
   if (props.item.price_change_direction === "increase") {
-    return "ფასი გაიზარდა";
+    return t("ფასი გაიზარდა");
   }
 
   if (props.item.price_change_direction === "decrease") {
-    return "ფასი შემცირდა";
+    return t("ფასი შემცირდა");
   }
 
-  return "ფასი შეიცვალა";
+  return t("ფასი შეიცვალა");
 });
 const hasBlockingAvailabilityIssue = computed(
   () => props.item.availability_issue !== "available",
@@ -173,7 +181,7 @@ const canDecrement = computed(
       class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-4 p-4 md:p-5 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-start"
     >
       <NuxtLink
-        :to="`/catalog/${item.slug}`"
+        :to="locale && item.localized_labels?.[locale]?.product_localized ? localPath(`/catalog/${item.slug}`) : `/catalog/${item.slug}`"
         class="group relative w-[112px] self-start overflow-hidden rounded-[20px] border border-border-default bg-surface-2 transition-colors duration-200 hover:border-accent-primary md:w-[132px]"
       >
         <div class="absolute left-3 top-3 z-[2] flex flex-wrap gap-2">
@@ -207,7 +215,7 @@ const canDecrement = computed(
           </p>
 
           <NuxtLink
-            :to="`/catalog/${item.slug}`"
+            :to="locale && item.localized_labels?.[locale]?.product_localized ? localPath(`/catalog/${item.slug}`) : `/catalog/${item.slug}`"
             class="mt-2 block text-[20px] font-extrabold leading-tight text-text-primary transition-colors duration-200 hover:text-accent-primary md:text-[22px]"
           >
             {{ productTitle }}
@@ -232,7 +240,7 @@ const canDecrement = computed(
             <span
               class="inline-flex rounded-full border border-border-default bg-surface-2 px-2.5 py-1 text-xs font-medium text-text-secondary"
             >
-              {{ item.quantity }} ცალი კალათაში
+              {{ checkoutCount(locale, item.quantity, "ცალი") }} {{ t("კალათაში") }}
             </span>
           </div>
         </div>
@@ -273,7 +281,7 @@ const canDecrement = computed(
             @click="$emit('remove')"
           >
             <TrashIcon class="h-4 w-4" aria-hidden="true" />
-            წაშლა
+            {{ t("წაშლა") }}
           </button>
         </div>
         <div
@@ -300,7 +308,7 @@ const canDecrement = computed(
             {{ priceChangeLabel }}
           </p>
           <p class="mt-1 text-sm text-text-secondary">
-            იყო {{ formatMoney(item.price_snapshot) }}, ახლა {{ formatMoney(item.price) }}
+            {{ t("იყო {old}, ახლა {new}").replace("{old}", formatMoney(item.price_snapshot)).replace("{new}", formatMoney(item.price)) }}
           </p>
         </div>
       </div>
@@ -317,7 +325,7 @@ const canDecrement = computed(
           </span>
 
           <span class="text-sm text-text-secondary">
-            {{ formatMoney(item.price) }} / ც.
+            {{ formatMoney(item.price) }} / {{ t("ც.") }}
           </span>
         </div>
 

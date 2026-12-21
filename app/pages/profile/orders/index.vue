@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { accountText } from "~/utils/accountCopy";
+import { accountLocale, accountLocalePath } from "~/utils/accountLocale";
 import BaseButton from "~/components/common/BaseButton.vue";
 import ProfileOrdersList from "~/components/profile/ProfileOrdersList.vue";
 import ProfileOrdersSkeleton from "~/components/profile/ProfileOrdersSkeleton.vue";
@@ -6,11 +8,16 @@ import ProfileShell from "~/components/profile/ProfileShell.vue";
 import { useCommerceApi } from "~/composables/commerce/useCommerceApi";
 
 definePageMeta({
+  alias: ["/en/profile/orders", "/ru/profile/orders"],
   skipCmsLoader: true,
   middleware: "auth-required",
 });
 
 const route = useRoute();
+const locale = computed(() => accountLocale(route.path));
+const localPath = (path: string) => accountLocalePath(path, locale.value);
+const t = (value: string) => accountText(locale.value, value);
+useHead(() => ({ htmlAttrs: { lang: locale.value ?? "ka" } }));
 const globalStore = useGlobalStore();
 const { getOwnedOrders } = useCommerceApi();
 
@@ -97,19 +104,19 @@ onMounted(() => {
 });
 
 useNoindexPage({
-  title: "ჩემი შეკვეთები",
+  title: t("ჩემი შეკვეთები"),
   description:
-    "გადახედე შეკვეთების ისტორიას და მიმდინარე tracking სტატუსებს FlexDrive-ის პროფილში.",
+    t("გადახედე შეკვეთების ისტორიას და მიმდინარე tracking სტატუსებს FlexDrive-ის პროფილში."),
 });
 </script>
 
 <template>
-  <ProfileShell
+  <ProfileShell :locale="locale"
     active-section="orders"
-    title="ჩემი შეკვეთები"
-    eyebrow="შეკვეთები"
+    :title="t('ჩემი შეკვეთები')"
+    :eyebrow="t('შეკვეთები')"
     compact-mobile
-    subtitle="აქ ნახავ შეკვეთების ისტორიას და თითოეულის მიმდინარე სტატუსს."
+    :subtitle="t('აქ ნახავ შეკვეთების ისტორიას და თითოეულის მიმდინარე სტატუსს.')"
   >
     <ProfileOrdersSkeleton v-if="isInitialLoading" />
 
@@ -118,22 +125,22 @@ useNoindexPage({
       class="rounded-[24px] border border-error/30 bg-surface p-4 text-sm text-text-secondary shadow-[0_24px_60px_-38px_var(--shadow-color)] sm:rounded-[28px] sm:p-6"
     >
       <p class="text-base font-semibold text-text-primary">
-        შეკვეთების ისტორიის ჩატვირთვა ვერ მოხერხდა.
+        {{ t("შეკვეთების ისტორიის ჩატვირთვა ვერ მოხერხდა.") }}
       </p>
       <p class="mt-2">
-        გთხოვ სცადო თავიდან ან მოგვიანებით დაბრუნდე ამ გვერდზე.
+        {{ t("გთხოვ სცადო თავიდან ან მოგვიანებით დაბრუნდე ამ გვერდზე.") }}
       </p>
       <div class="mt-4 flex flex-col gap-3 sm:flex-row">
         <BaseButton type="button" variant="primary" @click="retryLoad">
-          თავიდან ცდა
+          {{ t("თავიდან ცდა") }}
         </BaseButton>
-        <BaseButton as="nuxt-link" to="/" variant="secondary">
-          მთავარზე დაბრუნება
+        <BaseButton as="nuxt-link" :to="localPath('/')" variant="secondary">
+          {{ t("მთავარზე დაბრუნება") }}
         </BaseButton>
       </div>
     </section>
 
-    <ProfileOrdersList
+    <ProfileOrdersList :locale="locale"
       v-else
       :orders="orders"
       :summary="summary"

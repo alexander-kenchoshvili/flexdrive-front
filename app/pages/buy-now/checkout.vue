@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { presentError, uiText } from "~/utils/uiLocale";
+import { commerceLocale, commerceLocalePath } from "~/utils/commerceLocale";
+import { checkoutCount, commerceText } from "~/utils/commerceCopy";
 import AppBreadcrumbs from "~/components/common/AppBreadcrumbs.vue";
 import BaseButton from "~/components/common/BaseButton.vue";
 import CheckoutFormSections from "~/components/commerce/CheckoutFormSections.vue";
@@ -37,9 +40,19 @@ type BreadcrumbItem = {
 
 definePageMeta({
   skipCmsLoader: true,
+  alias: ["/en/buy-now/checkout", "/ru/buy-now/checkout"],
 });
 
 const route = useRoute();
+const locale = computed(() => commerceLocale(route.path));
+useHead(() => ({ htmlAttrs: { lang: locale.value ?? "ka" } }));
+const t = (value: string) => uiText(locale.value, commerceText(locale.value, value));
+const showError = (value?: string | null) => {
+  const amount = value?.match(/^განვადება და დაყავი ხელმისაწვდომია ([\d.,\s]+) ₾-დან, მიწოდების ჩათვლით\.$/)?.[1];
+  if (amount) return t("განვადება და დაყავი ხელმისაწვდომია {amount} ₾-დან, მიწოდების ჩათვლით.").replace("{amount}", amount);
+  return presentError(locale.value, value, value ? t(value) : "");
+};
+const localPath = (path: string) => commerceLocalePath(path, locale.value);
 const globalStore = useGlobalStore();
 const buyNowStore = useBuyNowStore();
 const { checkoutBuyNow, startBuyNowCardPayment, startCredoApplication } = useCommerceApi();
@@ -124,15 +137,15 @@ const sanitizeReturnTo = (value: unknown) => {
 };
 
 const breadcrumbItems = computed<BreadcrumbItem[]>(() => [
-  { label: "მთავარი", to: "/" },
-  { label: "სწრაფი ყიდვა" },
-  { label: "შეკვეთის გაფორმება" },
+  { label: t("მთავარი"), to: localPath("/") },
+  { label: t("სწრაფი ყიდვა") },
+  { label: t("შეკვეთის გაფორმება") },
 ]);
 
-const lineItemLabel = computed(() => `${buyNowStore.itemCount} პროდუქტი`);
+const lineItemLabel = computed(() => checkoutCount(locale.value, buyNowStore.itemCount));
 const returnToQuery = computed(() => sanitizeReturnTo(route.query.return_to));
 const returnToProduct = () => navigateTo(buyNowStore.resolvedReturnToProduct);
-const submitLabel = computed(() => "შეკვეთის დადასტურება");
+const submitLabel = computed(() => t("შეკვეთის დადასტურება"));
 const deliveryPrice = computed(
   () => deliveryQuote.value?.customer_delivery_price ?? null,
 );
@@ -193,7 +206,7 @@ const { record: recordCheckoutProgress, recordFormInvalid } = useCheckoutProgres
 
 const buyNowInlineMessage = computed(() => {
   if (formError.value) {
-    return formError.value;
+    return showError(formError.value);
   }
 
   const issues = buyNowStore.issues as CommerceBuyNowIssue[];
@@ -204,14 +217,14 @@ const buyNowInlineMessage = computed(() => {
   const issueTypes = new Set(issues.map((issue) => issue.issue_type));
 
   if (issueTypes.has("unavailable") || issueTypes.has("out_of_stock")) {
-    return "პროდუქტი აღარ არის ხელმისაწვდომი. დაბრუნდი პროდუქტის გვერდზე და გადაამოწმე ხელმისაწვდომობა.";
+    return t("პროდუქტი აღარ არის ხელმისაწვდომი. დაბრუნდი პროდუქტის გვერდზე და გადაამოწმე ხელმისაწვდომობა.");
   }
 
   if (issueTypes.has("quantity_adjusted")) {
-    return "მოთხოვნილი რაოდენობა აღარ შეესაბამება ხელმისაწვდომ მარაგს. გადაამოწმე განახლებული რაოდენობა და დაადასტურე გაგრძელება.";
+    return t("მოთხოვნილი რაოდენობა აღარ შეესაბამება ხელმისაწვდომ მარაგს. გადაამოწმე განახლებული რაოდენობა და დაადასტურე გაგრძელება.");
   }
 
-  return "პროდუქტის ფასი შეიცვალა. გადაამოწმე განახლებული ფასი და დაადასტურე გაგრძელება.";
+  return t("პროდუქტის ფასი შეიცვალა. გადაამოწმე განახლებული ფასი და დაადასტურე გაგრძელება.");
 });
 
 const isInitialLoading = computed(
@@ -441,13 +454,13 @@ const submitForm = validateSubmit(
 
     recordCheckoutProgress("submitted");
     if (isCredoMethod(submittedValues.payment_method) && deliveryQuoteReady.value && !credoAmount.value.eligible) {
-      formError.value = `განვადება და დაყავი ხელმისაწვდომია ${credoAmount.value.minimumLabel} ₾-დან, მიწოდების ჩათვლით.`;
+      formError.value = "განვადება და დაყავი ხელმისაწვდომია {amount} ₾-დან, მიწოდების ჩათვლით.".replace("{amount}", credoAmount.value.minimumLabel);
       return;
     }
     if (!deliveryQuoteReady.value) {
       if (deliveryQuoteError.value) recordCheckoutProgress("quote_error");
       formError.value =
-        deliveryQuoteError.value || "ჯერ გამოთვალეთ მიწოდების ფასი.";
+        deliveryQuoteError.value || t("ჯერ გამოთვალეთ მიწოდების ფასი.");
       return;
     }
 
@@ -522,7 +535,7 @@ const submitForm = validateSubmit(
       clearFormDraft();
       clearKey();
       buyNowStore.clear();
-      await navigateTo(`/checkout/success/${order.public_token}`);
+      await navigateTo(localPath(`/checkout/success/${order.public_token}`));
     } catch (submitError) {
       if (isCredoMethod(submittedValues.payment_method)) {
         const payload = extractApiErrorPayload(submitError) as { application?: import("~/types/commerce").CommerceCredoApplication } | null;
@@ -573,7 +586,7 @@ const submitForm = validateSubmit(
 
         formError.value =
           paymentError?.detail ||
-          "ბარათით გადახდის დაწყება ვერ მოხერხდა. თანხა არ ჩამოჭრილა.";
+          t("ბარათით გადახდის დაწყება ვერ მოხერხდა. თანხა არ ჩამოჭრილა.");
         await scrollToSubmitFeedback();
         return;
       }
@@ -731,9 +744,9 @@ onMounted(() => {
 });
 
 useNoindexPage({
-  title: "სწრაფი ყიდვა",
+  title: t("სწრაფი ყიდვა"),
   description:
-    "შეავსე საკონტაქტო და მიწოდების ინფორმაცია სწრაფი ყიდვის დასასრულებლად.",
+    t("შეავსე საკონტაქტო და მიწოდების ინფორმაცია სწრაფი ყიდვის დასასრულებლად."),
 });
 </script>
 
@@ -754,13 +767,12 @@ useNoindexPage({
             <h1
               class="title-under-xs text-[34px] font-extrabold upper leading-tight text-text-primary md:text-[44px]"
             >
-              სწრაფი ყიდვა
+              {{ t("სწრაფი ყიდვა") }}
             </h1>
             <p
               class="subtitle-under-xs mt-2 text-sm leading-6 text-text-secondary md:mt-3 md:text-base md:leading-7"
             >
-              შეავსე საკონტაქტო და მიწოდების ინფორმაცია და დაადასტურე შეკვეთა
-              პირდაპირ ამ პროდუქტისთვის.
+              {{ t("შეავსე საკონტაქტო და მიწოდების ინფორმაცია და დაადასტურე შეკვეთა პირდაპირ ამ პროდუქტისთვის.") }}
             </p>
           </div>
 
@@ -779,21 +791,21 @@ useNoindexPage({
           class="rounded-[24px] border border-error/30 bg-surface p-4 text-sm text-text-secondary shadow-[0_24px_60px_-38px_var(--shadow-color)] md:p-6"
         >
           <p class="text-base font-semibold text-text-primary">
-            სწრაფი ყიდვის ჩატვირთვა ვერ მოხერხდა.
+            {{ t("სწრაფი ყიდვის ჩატვირთვა ვერ მოხერხდა.") }}
           </p>
           <p class="mt-2">
-            {{ buyNowStore.error || "გთხოვ, სცადო ხელახლა ან დაბრუნდე პროდუქტზე." }}
+            {{ showError(buyNowStore.error) || t("გთხოვ, სცადო ხელახლა ან დაბრუნდე პროდუქტზე.") }}
           </p>
           <div class="mt-4 flex flex-col gap-3 sm:flex-row">
             <BaseButton type="button" variant="primary" @click="retryLoad">
-              თავიდან ცდა
+              {{ t("თავიდან ცდა") }}
             </BaseButton>
             <BaseButton
               type="button"
               @click="returnToProduct"
               variant="secondary"
             >
-              პროდუქტის გვერდზე დაბრუნება
+              {{ t("პროდუქტის გვერდზე დაბრუნება") }}
             </BaseButton>
           </div>
         </section>
@@ -803,12 +815,12 @@ useNoindexPage({
           class="rounded-[24px] border border-warning/30 bg-surface p-4 text-sm text-text-secondary shadow-[0_24px_60px_-38px_var(--shadow-color)] md:p-6"
         >
           <p class="text-base font-semibold text-text-primary">
-            სწრაფი ყიდვის სესია აღარ არის აქტიური.
+            {{ t("სწრაფი ყიდვის სესია აღარ არის აქტიური.") }}
           </p>
           <p class="mt-2">
             {{
-              buyNowStore.error ||
-              "დაბრუნდი პროდუქტის გვერდზე და დაიწყე სწრაფი ყიდვა თავიდან."
+              showError(buyNowStore.error) ||
+              t("დაბრუნდი პროდუქტის გვერდზე და დაიწყე სწრაფი ყიდვა თავიდან.")
             }}
           </p>
           <div class="mt-4 flex flex-col gap-3 sm:flex-row">
@@ -817,10 +829,10 @@ useNoindexPage({
               @click="returnToProduct"
               variant="primary"
             >
-              პროდუქტის გვერდზე დაბრუნება
+              {{ t("პროდუქტის გვერდზე დაბრუნება") }}
             </BaseButton>
-            <BaseButton as="nuxt-link" to="/catalog" variant="secondary">
-              კატალოგში დაბრუნება
+            <BaseButton as="nuxt-link" :to="localPath('/catalog')" variant="secondary">
+              {{ t("კატალოგში დაბრუნება") }}
             </BaseButton>
           </div>
         </section>
@@ -839,13 +851,13 @@ useNoindexPage({
                 v-if="buyNowStore.error && !buyNowStore.hasInactiveState"
                 class="rounded-[20px] border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-text-secondary md:px-4 md:py-3"
               >
-                {{ buyNowStore.error }}
+                {{ showError(buyNowStore.error) }}
               </div>
 
               <p v-if="activeCredoApplicationPath" class="mb-4 rounded-xl border border-border-default bg-surface p-4 text-sm text-text-primary">
-                <button type="button" class="font-semibold underline underline-offset-4" @click="navigateTo(activeCredoApplicationPath)">კრედოს განაცხადის ნახვა</button>
+                <button type="button" class="font-semibold underline underline-offset-4" @click="navigateTo(activeCredoApplicationPath)">{{ t("კრედოს განაცხადის ნახვა") }}</button>
               </p>
-              <CheckoutFormSections
+              <CheckoutFormSections :locale="locale"
                 v-model:buyer-type="buyerType"
                 v-model:personal-number="personalNumber"
                 v-model:company-name="companyName"
@@ -895,14 +907,14 @@ useNoindexPage({
             </div>
 
             <div class="min-w-0 max-w-full xl:sticky xl:top-40">
-              <CheckoutSummaryCard
+              <CheckoutSummaryCard :locale="locale"
                 :items="buyNowStore.summaryItems"
                 :item-count="buyNowStore.itemCount"
                 :subtotal="buyNowStore.subtotal"
                 :delivery-price="deliveryPrice"
-                :delivery-label="deliveryServiceSlug === 'fast' ? 'სწრაფი მიტანა' : 'სტანდარტული მიტანა'"
+                :delivery-label="deliveryServiceSlug === 'fast' ? t('სწრაფი მიტანა') : t('სტანდარტული მიტანა')"
                 :delivery-pending="deliveryQuotePending"
-                :delivery-error="deliveryQuoteError"
+                :delivery-error="showError(deliveryQuoteError)"
                 :total="checkoutTotal"
                 :show-vat="buyerType === 'legal_entity'"
                 :error-message="buyNowStore.hasBlockingIssues ? buyNowInlineMessage : null"
@@ -920,7 +932,7 @@ useNoindexPage({
                 "
                 :submit-label="submitLabel"
                 :allow-submit="buyNowStore.isCheckoutAvailable"
-                secondary-action-label="პროდუქტის გვერდზე დაბრუნება"
+                :secondary-action-label="t('პროდუქტის გვერდზე დაბრუნება')"
                 secondary-action-as="button"
                 @secondary-action="returnToProduct"
                 source-mode="buy_now"
@@ -952,7 +964,7 @@ useNoindexPage({
                 <p
                   class="checkout-mobile-total-label text-xs font-medium uppercase tracking-[0.12em] text-text-muted"
                 >
-                  სულ
+                  {{ t("სულ") }}
                 </p>
                 <p
                   class="checkout-mobile-total mt-1 text-[22px] font-extrabold leading-none text-accent-primary md:text-2xl"
@@ -993,17 +1005,17 @@ useNoindexPage({
                 variant="primary"
                 class="w-full px-4 py-2.5 text-[12px] upper sm:w-auto sm:whitespace-nowrap md:px-5 md:py-3 md:text-sm"
               >
-                პროდუქტის გვერდზე დაბრუნება
+                {{ t("პროდუქტის გვერდზე დაბრუნება") }}
               </BaseButton>
 
               <BaseButton
                 v-if="!buyNowStore.isCheckoutAvailable"
                 as="nuxt-link"
-                to="/catalog"
+                :to="localPath('/catalog')"
                 variant="secondary"
                 class="w-full px-4 py-2.5 text-[12px] upper sm:w-auto sm:whitespace-nowrap md:px-5 md:py-3 md:text-sm"
               >
-                კატალოგში დაბრუნება
+                {{ t("კატალოგში დაბრუნება") }}
               </BaseButton>
             </div>
           </div>

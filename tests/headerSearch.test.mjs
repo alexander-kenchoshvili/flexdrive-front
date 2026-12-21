@@ -1,7 +1,9 @@
+import { catalogLocaleModules } from "./helpers/catalogLocale.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
+import { headerCopy } from "./helpers/headerCopy.mjs";
 import { catalogSearchTextRuntime } from "./helpers/catalogSearchText.mjs";
 
 const require = createRequire(import.meta.url);
@@ -35,6 +37,7 @@ async function mountSearch(location, options = {}) {
   const animationFrames = [], readyPaths = [], scrollCalls = [];
   const runFrames = () => animationFrames.splice(0).forEach((callback) => callback());
   const mocks = {
+    "~/utils/headerCopy": { headerCopy },
     "~/composables/catalog/useVinSearchMarketing": { useVinSearchMarketing: () => ({ track: () => {} }) },
     "~/composables/catalog/useVehicleInterestTracking": { useVehicleInterestTracking: () => ({ capture: async () => {} }) },
     "~/composables/catalog/useCatalogSearchText": { useCatalogSearchText: catalogSearchTextRuntime(useRoute) },
@@ -68,7 +71,7 @@ async function mountSearch(location, options = {}) {
     setup() {
       search = new Function("require", "exports", ...Object.keys(globals),
         `${outputText}\nreturn { compactMobileFilters, searchInToolbar, isMobileOpen, selectedVariant, updateYear, vinPending, vinMessage, isVinQuery, searchText, clearFilters, selectedMake, selectedModel, selectedYear, selectedCategories, updateMake, updateModel, models, years, vehiclePending, filterError, ensureFiltersLoaded, handleInputKeydown, submitSearch, goToSuggestion, openDesktopPanel, closeDesktopPanel, openMobileSheet, closeMobileSheet, dismissSuggestions, suggestions, suggestionsPending, suggestionsError, showSuggestionList, showNoResults, lastCompletedQuery };`,
-      )((name) => mocks[name] ?? require(name), {}, ...Object.values(globals));
+      )((name) => mocks[name] ?? catalogLocaleModules[name] ?? require(name), {}, ...Object.values(globals));
       return () => null;
     },
   });

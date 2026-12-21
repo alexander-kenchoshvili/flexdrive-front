@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { homeInterface, type HomeLocale } from "~/utils/homeCopy";
 import {
   ArchiveBoxIcon,
   BoltIcon,
@@ -35,9 +36,11 @@ type HowItWorksItem = {
 };
 
 const props = defineProps<{
+  locale?: HomeLocale;
   item: HowItWorksItem;
   index: number;
 }>();
+const copy = computed(() => homeInterface[props.locale ?? "ka"]);
 
 const iconMap: Record<HowItWorksStepIcon, Component> = {
   search: MagnifyingGlassIcon,
@@ -53,7 +56,7 @@ const iconMap: Record<HowItWorksStepIcon, Component> = {
 };
 
 const title = computed(
-  () => sanitizeText(props.item.title) || `ნაბიჯი ${props.index + 1}`,
+  () => sanitizeText(props.item.title) || `${copy.value.step} ${props.index + 1}`,
 );
 const descriptionSegments = computed(() =>
   splitBracketAccentSegments(props.item.description),

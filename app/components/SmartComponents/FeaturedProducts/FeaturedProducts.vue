@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { catalogLocalePath } from "~/utils/catalogLocale";
+import { homeInterface } from "~/utils/homeCopy";
 import { ArrowRightIcon } from "@heroicons/vue/20/solid";
 import { Swiper, SwiperSlide } from "swiper/vue";
 import { Autoplay } from "swiper/modules";
@@ -16,6 +18,8 @@ import ProductCard from "../ProductCatalog/parts/ProductCard.vue";
 const props = defineProps<{
   data?: SmartComponentData;
 }>();
+const locale = computed(() => props.data?.displayLocale);
+const copy = computed(() => homeInterface[locale.value ?? "ka"]);
 
 const { getCatalogProducts } = useCatalogApi();
 
@@ -27,31 +31,41 @@ const activeDotIndex = ref(0);
 const dotCount = ref(1);
 
 const sectionTitle = computed(
-  () => (props.data?.title as string) || "გამორჩეული ავტონაწილები",
+  () => (props.data?.title as string) || copy.value.featured,
 );
 const sectionSubtitle = computed(() => (props.data?.subtitle as string) || "");
 const sectionButtonText = computed(
-  () => (props.data?.buttonText as string) || "ყველა პროდუქტის ნახვა",
+  () => (props.data?.buttonText as string) || copy.value.allProducts,
 );
 
 const featuredProducts = computed<CatalogProductCardData[]>(() => {
   const items = productsResponse.value?.results ?? [];
-  return items.map((item) => ({
-    id: item.id,
-    slug: item.slug,
-    name: item.name,
-    subtitle: item.short_description,
-    card: item.card,
-    category: item.category?.name,
-    price: Number(item.price),
-    priceAvailable: item.price_available,
-    purchasable: item.purchasable,
-    oldPrice: item.old_price ? Number(item.old_price) : null,
-    image: item.primary_image,
-    isNew: item.is_new,
-    inStock: item.in_stock,
-    onSale: item.on_sale,
-  }));
+  const lang = locale.value;
+  const cards = lang ? props.data?.home_translations?.[lang]?.cards : undefined;
+  return items.map((item) => {
+    const text = (lang ? item.localized_cards?.[lang] : undefined) ?? cards?.[item.slug];
+    return {
+      id: item.id,
+      slug: item.slug,
+      name: text?.name ?? item.name,
+      subtitle: text?.subtitle ?? item.short_description,
+      card: text?.subtitle && item.card ? { ...item.card, description: text.subtitle } : item.card,
+      category: text?.category ?? item.category?.name,
+      price: Number(item.price),
+      priceAvailable: item.price_available,
+      purchasable: item.purchasable,
+      oldPrice: item.old_price ? Number(item.old_price) : null,
+      image: item.primary_image,
+      isNew: item.is_new,
+      inStock: item.in_stock,
+      onSale: item.on_sale,
+    };
+  });
+});
+
+const localizedSlugs = computed(() => {
+  const lang = locale.value;
+  return new Set(lang ? productsResponse.value?.results.filter((item) => item.localized_cards?.[lang]).map((item) => item.slug) : []);
 });
 
 const canLoop = computed(() => featuredProducts.value.length > 1);
@@ -134,7 +148,7 @@ await loadFeaturedProducts();
 
           <BaseButton
             as="nuxt-link"
-            to="/catalog"
+            :to="catalogLocalePath('/catalog', locale)"
             variant="accent-outline"
             size="sm"
             class="upper hidden !rounded-lg px-4 text-[13px] leading-5 sm:inline-flex sm:w-auto sm:shrink-0"
@@ -151,14 +165,14 @@ await loadFeaturedProducts();
         v-if="productsPending"
         class="rounded-lg border border-border-default bg-surface p-4 text-center text-[14px] font-medium leading-5 text-text-secondary"
       >
-        პროდუქტები იტვირთება...
+        {{ copy.productsLoading }}
       </div>
 
       <div
         v-else-if="productsError"
         class="rounded-lg border border-error/35 bg-surface p-4 text-center text-[14px] font-medium leading-5 text-text-secondary"
       >
-        გამორჩეული პროდუქტების ჩატვირთვა ვერ მოხერხდა.
+        {{ copy.productsError }}
       </div>
 
       <div v-else>
@@ -190,7 +204,7 @@ await loadFeaturedProducts();
                 :key="`${product.id}-${index}`"
                 class="h-auto"
               >
-                <ProductCard :product="product" />
+                <ProductCard :locale="locale" :localized-link="localizedSlugs.has(product.slug)" :product="product" />
               </SwiperSlide>
             </Swiper>
 
@@ -205,7 +219,7 @@ await loadFeaturedProducts();
                     ? 'w-6 bg-accent-primary'
                     : 'w-2 bg-border-muted hover:bg-accent-primary/60'
                 "
-                :aria-label="`გამორჩეული პროდუქტების სლაიდი ${dotIndex}`"
+                :aria-label="`${copy.productSlide} ${dotIndex}`"
                 :aria-current="
                   dotIndex - 1 === activeDotIndex ? 'true' : undefined
                 "
@@ -215,7 +229,7 @@ await loadFeaturedProducts();
 
             <BaseButton
               as="nuxt-link"
-              to="/catalog"
+              :to="catalogLocalePath('/catalog', locale)"
               variant="accent-outline"
               size="sm"
               :full-width="true"
@@ -232,6 +246,8 @@ await loadFeaturedProducts();
               <ProductCard
                 v-for="product in featuredProducts"
                 :key="product.id"
+                :locale="locale"
+                :localized-link="localizedSlugs.has(product.slug)"
                 :product="product"
               />
             </div>

@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { uiText } from "~/utils/uiLocale";
 import SkeletonBlock from "~/components/common/skeleton/SkeletonBlock.vue";
 import SkeletonText from "~/components/common/skeleton/SkeletonText.vue";
+import type { HomeLocale } from "~/utils/homeCopy";
 import type { CatalogProductCardData, CatalogVinContext } from "~/types/catalog";
 import ProductCard from "./ProductCard.vue";
 
@@ -8,6 +10,7 @@ const skeletonItems = Array.from({ length: 15 }, (_, index) => index);
 
 withDefaults(
   defineProps<{
+    locale?: HomeLocale;
     products?: CatalogProductCardData[];
     vinContext?: CatalogVinContext;
     loading?: boolean;
@@ -42,6 +45,8 @@ withDefaults(
       :class="loading ? 'opacity-30' : 'opacity-100'"
     >
       <ProductCard
+        :locale="locale"
+        :localized-link="Boolean(locale)"
         v-for="(product, index) in products"
         :key="product.id"
         :product="product"
@@ -55,7 +60,7 @@ withDefaults(
       v-if="loading && products?.length"
       class="absolute inset-0 z-[1] grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 xl:grid-cols-3"
       aria-busy="true"
-      aria-label="პროდუქტები იტვირთება"
+      :aria-label="uiText(locale, 'პროდუქტები იტვირთება')"
     >
       <article
         v-for="item in skeletonItems"

@@ -6,10 +6,14 @@ import "swiper/css";
 import type { HeroSectionData } from "~/types/page";
 import HeroLegacySlide from "./HeroLegacySlide.vue";
 import HeroCatalogSlide from "./HeroCatalogSlide.vue";
+import { heroPreviewLocale, heroInterfaceCopy } from "~/utils/russianHeroPreview";
 
 const props = defineProps<{ data: HeroSectionData }>();
 const slides = computed(() => (props.data.slides || []).filter((slide) =>
   slide.title && (slide.image?.mobile || slide.image?.tablet || slide.image?.desktop)));
+const route = useRoute();
+const locale = computed(() => heroPreviewLocale(route.path));
+const copy = computed(() => locale.value ? heroInterfaceCopy[locale.value] : undefined);
 const activeIndex = ref(0);
 const reducedMotion = ref(false);
 const modules = [Autoplay];
@@ -46,8 +50,9 @@ onBeforeUnmount(() => { media?.removeEventListener("change", syncMotion); });
   <section
     v-if="slides.length"
     class="hero-carousel relative overflow-hidden bg-surface-2"
-    aria-roledescription="კარუსელი"
-    aria-label="FlexDrive-ის შეთავაზებები"
+    :lang="locale"
+    :aria-roledescription="copy?.carousel ?? 'კარუსელი'"
+    :aria-label="copy?.offers ?? 'FlexDrive-ის შეთავაზებები'"
   >
     <Swiper
       :modules="modules"
@@ -63,7 +68,7 @@ onBeforeUnmount(() => { media?.removeEventListener("change", syncMotion); });
       @slide-change="syncIndex"
     >
       <SwiperSlide :inert="activeIndex !== 0" :aria-hidden="activeIndex !== 0" role="group" :aria-label="`1 / ${slides.length + 1}`">
-        <HeroLegacySlide :data="data" />
+        <HeroLegacySlide :data="data" :locale="locale" />
       </SwiperSlide>
       <SwiperSlide
         v-for="(slide, index) in slides"
@@ -73,17 +78,20 @@ onBeforeUnmount(() => { media?.removeEventListener("change", syncMotion); });
         role="group"
         :aria-label="`${index + 2} / ${slides.length + 1}`"
       >
-        <HeroCatalogSlide :slide="slide" />
+        <HeroCatalogSlide
+          :slide="slide"
+          :locale="locale"
+        />
       </SwiperSlide>
     </Swiper>
 
-    <div class="relative z-10 flex min-h-11 items-center justify-center bg-surface" role="group" aria-label="აირჩიე ბანერი">
+    <div class="relative z-10 flex min-h-11 items-center justify-center bg-surface" role="group" :aria-label="copy?.chooseBanner ?? 'აირჩიე ბანერი'">
       <button
         v-for="number in slides.length + 1"
         :key="number"
         type="button"
         class="flex h-11 w-11 items-center justify-center rounded-full"
-        :aria-label="`${number === 1 ? 'განვადება' : 'ავტონაწილები'} — ბანერი ${number}`"
+        :aria-label="`${number === 1 ? (copy?.installment ?? 'განვადება') : (copy?.parts ?? 'ავტონაწილები')} — ${copy?.banner ?? 'ბანერი'} ${number}`"
         :aria-current="activeIndex === number - 1 ? 'true' : undefined"
         @click="goToSlide(number - 1)"
       >
@@ -91,7 +99,7 @@ onBeforeUnmount(() => { media?.removeEventListener("change", syncMotion); });
       </button>
     </div>
   </section>
-  <HeroLegacySlide v-else :data="data" />
+  <HeroLegacySlide v-else :data="data" :locale="locale" />
 </template>
 
 <style scoped>

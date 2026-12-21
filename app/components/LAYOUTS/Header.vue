@@ -1,15 +1,28 @@
 <script setup lang="ts">
+import { blogLocale, blogLocalePath } from "~/utils/blogLocale";
+import { isVehicleDirectoryPath, vehicleLocale, vehicleLocalePath } from "~/utils/vehicleLocale";
+import { supportLocale, supportLocalePath } from "~/utils/supportLocale";
+import { accountLocale } from "~/utils/accountLocale";
 import { MoonIcon, SunIcon, UserCircleIcon } from "@heroicons/vue/24/outline";
 import { defineComponent, Teleport } from "vue";
 import { ClientOnly } from "#components";
 import { useMediaQuery } from "@vueuse/core";
 import { canonicalPublicPageLink } from "~/utils/canonicalPages";
+import { headerCopy, type HeaderLocale } from "~/utils/headerCopy";
+import { catalogLocale, catalogLocalePath, catalogSourcePath } from "~/utils/catalogLocale";
+import { commerceLocale, commerceLocalePath } from "~/utils/commerceLocale";
+import HomeLanguageSwitcher from "./HomeLanguageSwitcher.vue";
+import { heroPreviewLocale, isHeroPreview } from "~/utils/russianHeroPreview";
 
 const route = useRoute();
-const isCatalogListing = computed(() => /^\/catalog(?:\/category\/[^/]+)?\/?$/.test(route.path));
+const locale = computed(() => heroPreviewLocale(route.path) ?? catalogLocale(route.path) ?? commerceLocale(route.path) ?? accountLocale(route.path) ?? supportLocale(route.path) ?? blogLocale(route.path) ?? vehicleLocale(route.path));
+const copy = computed(() => headerCopy[locale.value ?? "ka"]);
+const homePath = computed(() => locale.value ? `/${locale.value}` : "/");
+const isHome = computed(() => route.path === "/" || isHeroPreview(route.path));
+const isCatalogListing = computed(() => /^\/catalog(?:\/category\/[^/]+)?\/?$/.test(catalogSourcePath(route.path)));
 // Use the same wrapper for this header instance on SSR, hydration, and client
 // navigation so the search form, refs, and Teleports are never remounted.
-const renderSearchOnServer = route.path === "/" || isCatalogListing.value;
+const renderSearchOnServer = isHome.value || isCatalogListing.value;
 const SearchWithServerMarkup = defineComponent({
   setup: (_, { slots }) => () => slots.default?.(),
 });
@@ -17,7 +30,7 @@ const searchContent = renderSearchOnServer ? SearchWithServerMarkup : ClientOnly
 
 const isVehicleMakePage = computed(() => /^\/vehicles\/[1-9]\d*-[a-z0-9-]+\/?$/.test(route.path));
 const isSearchOnlyHeader = computed(() => isCatalogListing.value || isVehicleMakePage.value);
-const collapseMobileSearch = computed(() => !isSearchOnlyHeader.value && route.path !== "/");
+const collapseMobileSearch = computed(() => !isSearchOnlyHeader.value && !isHome.value);
 const menuStore = useMenu();
 const globalStore = useGlobalStore();
 const cartStore = useCartStore();
@@ -46,7 +59,17 @@ const isAccountDialogOpen = ref(false);
 const menuItems = computed(() =>
   menuStore.menu
     .filter((item) => item.show_in_menu !== false)
-    .map((item) => ({ ...item, final_url: canonicalPublicPageLink(item.final_url) })),
+    .map((item) => {
+      const language = locale.value;
+      const finalUrl = canonicalPublicPageLink(item.final_url);
+      return {
+        ...item,
+        name: (language && item.localized_names?.[language]) || item.name,
+        final_url: finalUrl === "/" ? homePath.value : (/^\/catalog\/?$/.test(finalUrl) && language) ? catalogLocalePath("/catalog", language) : isVehicleDirectoryPath(finalUrl)
+          ? vehicleLocalePath(finalUrl, language)
+          : blogLocalePath(supportLocalePath(finalUrl, language), language),
+      };
+    }),
 );
 
 const navigationMenuItems = computed(() =>
@@ -94,12 +117,12 @@ const showAuthenticatedAuthUi = computed(
 );
 
 const themeToggleLabel = computed(() =>
-  isDark.value ? "ღიაზე გადასვლა" : "მუქზე გადასვლა",
+  isDark.value ? copy.value.switchLight : copy.value.switchDark,
 );
 
 const cartItemCount = computed(() => cartStore.itemCount);
 const wishlistItemCount = computed(() => wishlistStore.count);
-const wishlistTarget = computed(() => "/wishlist");
+const wishlistTarget = computed(() => commerceLocalePath("/wishlist", locale.value));
 
 const accountDisplayName = computed(() => {
   if (!globalStore.authResolved) return "";
@@ -121,10 +144,10 @@ const accountInitial = computed(
 );
 
 const accountButtonLabel = computed(() => {
-  if (!isAuthResolved.value) return "ანგარიშის ჩატვირთვა";
+  if (!isAuthResolved.value) return copy.value.loadingAccount;
   return isAuthenticated.value
-    ? "ჩემი ანგარიშის გახსნა"
-    : "შესვლა ან რეგისტრაცია";
+    ? copy.value.openAccount
+    : copy.value.signInOrRegister;
 });
 
 const runStoreLoad = async (loader: () => Promise<unknown>) => {
@@ -240,12 +263,13 @@ onBeforeUnmount(() => {
 <template>
   <header
     data-site-header
+    :lang="locale"
     class="sticky top-0 z-40 border-b border-header-border bg-header-bg shadow-[0_14px_34px_-24px_var(--shadow-color)]"
   >
     <div class="container-fluid px-3 py-1.5 sm:px-4 md:py-2.5">
       <div class="flex min-h-[48px] flex-wrap items-center gap-2 sm:gap-3 md:min-h-[58px] md:flex-nowrap max-[768px]:!flex-wrap lg:gap-4">
         <NuxtLink
-          to="/"
+          :to="homePath"
           class="site-logo-link order-1 inline-flex shrink-0 items-center no-underline"
           aria-label="FlexDrive"
         >
@@ -268,7 +292,7 @@ onBeforeUnmount(() => {
         <nav
           v-if="navigationMenuItems.length"
           class="order-2 hidden min-w-0 flex-1 min-[1089px]:mx-4 min-[1089px]:block xl:mx-6"
-          aria-label="მთავარი ნავიგაცია"
+          :aria-label="copy.navigation"
         >
           <ul class="flex min-h-10 items-center justify-center gap-1 overflow-x-auto xl:gap-2">
             <li v-for="item in navigationMenuItems" :key="item.id" class="shrink-0">
@@ -324,7 +348,7 @@ onBeforeUnmount(() => {
           <NuxtLink
             v-if="wishlistTarget"
             :to="wishlistTarget"
-            aria-label="Wishlist"
+            :aria-label="copy.wishlist"
             class="header-icon-button relative"
           >
             <BaseIcon name="wishlist" :size="20" />
@@ -343,7 +367,7 @@ onBeforeUnmount(() => {
             <BaseIcon name="wishlist" :size="20" />
           </span>
 
-          <NuxtLink to="/cart" aria-label="კალათა" class="header-icon-button relative">
+          <NuxtLink :to="commerceLocalePath('/cart', locale)" :aria-label="copy.cart" class="header-icon-button relative">
             <BaseIcon name="cart" :size="20" />
             <span
               v-if="cartStore.initialized && cartItemCount > 0"
@@ -352,6 +376,8 @@ onBeforeUnmount(() => {
               {{ cartItemCount }}
             </span>
           </NuxtLink>
+
+          <HomeLanguageSwitcher :locale="locale" />
 
           <button
             type="button"
@@ -373,7 +399,7 @@ onBeforeUnmount(() => {
 
           <button
             type="button"
-            aria-label="მენიუ"
+            :aria-label="copy.menu"
             :aria-expanded="isMobileMenuOpen"
             aria-controls="mobile-nav-drawer"
             class="header-icon-button header-menu-button"
@@ -398,6 +424,7 @@ onBeforeUnmount(() => {
         >
           <div class="container-fluid px-3 py-2 sm:px-4 sm:py-3 md:py-4" :class="{ 'max-[768px]:!pt-0 max-[768px]:!pb-1.5': isCatalogListing }">
             <HeaderSearch
+              :locale="locale"
               inline
               :collapse-mobile-filters="collapseMobileSearch"
               :hide-vehicle-filters="isSearchOnlyHeader"
@@ -421,6 +448,7 @@ onBeforeUnmount(() => {
   <div id="header-mobile-filters" class="relative z-30 min-[769px]:hidden" />
 
   <HeaderAccountDialog
+    :locale="locale"
     :show="isAccountDialogOpen"
     :is-resolved="isAuthResolved"
     :is-authenticated="isAuthenticated"
@@ -438,6 +466,7 @@ onBeforeUnmount(() => {
     >
       <aside
         id="mobile-nav-drawer"
+        :lang="locale"
         class="absolute left-0 top-0 flex h-full w-[86%] max-w-[360px] flex-col border-r border-header-border bg-header-bg shadow-[0_24px_70px_-36px_rgba(2,6,23,0.45)]"
         @click.stop
       >
@@ -445,7 +474,7 @@ onBeforeUnmount(() => {
           class="flex items-center justify-between border-b border-header-border px-4 py-4"
         >
           <NuxtLink
-            to="/"
+            :to="homePath"
             class="inline-flex shrink-0 items-center no-underline"
             aria-label="FlexDrive"
             @click="closeMobileMenu"
@@ -455,7 +484,7 @@ onBeforeUnmount(() => {
 
           <button
             type="button"
-            aria-label="მენიუს დახურვა"
+            :aria-label="copy.closeMenu"
             class="header-icon-button"
             @click="closeMobileMenu"
           >
@@ -486,10 +515,10 @@ onBeforeUnmount(() => {
               </span>
               <span class="min-w-0">
                 <span class="upper block text-sm font-semibold text-text-primary">
-                  {{ isDark ? "მუქი რეჟიმი" : "ღია რეჟიმი" }}
+                  {{ isDark ? copy.darkMode : copy.lightMode }}
                 </span>
                 <span class="mt-0.5 block truncate text-xs text-text-muted">
-                  {{ isDark ? "ღიაზე გადასვლა" : "მუქზე გადასვლა" }}
+                  {{ themeToggleLabel }}
                 </span>
               </span>
             </span>
@@ -527,7 +556,7 @@ onBeforeUnmount(() => {
               v-if="navigationMenuItems.length === 0"
               class="px-1 py-2 text-sm text-text-muted"
             >
-              მენიუ ცარიელია
+              {{ copy.emptyMenu }}
             </li>
           </ul>
         </nav>
