@@ -29,7 +29,7 @@ const aliasedRoutes = readdirSync(new URL("pages/", app), { recursive: true })
     return [{ path, alias, component: page }];
   });
 
-function setup(availability = null) {
+function setup(availability = null, prepareCatalogProduct = () => assert.fail('Unexpected product preload')) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [...aliasedRoutes, { path: "/:slug(.*)*", component: page }],
@@ -38,21 +38,29 @@ function setup(availability = null) {
     get path() { return router.currentRoute.value.path; },
     get query() { return router.currentRoute.value.query; },
     get hash() { return router.currentRoute.value.hash; },
+    get params() { return router.currentRoute.value.params; },
   };
+  const prepared = vue.ref(null);
   const globals = {
     ...vue,
     useRoute: () => route,
+    useRouter: () => router,
+    useNuxtApp: () => ({ runWithContext: (callback) => callback() }),
+    onBeforeUnmount() {},
     useState: () => vue.ref(availability),
     useRuntimeConfig: () => ({ public: { storefrontLocales: "en,ru" } }),
     useGlobalStore: () => ({ components: {} }),
     defineProps: () => ({ get locale() { return uiLocaleFromPath(route.path); } }),
   };
   const controls = new Function("require", "exports", ...Object.keys(globals),
-    `${outputText}\nreturn { available, languages, languageTarget };`)(
-    (name) => catalogLocaleModules[name] ?? require(name), {}, ...Object.values(globals),
+    `${outputText}\nreturn { available, languages, languageTarget, selectLanguage, switching, switchError };`)(
+    (name) => name === "~/composables/catalog/useCatalogApi"
+      ? { prepareCatalogProduct, usePreparedCatalogProduct: () => prepared }
+      : catalogLocaleModules[name] ?? require(name), {}, ...Object.values(globals),
   );
   const target = (locale) => controls.languageTarget(controls.languages.find(({ code }) => code === locale));
-  return { router, target, available: controls.available };
+  const click = (locale, event) => controls.selectLanguage(event, controls.languages.find(({ code }) => code === locale));
+  return { router, target, click, prepared, available: controls.available, switching: controls.switching, switchError: controls.switchError };
 }
 
 test("all localized page aliases switch in both directions with the same query and anchor", async () => {
@@ -112,3 +120,83 @@ test("cart checkout and Buy Now checkout each retain one page identity across lo
   assert.notEqual(cartKey, buyNowKey);
 });
 
+
+const clickEvent = (options = {}) => ({
+  button: 0, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...options,
+});
+
+test("product locale navigation waits for one complete response and retains VIN context and the anchor", async () => {
+  const source = "/catalog/first";
+  const query = { make: "subaru", model: "forester", year: "2023", variant: "wilderness" };
+  const hash = "#details";
+  let resolveProduct;
+  const requests = [];
+  const { router, click, prepared, switching } = setup({ path: source, locales: ["en", "ru"] }, (...args) => {
+    requests.push(args);
+    return new Promise((resolve) => { resolveProduct = resolve; });
+  });
+  await router.push({ path: source, query, hash });
+  const original = router.currentRoute.value.fullPath;
+  const event = clickEvent();
+  const selecting = click("en", event);
+  assert.equal(event.defaultPrevented, true);
+  assert.equal(switching.value, true);
+  assert.equal(router.currentRoute.value.fullPath, original);
+  assert.deepEqual(requests[0].slice(0, 3), ["first", query, "en"]);
+  assert.equal(prepared.value, null);
+  await click("ru", clickEvent());
+  assert.equal(requests.length, 1);
+  const product = { id: 1, name: "Front lamp" };
+  resolveProduct(product);
+  await selecting;
+  assert.equal(router.currentRoute.value.fullPath, `/en${original}`);
+  assert.deepEqual(prepared.value, { fullPath: `/en${original}`, product });
+  assert.equal(switching.value, false);
+});
+
+test("a failed request keeps the current product and can be retried", async () => {
+  let attempts = 0;
+  const { router, click, switching, switchError } = setup(null, async () => {
+    attempts++;
+    if (attempts === 1) throw new Error("Offline");
+    return { id: 1, name: "Front lamp" };
+  });
+  await router.push("/catalog/first");
+  await click("en", clickEvent());
+  assert.equal(router.currentRoute.value.path, "/catalog/first");
+  assert.equal(switchError.value, true);
+  assert.equal(switching.value, false);
+  await click("en", clickEvent());
+  assert.equal(router.currentRoute.value.path, "/en/catalog/first");
+  assert.equal(switchError.value, false);
+});
+
+test("leaving the product aborts pending preload and ignores a late result", async () => {
+  let signal, resolveProduct;
+  const { router, click, prepared, switching, switchError } = setup(null, (_slug, _context, _locale, abortSignal) => {
+    signal = abortSignal;
+    return new Promise((resolve) => { resolveProduct = resolve; });
+  });
+  await router.push("/catalog/first");
+  const selecting = click("en", clickEvent());
+  await router.push("/catalog/another");
+  assert.equal(signal.aborted, true);
+  resolveProduct({ id: 1, name: "Front lamp" });
+  await selecting;
+  assert.equal(router.currentRoute.value.path, "/catalog/another");
+  assert.equal(prepared.value, null);
+  assert.equal(switching.value, false);
+  assert.equal(switchError.value, false);
+});
+
+test("modified product clicks and ordinary catalog clicks keep normal link behavior", async () => {
+  const { router, click } = setup();
+  await router.push("/catalog/first");
+  const modified = clickEvent({ ctrlKey: true });
+  await click("en", modified);
+  assert.equal(modified.defaultPrevented, false);
+  await router.push("/catalog");
+  const ordinary = clickEvent();
+  await click("en", ordinary);
+  assert.equal(ordinary.defaultPrevented, false);
+});

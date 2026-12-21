@@ -4,6 +4,7 @@ const copy: Record<HomeLocale, Record<string, string>> = {
   en: {
     "ძიება:": "Search:",
     "ენის შეცვლა": "Change language",
+    "ენის შეცვლა ვერ მოხერხდა. სცადეთ ხელახლა.": "Could not change the language. Please try again.",
     "რაოდენობა: {count} ც.": "Quantity: {count}",
     "ხელმისაწვდომია მაქსიმუმ {count} ერთეული": "Up to {count} available",
     "მაქსიმუმ {count} ერთეულია ხელმისაწვდომი": "Up to {count} available",
@@ -181,6 +182,7 @@ const copy: Record<HomeLocale, Record<string, string>> = {
   ru: {
     "ძიება:": "Поиск:",
     "ენის შეცვლა": "Сменить язык",
+    "ენის შეცვლა ვერ მოხერხდა. სცადეთ ხელახლა.": "Не удалось сменить язык. Попробуйте ещё раз.",
     "რაოდენობა: {count} ც.": "Количество: {count} шт.",
     "ხელმისაწვდომია მაქსიმუმ {count} ერთეული": "Доступно до {count} шт.",
     "მაქსიმუმ {count} ერთეულია ხელმისაწვდომი": "Доступно до {count} шт.",

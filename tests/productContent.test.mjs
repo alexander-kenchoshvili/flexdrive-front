@@ -78,12 +78,12 @@ test("fitment text is escaped and complete lists are not cut down to the first m
   assert.match(html, /&lt;img/);
 });
 
-async function page(overrides = {}, initialTab, query = {}) {
+async function page(overrides = {}, initialTab, query = {}, usePreloadedProduct = false) {
   const head = createHead({ disableDefaults: true });
   const router = createRouter({ history: createMemoryHistory(), routes: [
-    { path: "/catalog/:slug", component: stub }, { path: "/:pathMatch(.*)*", component: stub },
+    { path: "/catalog/:slug", alias: "/en/catalog/:slug", component: stub }, { path: "/:pathMatch(.*)*", component: stub },
   ] });
-  await router.push({ path: "/catalog/mirror-fd-02-0001", query });
+  await router.push({ path: usePreloadedProduct ? "/en/catalog/mirror-fd-02-0001" : "/catalog/mirror-fd-02-0001", query });
   const product = {
     id: 1, slug: "mirror-fd-02-0001", name: "სარკის ხუფი", sku: "FD-02-0001", manufacturer_part_number: "91059-SG000",
     short_description: "Subaru Forester", description: "მარჯვენა სარკის ხუფი", price: "120.50", old_price: null,
@@ -93,6 +93,7 @@ async function page(overrides = {}, initialTab, query = {}) {
     fitments: [fitment()], seo: { title: "სარკის ხუფი", description: "Subaru Forester 2012–2018", noindex: false },
     ...overrides,
   };
+  const prepared = vue.ref(usePreloadedProduct ? { fullPath: router.currentRoute.value.fullPath, product } : null);
   const requests = [];
   const globals = {
     ref: (initial) => vue.ref(initial === "specs" && initialTab ? initialTab : initial),
@@ -120,9 +121,12 @@ async function page(overrides = {}, initialTab, query = {}) {
     "~/composables/catalog/useCatalogPlaceholderMedia": execute(source("app/composables/catalog/useCatalogPlaceholderMedia.ts")),
     "~/composables/catalog/useProductGalleryPreload": execute(source("app/composables/catalog/useProductGalleryPreload.ts"), {}, { "../media/useCloudinaryImage": execute(source("app/composables/media/useCloudinaryImage.ts")) }),
     "~/composables/catalog/useProductZoomPreload": execute(source("app/composables/catalog/useProductZoomPreload.ts"), {}, { "../media/useCloudinaryImage": execute(source("app/composables/media/useCloudinaryImage.ts")) }),
-    "~/composables/catalog/useCatalogApi": { useCatalogApi: () => ({ getCatalogProduct: async (slug, context) => {
-      requests.push({ slug, context }); return { data: vue.ref(product), error: vue.ref(null) };
-    } }) },
+    "~/composables/catalog/useCatalogApi": {
+      usePreparedCatalogProduct: () => prepared,
+      useCatalogApi: () => ({ getCatalogProduct: async (slug, context) => {
+        requests.push({ slug, context }); return { data: vue.ref(product), error: vue.ref(null) };
+      } }),
+    },
   };
   const detail = component("app/pages/catalog/[slug].vue", globals, mocks);
   const app = vue.createSSRApp({ render: () => vue.h(detail) });
@@ -131,9 +135,16 @@ async function page(overrides = {}, initialTab, query = {}) {
   const { headTags } = await renderSSRHead(head);
   const productSchema = [...headTags.matchAll(/<script[^>]+type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs)]
     .map((match) => JSON.parse(match[1])).find((schema) => schema["@type"] === "Product");
-  assert.equal(requests.length, 1);
+  assert.equal(requests.length, usePreloadedProduct ? 0 : 1);
+  assert.equal(prepared.value, null);
   return { html, headTags, productSchema, request: requests[0] };
 }
+
+test("the product page renders its prepared data without a second product request", async () => {
+  const { html, productSchema } = await page({ name: "Prepared product content", available_locales: ["en"] }, undefined, {}, true);
+  assert.match(html, /Prepared product content/);
+  assert.equal(productSchema.name, "Prepared product content");
+});
 
 test("product detail requests VIN context and renders the same assessment without changing its canonical URL", async () => {
   const context = { make: "subaru", model: "forester", year: "2023", variant: "wilderness" };

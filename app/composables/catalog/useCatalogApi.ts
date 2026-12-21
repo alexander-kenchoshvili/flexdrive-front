@@ -71,6 +71,21 @@ const findVehicle = <T extends { id: number; slug: string }>(items: T[], value: 
     : items.find((item) => item.slug === key);
 };
 
+export const usePreparedCatalogProduct = () =>
+  useState<{ fullPath: string; product: CatalogProductDetail } | null>("prepared-catalog-product", () => null);
+
+const catalogProductEndpoint = (slug: string, context?: CatalogVinContext, locale?: HomeLocale) => {
+  const query = buildQuery({ ...context, locale });
+  return `/catalog/products/${slug}/${query ? `?${query}` : ""}`;
+};
+
+export const prepareCatalogProduct = (
+  slug: string,
+  context: CatalogVinContext | undefined,
+  locale: HomeLocale | undefined,
+  signal: AbortSignal,
+) => apiFetchRaw<CatalogProductDetail>(catalogProductEndpoint(slug, context, locale), { signal, timeout: 10000, retry: 0 });
+
 export const useCatalogApi = () => {
   const { getVehicleMakes } = useCatalogVehicleMakes();
   const getCatalogProducts = async (params: CatalogListParams = {}) => {
@@ -159,9 +174,7 @@ export const useCatalogApi = () => {
   };
 
   const getCatalogProduct = async (slug: string, context?: CatalogVinContext, locale?: HomeLocale) => {
-    const params = buildQuery({ ...context, locale });
-    const query = params ? `?${params}` : "";
-    return apiFetch<CatalogProductDetail>(`/catalog/products/${slug}/${query}`);
+    return apiFetch<CatalogProductDetail>(catalogProductEndpoint(slug, context, locale));
   };
 
   // Event-driven POST: VIN is not a search URL, SSR payload or analytics term.

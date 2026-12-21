@@ -2,7 +2,7 @@
 import { enabledStorefrontLocales, presentError, uiText } from "~/utils/uiLocale";
 import { commerceLocalePath } from "~/utils/commerceLocale";
 import { catalogCopy } from "~/utils/catalogCopy";
-import { catalogLocale, catalogLocalePath } from "~/utils/catalogLocale";
+import { catalogLocale, catalogLocalePath, catalogVinContext } from "~/utils/catalogLocale";
 import {
   MagnifyingGlassPlusIcon,
   MinusIcon,
@@ -25,7 +25,7 @@ import ProductCard from "~/components/SmartComponents/ProductCatalog/parts/Produ
 import { useSocialImage } from "~/composables/useSocialImage";
 import { languageAlternateLinks, localizedCanonical } from "~/utils/seoIndexing";
 import { useIndexingPolicy } from "~/composables/useIndexingPolicy";
-import { useCatalogApi } from "~/composables/catalog/useCatalogApi";
+import { useCatalogApi, usePreparedCatalogProduct } from "~/composables/catalog/useCatalogApi";
 import { useProductGalleryPreload } from "~/composables/catalog/useProductGalleryPreload";
 import { PRODUCT_ZOOM_IMAGE_WIDTH, useProductZoomPreload } from "~/composables/catalog/useProductZoomPreload";
 import { normalizeApiErrorMessage } from "~/composables/commerce/errorUtils";
@@ -45,7 +45,6 @@ import type {
   CatalogProductCardData,
   CatalogProductDetail,
   CatalogProductImage,
-  CatalogVinContext,
 } from "~/types/catalog";
 
 type BreadcrumbItem = {
@@ -108,15 +107,7 @@ let thumbnailHoverTimer: ReturnType<typeof setTimeout> | null = null;
 
 const slug = computed(() => String(route.params.slug || ""));
 watch(slug, () => { activeTab.value = "specs"; });
-const vinContext = computed<CatalogVinContext | undefined>(() => {
-  const { make, model, year, variant } = route.query;
-  if (typeof make === "string" && make && typeof model === "string" && model
-    && typeof year === "string" && /^\d{4}$/.test(year)
-    && typeof variant === "string" && /^[a-z_]+(?:,[a-z_]+){0,3}$/.test(variant)) {
-    return { make, model, year, variant };
-  }
-  return undefined;
-});
+const vinContext = computed(() => catalogVinContext(route.query));
 
 const normalizeUrl = (value: string) => value.replace(/\/+$/, "");
 const resolveStatusCode = (error: unknown): number | null => {
@@ -166,7 +157,15 @@ const loadProduct = async () => {
   pending.value = false;
 };
 
-await loadProduct();
+const preparedProduct = usePreparedCatalogProduct();
+if (preparedProduct.value?.fullPath === route.fullPath) {
+  product.value = preparedProduct.value.product;
+  preparedProduct.value = null;
+  pending.value = false;
+  globalStore.setCurrentMenu("catalog");
+} else {
+  await loadProduct();
+}
 
 if (!product.value && resolveStatusCode(loadError.value) === 404) {
   throw createError({

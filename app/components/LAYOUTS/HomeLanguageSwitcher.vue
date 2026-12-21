@@ -5,13 +5,17 @@ import { isVehicleDirectoryPath, vehicleLocalePath, vehicleSourcePath } from "~/
 import { isSupportPath, supportLocalePath, supportSourcePath } from "~/utils/supportLocale";
 import { accountLocalePath, accountSourcePath, isAccountPath } from "~/utils/accountLocale";
 import { GlobeAltIcon } from "@heroicons/vue/24/outline";
+import { prepareCatalogProduct, usePreparedCatalogProduct } from "~/composables/catalog/useCatalogApi";
 import { commerceLocalePath, commerceSourcePath, isCommercePath } from "~/utils/commerceLocale";
-import { catalogLocalePath, catalogSourcePath } from "~/utils/catalogLocale";
+import { catalogLocalePath, catalogSourcePath, catalogVinContext } from "~/utils/catalogLocale";
 import { homeHeroTranslations, type HeroPreviewLocale } from "~/utils/russianHeroPreview";
 
 const props = defineProps<{ locale?: HeroPreviewLocale }>();
 const store = useGlobalStore();
 const route = useRoute();
+const router = useRouter();
+const nuxt = useNuxtApp();
+const preparedProduct = usePreparedCatalogProduct();
 const previewAvailability = useState<{ path: string; locales: string[] } | null>("catalog-preview-availability", () => null);
 const sourceCatalogPath = (path: string) => catalogSourcePath(path).replace(/\/+$/, "") || "/";
 const sourcePath = computed(() => sourceCatalogPath(route.path));
@@ -83,36 +87,107 @@ const escape = () => {
 const leave = (event: FocusEvent) => {
   if (!control.value?.contains(event.relatedTarget as Node | null)) close();
 };
+const switching = ref(false);
+const switchError = ref(false);
+let request: AbortController | undefined;
+
+watch(() => router.currentRoute.value, (to) => {
+  switchError.value = false;
+  request?.abort();
+  request = undefined;
+  switching.value = false;
+  if (preparedProduct.value && preparedProduct.value.fullPath !== to.fullPath) {
+    preparedProduct.value = null;
+  }
+});
+onBeforeUnmount(() => request?.abort());
+
+const selectLanguage = async (event: MouseEvent, language: (typeof languages)[number]) => {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+  const slug = route.params.slug;
+  const isProductSwitch = /^\/catalog\/[^/]+$/.test(sourcePath.value)
+    && typeof slug === "string" && language.code !== current.value;
+  if (!isProductSwitch) {
+    close();
+    return;
+  }
+
+  // Handle this before NuxtLink starts navigation.
+  event.preventDefault();
+  close();
+  if (switching.value) return;
+
+  const target = languageTarget(language);
+  const destination = router.resolve(target).fullPath;
+  const from = router.currentRoute.value;
+  const controller = new AbortController();
+  request = controller;
+  switching.value = true;
+  switchError.value = false;
+  control.value?.querySelector("summary")?.focus();
+
+  try {
+    const targetLocale = language.code === "ka" ? undefined : language.code;
+    const product = await nuxt.runWithContext(() =>
+      prepareCatalogProduct(slug, catalogVinContext(route.query), targetLocale, controller.signal),
+    );
+    if (controller.signal.aborted || router.currentRoute.value !== from) return;
+    preparedProduct.value = { fullPath: destination, product };
+    const failure = await router.push(target);
+    if (failure && preparedProduct.value?.fullPath === destination) {
+      preparedProduct.value = null;
+    }
+  } catch {
+    if (controller.signal.aborted || router.currentRoute.value !== from) return;
+    preparedProduct.value = null;
+    switchError.value = true;
+  } finally {
+    if (request === controller) {
+      request = undefined;
+      switching.value = false;
+    }
+  }
+};
 watch(current, close);
 </script>
 
 <template>
-  <details
-    v-if="available.length > 1"
-    ref="control"
-    class="relative shrink-0"
-    @keydown.esc.stop="escape"
-    @focusout="leave"
-  >
-    <summary
-      :aria-label="uiText(locale, 'ენის შეცვლა')"
-      class="flex h-10 min-w-10 cursor-pointer list-none items-center justify-center gap-1 rounded-[10px] border border-header-border px-2 text-xs font-bold uppercase text-text-secondary hover:border-accent-primary hover:bg-header-hover hover:text-accent-primary focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] max-[399px]:h-[34px] max-[399px]:min-w-[34px] max-[399px]:px-1 [&::-webkit-details-marker]:hidden"
+  <div v-if="available.length > 1" class="relative shrink-0">
+    <details
+      ref="control"
+      @keydown.esc.stop="escape"
+      @focusout="leave"
     >
-      <GlobeAltIcon class="hidden h-5 w-5 sm:block" aria-hidden="true" />
-      {{ current === "ka" ? "GE" : current.toUpperCase() }}
-    </summary>
-    <nav :aria-label="uiText(locale, 'გვერდის ენა')" class="absolute right-0 top-full z-50 mt-2 min-w-36 rounded-xl border border-header-border bg-header-bg p-1 shadow-lg">
-      <NuxtLink
-        v-for="language in available"
-        :key="language.code"
-        :to="languageTarget(language)"
-        :lang="language.code"
-        :aria-current="current === language.code ? 'page' : 'false'"
-        class="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-text-primary hover:bg-header-hover focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] aria-[current=page]:text-accent-primary"
-        @click="close"
+      <summary
+        :aria-label="uiText(locale, 'ენის შეცვლა')"
+        :aria-busy="switching"
+        @click="switchError = false"
+        class="relative flex h-10 min-w-10 cursor-pointer list-none items-center justify-center gap-1 rounded-[10px] border border-header-border px-2 text-xs font-bold uppercase text-text-secondary hover:border-accent-primary hover:bg-header-hover hover:text-accent-primary focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] max-[399px]:h-[34px] max-[399px]:min-w-[34px] max-[399px]:px-1 [&::-webkit-details-marker]:hidden"
       >
-        {{ language.name }}
-      </NuxtLink>
-    </nav>
-  </details>
+        <span
+          v-if="switching"
+          class="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin"
+          aria-hidden="true"
+        />
+        <GlobeAltIcon class="hidden h-5 w-5 sm:block" aria-hidden="true" />
+        {{ current === "ka" ? "GE" : current.toUpperCase() }}
+      </summary>
+      <nav :aria-label="uiText(locale, 'გვერდის ენა')" class="absolute right-0 top-full z-50 mt-2 min-w-36 rounded-xl border border-header-border bg-header-bg p-1 shadow-lg">
+        <NuxtLink
+          v-for="language in available"
+          :key="language.code"
+          :to="languageTarget(language)"
+          :lang="language.code"
+          :aria-current="current === language.code ? 'page' : 'false'"
+          class="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-text-primary hover:bg-header-hover focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] aria-[current=page]:text-accent-primary"
+          @click.capture="selectLanguage($event, language)"
+        >
+          {{ language.name }}
+        </NuxtLink>
+      </nav>
+    </details>
+    <p v-if="switchError" role="alert" class="absolute right-0 top-full z-50 mt-2 w-48 rounded-xl border border-header-border bg-header-bg p-3 text-xs text-text-primary shadow-lg">
+      {{ uiText(locale, 'ენის შეცვლა ვერ მოხერხდა. სცადეთ ხელახლა.') }}
+    </p>
+  </div>
 </template>
