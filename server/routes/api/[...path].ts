@@ -1,4 +1,5 @@
-import { createError, defineEventHandler, getRequestURL, proxyRequest } from "h3";
+import { createError, defineEventHandler, getRequestHeader, getRequestURL, proxyRequest } from "h3";
+import { isProductRequestId } from "../../../app/utils/productRequestDiagnostics";
 import { guardEnabled, preventStorefrontCaching } from "../../utils/storefrontAccess";
 
 const API_PREFIX = "/api";
@@ -23,8 +24,14 @@ export default defineEventHandler(async (event) => {
   const target = new URL(normalizedPath, upstreamRoot);
   target.search = requestUrl.search;
 
+  const requestId = getRequestHeader(event, "x-flexdrive-request-id");
+  const trackProduct = event.method === "GET" && /^catalog\/products\/[^/]+\/?$/.test(normalizedPath)
+    && isProductRequestId(requestId);
   return proxyRequest(event, target.toString(), {
-    onResponse: () => {
+    onResponse: (_event, response) => {
+      if (trackProduct && !response.ok) {
+        console.warn("product_detail upstream_status=%d request_id=%s", response.status, requestId);
+      }
       // Streaming proxies finish before Nitro's normal beforeResponse hook.
       if (guardEnabled(config.storefrontAccessGuardEnabled)) preventStorefrontCaching(event);
     },
@@ -34,5 +41,8 @@ export default defineEventHandler(async (event) => {
     fetchOptions: {
       redirect: "manual",
     },
+  }).catch((error: unknown) => {
+    if (trackProduct) console.warn("product_detail proxy_error request_id=%s", requestId);
+    throw error;
   });
 });

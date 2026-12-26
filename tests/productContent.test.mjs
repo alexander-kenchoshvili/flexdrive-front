@@ -39,6 +39,32 @@ function component(path, globals = {}, mocks = {}) {
 const helpers = execute(source("app/composables/helpers.ts"));
 const structured = execute(source("app/utils/structuredData.ts"));
 const publicErrors = execute(source("app/utils/publicPageError.ts"), {}, { "~/utils/httpError": execute(source("app/utils/httpError.ts")) });
+const diagnostics = execute(source("app/utils/productRequestDiagnostics.ts"));
+const sentry = execute(source("sentry.options.ts"), {}, { "./app/utils/productRequestDiagnostics": diagnostics });
+
+test("product load failures preserve only validated diagnostics in Sentry", () => {
+  const id = "a1b2c3d4-1234-4abc-8def-123456789abc";
+  const event = { user: { email: "PRIVATE" }, request: { url: "PRIVATE" }, exception: {
+    values: [{ type: "Error", value: "PRIVATE" }],
+  } };
+  for (const [cause, failure, status] of [
+    [{ response: { status: 502 } }, "http", "502"],
+    [{ name: "FetchError", cause: { name: "AbortError" } }, "aborted"],
+    [{ name: "FetchError", cause: { name: "TimeoutError" } }, "timeout"],
+    [{ name: "FetchError", cause: { name: "TypeError" } }, "network"],
+  ]) {
+    const diagnostic = diagnostics.productRequestDiagnostics({ statusCode: 500, cause }, id);
+    const result = sentry.storefrontErrorOptions.beforeSend(event, { originalException: { cause: diagnostic } });
+    assert.deepEqual(result.tags, {
+      operation: "product_detail", product_request_id: id, failure, ...(status ? { http_status: status } : {}),
+    });
+    assert.equal(JSON.stringify(result).includes("PRIVATE"), false);
+  }
+  assert.deepEqual(diagnostics.productErrorTags({ cause: {
+    operation: "product_detail", failure: "http", requestId: "PRIVATE", status: "PRIVATE",
+  } }), { operation: "product_detail", failure: "http" });
+});
+
 const schemaImages = execute(source("app/utils/productSchemaImage.ts"));
 const indexing = execute(source("app/utils/seoIndexing.ts"));
 const paths = execute(source("app/utils/routePaths.ts"), {}, { "~/utils/seoIndexing": indexing });
@@ -114,7 +140,7 @@ async function page(overrides = {}, initialTab, query = {}, usePreloadedProduct 
     "~/components/catalog/ProductCompatibilityBadge.vue": {
       default: component("app/components/catalog/ProductCompatibilityBadge.vue"),
     },
-    "~/utils/publicPageError": publicErrors, "~/utils/productSchemaImage": schemaImages,
+    "~/utils/productRequestDiagnostics": diagnostics, "~/utils/publicPageError": publicErrors, "~/utils/productSchemaImage": schemaImages,
     "~/composables/helpers": helpers, "~/utils/structuredData": structured, "~/utils/routePaths": paths,
     "~/composables/useIndexingPolicy": { useIndexingPolicy: () => ({ robots: vue.ref("noindex, nofollow") }) },
     "~/stores/useBuyNowStore": { useBuyNowStore: () => ({}) }, "~/composables/commerce/errorUtils": {},

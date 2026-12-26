@@ -1,9 +1,10 @@
-import type { ErrorEvent } from "@sentry/nuxt";
+import type { ErrorEvent, EventHint } from "@sentry/nuxt";
+import { productErrorTags } from "./app/utils/productRequestDiagnostics";
 
 export const storefrontSentryDsn =
   "https://8776f2fa76ccec0f07c0cc8389c82f45@o4512634650820608.ingest.de.sentry.io/4512634667401296";
 
-const errorOnly = (event: ErrorEvent): ErrorEvent | null => {
+const errorOnly = (event: ErrorEvent, hint: EventHint): ErrorEvent | null => {
   const exceptions = event.exception?.values;
   if (!exceptions?.length) return null;
 
@@ -16,6 +17,7 @@ const errorOnly = (event: ErrorEvent): ErrorEvent | null => {
     environment: event.environment,
     release: event.release,
     sdk: event.sdk,
+    tags: productErrorTags(hint.originalException),
     exception: {
       values: exceptions.map((exception) => ({
         type: exception.type || "Error",

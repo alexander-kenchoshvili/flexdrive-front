@@ -173,8 +173,12 @@ export const useCatalogApi = () => {
     return apiFetchRaw<CatalogProductSuggestion[]>(endpoint);
   };
 
-  const getCatalogProduct = async (slug: string, context?: CatalogVinContext, locale?: HomeLocale) => {
-    return apiFetch<CatalogProductDetail>(catalogProductEndpoint(slug, context, locale));
+  const getCatalogProduct = async (
+    slug: string, context?: CatalogVinContext, locale?: HomeLocale, requestId?: string,
+  ) => {
+    return apiFetch<CatalogProductDetail>(catalogProductEndpoint(slug, context, locale), {
+      headers: requestId ? { "X-FlexDrive-Request-Id": requestId } : {},
+    });
   };
 
   // Event-driven POST: VIN is not a search URL, SSR payload or analytics term.

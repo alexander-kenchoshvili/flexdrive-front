@@ -32,6 +32,7 @@ import { normalizeApiErrorMessage } from "~/composables/commerce/errorUtils";
 import { useCatalogPlaceholderMedia } from "~/composables/catalog/useCatalogPlaceholderMedia";
 import { sanitizeText } from "~/composables/helpers";
 import { useBuyNowStore } from "~/stores/useBuyNowStore";
+import { productRequestDiagnostics } from "~/utils/productRequestDiagnostics";
 import { publicPageError } from "~/utils/publicPageError";
 import { productSchemaImage } from "~/utils/productSchemaImage";
 import { buildCatalogCategoryPath } from "~/utils/routePaths";
@@ -124,6 +125,7 @@ const resolveStatusCode = (error: unknown): number | null => {
   );
 };
 
+let productRequestId: string | undefined;
 const loadProduct = async () => {
   pending.value = true;
   loadError.value = null;
@@ -140,7 +142,8 @@ const loadProduct = async () => {
 
   let request;
   try {
-    request = await getCatalogProduct(slug.value, vinContext.value, locale.value);
+    productRequestId = globalThis.crypto?.randomUUID?.();
+    request = await getCatalogProduct(slug.value, vinContext.value, locale.value, productRequestId);
   } catch (error) {
     loadError.value = error;
     pending.value = false;
@@ -176,7 +179,10 @@ if (!product.value && resolveStatusCode(loadError.value) === 404) {
 }
 
 if (!product.value && loadError.value) {
-  throw createError(publicPageError(loadError.value, "პროდუქტის ჩატვირთვა დროებით ვერ მოხერხდა"));
+  throw createError({
+    ...publicPageError(loadError.value, "პროდუქტის ჩატვირთვა დროებით ვერ მოხერხდა"),
+    cause: productRequestDiagnostics(loadError.value, productRequestId),
+  });
 }
 
 if (!product.value && !loadError.value) {

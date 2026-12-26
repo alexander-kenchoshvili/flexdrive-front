@@ -50,7 +50,7 @@ function context(path = "/catalog", query = {}) {
     "~/composables/catalog/useCatalogSearchText": { useCatalogSearchText: catalogSearchTextRuntime(() => route) },
     pinia: { storeToRefs: (store) => store }, "swiper/vue": {}, "swiper/css": {},
     "@vueuse/core": { useMediaQuery: () => vue.ref(false), watchDebounced() {} },
-    "~/utils/publicPageError": publicErrors, "~/utils/productSchemaImage": schemaImages,
+    "~/utils/productRequestDiagnostics": execute("app/utils/productRequestDiagnostics.ts"), "~/utils/publicPageError": publicErrors, "~/utils/productSchemaImage": schemaImages,
     "~/utils/routePaths": paths, "~/utils/cmsCollectionSeo": collection, "~/utils/structuredData": execute("app/utils/structuredData.ts"),
     "~/utils/pageScrollCoordinator": { markPagePending() {}, markPageReady() {} },
     "~/composables/useIndexingPolicy": policy,
@@ -79,7 +79,7 @@ async function product(c, request) {
   c.mocks["~/composables/helpers"] = execute("app/composables/helpers.ts");
   c.mocks["~/composables/commerce/errorUtils"] = {};
   c.mocks["~/composables/catalog/useCatalogPlaceholderMedia"] = execute("app/composables/catalog/useCatalogPlaceholderMedia.ts");
-  c.mocks["~/composables/catalog/useCatalogApi"] = { useCatalogApi: () => ({ getCatalogProduct: request }) };
+  c.mocks["~/composables/catalog/useCatalogApi"] = { usePreparedCatalogProduct: () => vue.ref(null), useCatalogApi: () => ({ getCatalogProduct: request }) };
   // These browser-only warmups are loaded from their real modules; lifecycle
   // hooks stay inert in this standalone SSR harness (no DOM/image requests).
   const media = execute("app/composables/media/useCloudinaryImage.ts");
@@ -100,7 +100,7 @@ test("public errors preserve explicit 404/429/5xx while network failure becomes 
 test("actual product setup throws HTTP errors for 503, 404 and thrown network failure", async () => {
   for (const status of [503, 404, 429]) {
     await assert.rejects(product(context(), async () => ({ data: vue.ref(null), error: vue.ref({ statusCode: status, message: "private diagnostic" }) })),
-      (error) => error.statusCode === status && !error.statusMessage.includes("private"));
+      (error) => error.statusCode === status && !error.statusMessage.includes("private") && (status === 404 || error.cause?.status === status));
   }
   await assert.rejects(product(context(), async () => { throw new Error("offline"); }), (error) => error.statusCode === 503);
   await assert.rejects(product(context(), async () => ({ data: vue.ref(null), error: vue.ref(null) })), (error) => error.statusCode === 503);
