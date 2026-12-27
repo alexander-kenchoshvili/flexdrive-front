@@ -7,6 +7,8 @@ import { markPagePending, markPageReady } from "~/utils/pageScrollCoordinator";
 import { useMediaQuery } from "@vueuse/core";
 import type { LocationQuery, LocationQueryValue } from "vue-router";
 import AppBreadcrumbs from "~/components/common/AppBreadcrumbs.vue";
+import { captureException } from "@sentry/nuxt";
+import { productRequestDiagnostics } from "~/utils/productRequestDiagnostics";
 import { publicPageError } from "~/utils/publicPageError";
 import AppPagination from "~/components/common/AppPagination.vue";
 import { useIndexingPolicy } from "~/composables/useIndexingPolicy";
@@ -1106,6 +1108,7 @@ const loadProducts = async () => {
   const searchSnapshot = captureSearch(params);
   const vinKey = selectedVinKey.value;
   const requestId = ++latestProductsRequestId.value;
+  const traceId = globalThis.crypto?.randomUUID?.();
   productsPending.value = true;
   productsError.value = null;
 
@@ -1114,13 +1117,13 @@ const loadProducts = async () => {
 
   if (hasInitialized.value) {
     try {
-      responseData = await getCatalogProductsRaw(params);
+      responseData = await getCatalogProductsRaw(params, traceId);
     } catch (error) {
       requestError = error;
     }
   } else {
     try {
-      const request = await getCatalogProducts(params);
+      const request = await getCatalogProducts(params, traceId);
       responseData = (request.data.value as CatalogListResponse | null) ?? null;
       requestError = request.error.value;
     } catch (error) { requestError = error; }
@@ -1130,13 +1133,13 @@ const loadProducts = async () => {
 
   productsPending.value = false;
 
-  if (requestError) {
-    productsError.value = requestError;
-    return;
-  }
-
-  if (!responseData) {
-    productsError.value = new Error("Catalog products response is empty.");
+  if (requestError || !responseData) {
+    const error = createError({
+      ...publicPageError(requestError, "კატალოგის ჩატვირთვა დროებით ვერ მოხერხდა"),
+      cause: productRequestDiagnostics(requestError, traceId, "product_list"),
+    });
+    productsError.value = error;
+    if (import.meta.client) captureException(error);
     return;
   }
 
@@ -1504,8 +1507,8 @@ await Promise.all([
   loadProducts(),
   loadRouteCategory(),
 ]);
-if (productsError.value || !productsResponse.value) {
-  throw createError(publicPageError(productsError.value, "კატალოგის ჩატვირთვა დროებით ვერ მოხერხდა"));
+if (productsError.value && !import.meta.client) {
+  throw productsError.value;
 }
 syncSelectedCategoryFromRoute(route.query);
 hasInitialized.value = true;
@@ -1655,13 +1658,14 @@ useSeoMeta({
     </div>
 
     <div
-      v-else-if="hasBlockingError"
+      v-else-if="hasBlockingError || (productsPending && !hasCatalogData)"
       class="rounded-xl border border-error/30 bg-surface p-6 text-sm text-text-secondary"
     >
       <p class="text-text-primary">{{ copy.catalogError }}</p>
       <button
         type="button"
         class="mt-3 inline-flex min-h-10 items-center justify-center rounded-lg bg-accent-primary px-4 text-sm font-semibold text-text-invert transition-colors duration-200 hover:bg-accent-hover"
+        :disabled="productsPending"
         @click="retryLoad"
       >
         {{ copy.retry }}

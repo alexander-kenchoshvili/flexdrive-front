@@ -31,6 +31,8 @@ async function catalog(t, location, facets = {}, options = {}) {
     getVehicleEngines: options.getVehicleEngines ?? (async () => []),
   };
   const mocks = {
+    "@sentry/nuxt": { captureException() {} },
+    "~/utils/productRequestDiagnostics": { productRequestDiagnostics() {} },
     "~/utils/pageScrollCoordinator": { markPagePending() {}, markPageReady() {} },
     "@vueuse/core": { useMediaQuery: () => vue.ref(false) },
     pinia: { storeToRefs: () => ({ settings: vue.ref({}) }) },
@@ -39,11 +41,12 @@ async function catalog(t, location, facets = {}, options = {}) {
     "~/composables/catalog/useCatalogApi": { useCatalogApi: () => api },
     "~/composables/catalog/useCatalogSearchAnalytics": { useCatalogSearchAnalytics: () => ({ captureSearch() {}, recordSearchResults() {} }) },
     "~/utils/routePaths": { getCatalogCategorySlugFromPath: (path) => /^\/catalog\/category\/([^/]+)/.exec(path)?.[1] || null, buildCatalogCategoryPath: (slug) => `/catalog/category/${slug}` },
-    "~/utils/cmsCollectionSeo": {}, "~/utils/structuredData": {}, "~/utils/publicPageError": {},
+    "~/utils/cmsCollectionSeo": {}, "~/utils/structuredData": {}, "~/utils/publicPageError": { publicPageError: () => ({ statusCode: 503 }) },
   };
   const stops = [];
   const unmountCallbacks = [];
   const globals = {
+    createError: require("h3").createError,
     ...vue, defineProps: () => ({ data: options.data }), useRoute: () => new Proxy({}, { get: (_, key) => router.currentRoute.value[key] }), useRouter: () => router,
     useRuntimeConfig: () => ({ public: {} }), useSiteSettings: () => ({}),
     watch: (...args) => { const stop = vue.watch(...args); stops.push(stop); return stop; },

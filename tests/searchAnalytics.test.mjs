@@ -1,3 +1,4 @@
+import { catalogLocaleModules } from "./helpers/catalogLocale.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -182,7 +183,7 @@ test("actual catalog setup reports its loaded API count after mount and ignores 
   const { parse } = require("@vue/compiler-sfc");
   const source = readFileSync(new URL("../app/components/SmartComponents/ProductCatalog/ProductCatalog.vue", import.meta.url), "utf8");
   const { descriptor } = parse(source);
-  const { outputText } = ts.transpileModule(descriptor.scriptSetup.content.replaceAll("import.meta.client", "true"), {
+  const { outputText } = ts.transpileModule(descriptor.scriptSetup.content.replaceAll("import.meta.dev", "false").replaceAll("import.meta.client", "true"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   });
   const mounted = [];
@@ -211,9 +212,13 @@ test("actual catalog setup reports its loaded API count after mount and ignores 
     }) },
     "~/utils/routePaths": { getCatalogCategorySlugFromPath: () => null },
     "~/utils/cmsCollectionSeo": {}, "~/utils/structuredData": {},
+    "@sentry/nuxt": { captureException() {} },
+    "~/utils/productRequestDiagnostics": execute("app/utils/productRequestDiagnostics.ts"),
     "~/utils/publicPageError": execute("app/utils/publicPageError.ts", {}, { "~/utils/httpError": execute("app/utils/httpError.ts") }),
   };
   const globals = {
+    useState: (_key, initial) => vue.ref(initial()),
+    createError: require("h3").createError,
     ...vue, defineProps: () => ({}), useRoute: () => route,
     useRouter: () => ({ currentRoute: vue.ref(route) }),
     useRuntimeConfig: () => ({ public: {} }), useSiteSettings: () => ({}),
@@ -223,7 +228,7 @@ test("actual catalog setup reports its loaded API count after mount and ignores 
   t.after(() => stops.forEach((stop) => stop()));
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
   const catalog = await new AsyncFunction("require", "exports", ...Object.keys(globals), `${outputText}\nreturn { loadProducts };`)(
-    (name) => mocks[name] ?? (name.endsWith(".vue") ? {} : require(name)), {}, ...Object.values(globals),
+    (name) => mocks[name] ?? catalogLocaleModules[name] ?? (name.endsWith(".vue") ? {} : require(name)), {}, ...Object.values(globals),
   );
   assert.deepEqual(recorded, []); // SSR/setup itself is not an analytics event.
   mounted.forEach((callback) => callback());

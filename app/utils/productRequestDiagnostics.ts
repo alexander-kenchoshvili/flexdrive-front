@@ -2,10 +2,10 @@ const requestIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3
 export const isProductRequestId = (value: unknown): value is string =>
   typeof value === "string" && requestIdPattern.test(value);
 
-const failureTypes = ["http", "timeout", "aborted", "network", "unknown"] as const;
+const failureTypes = ["http", "timeout", "aborted", "network", "empty", "unknown"] as const;
 type Failure = (typeof failureTypes)[number];
 type Diagnostic = {
-  operation: "product_detail";
+  operation: "product_detail" | "product_list";
   failure: Failure;
   requestId?: string;
   status?: number;
@@ -23,8 +23,9 @@ type RequestError = {
 const isHttpStatus = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= 400 && value <= 599;
 
-export const productRequestDiagnostics = (error: unknown, requestId?: string): Diagnostic => {
-  const result: Diagnostic = { operation: "product_detail", failure: "unknown", requestId };
+export const productRequestDiagnostics = (error: unknown, requestId?: string, operation: Diagnostic["operation"] = "product_detail"): Diagnostic => {
+  const result: Diagnostic = { operation, failure: "unknown", requestId };
+  if (operation === "product_list" && !error) return { ...result, failure: "empty" };
   let current = error as RequestError | undefined;
   // Nuxt wraps the fetch exception in an error with a synthetic 500 status.
   for (let depth = 0; current && depth < 5; depth++) {
@@ -50,11 +51,12 @@ export const productRequestDiagnostics = (error: unknown, requestId?: string): D
 
 export const productErrorTags = (error: unknown) => {
   const diagnostic = (error as { cause?: Diagnostic } | undefined)?.cause;
-  if (diagnostic?.operation !== "product_detail" || !failureTypes.includes(diagnostic.failure)) {
+  if ((diagnostic?.operation !== "product_detail" && diagnostic?.operation !== "product_list") ||
+    !failureTypes.includes(diagnostic.failure)) {
     return undefined;
   }
   const tags: Record<string, string> = {
-    operation: "product_detail",
+    operation: diagnostic.operation,
     failure: diagnostic.failure,
   };
   if (isProductRequestId(diagnostic.requestId)) tags.product_request_id = diagnostic.requestId;

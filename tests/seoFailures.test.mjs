@@ -50,6 +50,7 @@ function context(path = "/catalog", query = {}) {
     "~/composables/catalog/useCatalogSearchText": { useCatalogSearchText: catalogSearchTextRuntime(() => route) },
     pinia: { storeToRefs: (store) => store }, "swiper/vue": {}, "swiper/css": {},
     "@vueuse/core": { useMediaQuery: () => vue.ref(false), watchDebounced() {} },
+    "@sentry/nuxt": { captureException() {} },
     "~/utils/productRequestDiagnostics": execute("app/utils/productRequestDiagnostics.ts"), "~/utils/publicPageError": publicErrors, "~/utils/productSchemaImage": schemaImages,
     "~/utils/routePaths": paths, "~/utils/cmsCollectionSeo": collection, "~/utils/structuredData": execute("app/utils/structuredData.ts"),
     "~/utils/pageScrollCoordinator": { markPagePending() {}, markPageReady() {} },
@@ -108,7 +109,7 @@ test("actual product setup throws HTTP errors for 503, 404 and thrown network fa
 
 test("catalog and blog initial failures are HTTP errors rather than successful empty content", async () => {
   await assert.rejects(catalog(context(), catalogApi({ getCatalogProducts: async () => ({ data: vue.ref(null), error: vue.ref({ statusCode: 502 }) }) })),
-    (error) => error.statusCode === 502);
+    (error) => error.statusCode === 502 && error.cause?.operation === "product_list" && error.cause?.status === 502);
   await assert.rejects(catalog(context(), catalogApi({ getCatalogProducts: async () => { throw new Error("offline"); } })),
     (error) => error.statusCode === 503);
   const c = context("/blogs");

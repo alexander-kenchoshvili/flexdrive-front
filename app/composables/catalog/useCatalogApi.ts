@@ -86,18 +86,27 @@ export const prepareCatalogProduct = (
   signal: AbortSignal,
 ) => apiFetchRaw<CatalogProductDetail>(catalogProductEndpoint(slug, context, locale), { signal, timeout: 10000, retry: 0 });
 
+const listOptions = (requestId?: string) => ({
+  headers: requestId ? { "X-FlexDrive-Request-Id": requestId } : {},
+  timeout: 10000,
+  retry: 1,
+  retryDelay: 350,
+  // ofetch uses 500 when a network failure has no HTTP response.
+  retryStatusCodes: [500, 502, 503, 504],
+});
+
 export const useCatalogApi = () => {
   const { getVehicleMakes } = useCatalogVehicleMakes();
-  const getCatalogProducts = async (params: CatalogListParams = {}) => {
+  const getCatalogProducts = async (params: CatalogListParams = {}, requestId?: string) => {
     const query = buildListQuery(params);
     const endpoint = query ? `/catalog/products/?${query}` : "/catalog/products/";
-    return apiFetch<CatalogListResponse>(endpoint);
+    return apiFetch<CatalogListResponse>(endpoint, listOptions(requestId));
   };
 
-  const getCatalogProductsRaw = async (params: CatalogListParams = {}) => {
+  const getCatalogProductsRaw = async (params: CatalogListParams = {}, requestId?: string) => {
     const query = buildListQuery(params);
     const endpoint = query ? `/catalog/products/?${query}` : "/catalog/products/";
-    return apiFetchRaw<CatalogListResponse>(endpoint);
+    return apiFetchRaw<CatalogListResponse>(endpoint, listOptions(requestId));
   };
 
   const getCatalogCategory = (slug: string, locale?: HomeLocale) =>

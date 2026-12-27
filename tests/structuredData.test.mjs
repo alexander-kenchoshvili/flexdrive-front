@@ -77,6 +77,8 @@ function context(t, path, { query = {}, props = {}, client = false, allowIndexin
     "swiper/css": {}, "swiper/vue": {},
     "~/composables/useIndexingPolicy": policy,
     "~/utils/routePaths": paths, "~/utils/cmsCollectionSeo": collection,
+    "@sentry/nuxt": { captureException() {} },
+    "~/utils/productRequestDiagnostics": execute("app/utils/productRequestDiagnostics.ts"),
     "~/utils/structuredData": structured, "~/utils/publicPageError": publicErrors, "~/utils/productSchemaImage": schemaImages,
     "@vueuse/core": { useMediaQuery: () => vue.ref(false), watchDebounced() {} },
     "~/utils/pageScrollCoordinator": { markPagePending() {}, markPageReady() {} },
@@ -112,7 +114,7 @@ async function productContext(t, overrides = {}, client = false, withDefaults = 
   c.mocks["~/composables/catalog/useCatalogPlaceholderMedia"] = execute("app/composables/catalog/useCatalogPlaceholderMedia.ts");
   c.mocks["~/composables/helpers"] = execute("app/composables/helpers.ts");
   c.mocks["~/composables/commerce/errorUtils"] = {};
-  c.mocks["~/composables/catalog/useCatalogApi"] = { useCatalogApi: () => ({
+  c.mocks["~/composables/catalog/useCatalogApi"] = { usePreparedCatalogProduct: () => vue.ref(null), useCatalogApi: () => ({
     getCatalogProduct: async () => ({ data: vue.ref(product), error: vue.ref(null) }),
   }) };
   // These browser-only warmups are loaded from their real modules; lifecycle

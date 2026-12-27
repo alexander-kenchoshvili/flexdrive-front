@@ -628,15 +628,36 @@ const relatedProducts = computed<CatalogProductCardData[]>(() =>
 );
 
 const primarySeoImage = computed(() => productSchemaImage(product.value));
-const productSeoTitle = computed(
-  () => (locale.value ? productTitle.value : sanitizeText(product.value?.seo?.title)) || productTitle.value,
+const localizedProductSeo = computed(() => {
+  const ranges = new Set(
+    (product.value?.fitments ?? []).map(({ make, model, year_from, year_to }) => {
+      const years = year_from === year_to ? String(year_from) : `${year_from}–${year_to}`;
+      return `${make.name} ${model.name} ${years}`;
+    }),
+  );
+  const vehicle = product.value?.is_universal_fitment ? "" : [...ranges].join(" / ");
+  const oem = productManufacturerPartNumber.value;
+  const firstCode = oem.split(/[,;|\r\n]/)[0]?.trim();
+  const title = [
+    vehicle,
+    productTitle.value,
+    productBrand.value,
+    firstCode ? `OEM: ${firstCode}` : "",
+  ].filter(Boolean).join(" — ");
+  const lead = productLead.value || productDescription.value || title;
+  const description = oem && !lead.includes(oem)
+    ? `${lead.replace(/\.$/, "")}. OEM: ${oem}.`
+    : lead;
+  return { title, description };
+});
+const productSeoTitle = computed(() =>
+  (locale.value ? localizedProductSeo.value.title : sanitizeText(product.value?.seo?.title)) || productTitle.value,
 );
-const productSeoDescription = computed(
-  () =>
-    (locale.value ? "" : sanitizeText(product.value?.seo?.description)) ||
-    productLead.value ||
-    productDescription.value ||
-    undefined,
+const productSeoDescription = computed(() =>
+  (locale.value ? localizedProductSeo.value.description : sanitizeText(product.value?.seo?.description)) ||
+  productLead.value ||
+  productDescription.value ||
+  undefined,
 );
 const siteUrl = computed(() =>
   normalizeUrl(String(config.public.siteUrl || "https://localhost:3000")),
@@ -669,7 +690,7 @@ const productSchema = computed(() => {
   return buildProductStructuredData({
     siteUrl: siteUrl.value,
     url: productCanonicalPath.value,
-    name: productSeoTitle.value,
+    name: locale.value ? productTitle.value : productSeoTitle.value,
     description: productSeoDescription.value,
     image: productSchemaImage(product.value),
     sku: productSku.value || undefined,
