@@ -339,13 +339,13 @@ test("manual paused refresh is explicit and genuine bank status resumes monitori
   assert.equal(page.timers.size, 1); page.unmount(); storage.clear();
 });
 
-test("actual paused page keeps existing link and manual refresh with accurate non-cancellation copy", async () => {
+async function renderCredoStatus(application) {
   const BaseButton = component("app/components/common/BaseButton.vue");
   const Page = component("app/pages/checkout/credo/[token].vue", {
     "~/components/common/BaseButton.vue": { default: BaseButton },
     "~/composables/commerce/useCheckoutIdempotency": { useCheckoutIdempotency: () => ({ clearKey() {} }) },
     "~/composables/commerce/useCredoApplicationStatus": { useCredoApplicationStatus: () => ({
-      application: vue.ref(app("not_found", { redirect_url: bankLink, automatic_check_paused: true, label: "კრედოში სტატუსი ჯერ არ დასტურდება." })),
+      application: vue.ref(application),
       pending: vue.ref(false), error: vue.ref(null), notice: vue.ref(null), refresh() {}, startMonitoring() {},
     }) }, "~/utils/credoCheckout": util,
   }, {
@@ -354,7 +354,23 @@ test("actual paused page keeps existing link and manual refresh with accurate no
   });
   const mounted = vue.createSSRApp(Page);
   mounted.component("NuxtLink", { props: ["to"], setup: (props, { slots }) => () => vue.h("a", { href: props.to }, slots.default?.()) });
-  const html = await renderToString(mounted);
+  return renderToString(mounted);
+}
+
+test("no bank link never promises a new tab or suggests a duplicate application", async () => {
+  for (const redirect_url of [null, "https://attacker.test/installment/test"]) {
+    const html = await renderCredoStatus(app("processing", { redirect_url }));
+    assert.match(html, /კრედოს გვერდზე გადასვლა ამჟამად ვერ ხერხდება/);
+    assert.match(html, /ახალი განაცხადი არ დაიწყოთ/);
+    assert.match(html, /სტატუსის განახლება/);
+    assert.doesNotMatch(html, /ახალ ჩანართში|გაგრძელება კრედოში|attacker|ჩექაუთში დაბრუნება/);
+  }
+});
+
+test("actual paused page keeps existing link and manual refresh with accurate non-cancellation copy", async () => {
+  const html = await renderCredoStatus(app("not_found", {
+    redirect_url: bankLink, automatic_check_paused: true, label: "კრედოში სტატუსი ჯერ არ დასტურდება.",
+  }));
   assert.match(html, /ავტომატური შემოწმება შეჩერებულია/);
   assert.match(html, /სტატუსის განახლება/); assert.ok(html.includes(bankLink));
   assert.doesNotMatch(html, /role="alert"|ჩექაუთში დაბრუნება|დაბრუნებისას სტატუსს ავტომატურად/);

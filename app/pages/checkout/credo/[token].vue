@@ -57,7 +57,7 @@ watch(application, async (value) => {
       <h1 class="text-xl font-bold leading-8 sm:text-2xl">{{ t("კრედოს განაცხადი") }}</h1>
       <p v-if="!application && pending" class="mt-4 text-sm text-text-secondary" role="status">{{ t("მდგომარეობა მოწმდება…") }}</p>
       <p v-if="error" class="mt-4 text-sm text-error" role="alert">{{ t(error) }}</p>
-      <p v-if="notice" class="mt-4 text-sm text-text-secondary" role="status" aria-live="polite">{{ t(notice) }}</p>
+      <p v-if="notice && redirectUrl" class="mt-4 text-sm text-text-secondary" role="status" aria-live="polite">{{ t(notice) }}</p>
       <template v-if="application">
         <p v-if="application.checked_at || application.stage !== 'processing'" class="mt-4 text-lg font-semibold" role="status" aria-live="polite">{{ t(application.label) }}</p>
         <p class="mt-2 text-sm text-text-secondary">{{ t("საერთო თანხა მიწოდებით:") }} {{ application.amount }} ₾</p>
@@ -73,6 +73,9 @@ watch(application, async (value) => {
         </p>
         <p v-else-if="application.stage === 'review'" class="mt-4 text-sm leading-6 text-text-secondary">
           {{ t("განაცხადის მდგომარეობას ვამოწმებთ. ახალი განაცხადი არ დაიწყოთ. საჭიროების შემთხვევაში ჩვენი გუნდი დაგიკავშირდებათ.") }}
+        </p>
+        <p v-else-if="!redirectUrl" class="mt-4 text-sm leading-6 text-text-secondary" role="status">
+          {{ t("კრედოს გვერდზე გადასვლა ამჟამად ვერ ხერხდება. ახალი განაცხადი არ დაიწყოთ. ცოტა ხანში დააჭირეთ „სტატუსის განახლებას“. თუ პრობლემა გაგრძელდა, დაგვიკავშირდით.") }}
         </p>
         <p v-else-if="application.automatic_check_paused" class="mt-4 text-sm leading-6 text-text-secondary" role="status">
           {{ t("ავტომატური შემოწმება შეჩერებულია. თუ კრედოში პროცესი გააგრძელეთ ან ხელშეკრულება გააფორმეთ, დააჭირეთ „სტატუსის განახლებას“. გაგრძელებისთვის შეგიძლიათ გამოიყენოთ კრედოს არსებული ბმული.") }}
