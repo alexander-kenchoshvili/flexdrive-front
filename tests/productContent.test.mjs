@@ -40,7 +40,56 @@ const helpers = execute(source("app/composables/helpers.ts"));
 const structured = execute(source("app/utils/structuredData.ts"));
 const publicErrors = execute(source("app/utils/publicPageError.ts"), {}, { "~/utils/httpError": execute(source("app/utils/httpError.ts")) });
 const diagnostics = execute(source("app/utils/productRequestDiagnostics.ts"));
-const sentry = execute(source("sentry.options.ts"), {}, { "./app/utils/productRequestDiagnostics": diagnostics });
+const storefront = execute(source("app/utils/storefrontDiagnostics.ts"));
+const sentry = execute(source("sentry.options.ts"), {}, {
+  "./app/utils/productRequestDiagnostics": diagnostics,
+  "./app/utils/storefrontDiagnostics": storefront,
+});
+
+test("Vue diagnostics keep only the component, stage and page group without a stack", () => {
+  const error = new TypeError("Cannot read properties of null (reading 'PRIVATE')");
+  error.stack = undefined;
+  storefront.noteVueError(error, "ProductCard", "/ru/checkout/credo/PRIVATE?token=PRIVATE");
+  const event = {
+    contexts: { nuxt: { info: "https://vuejs.org/error-reference/#runtime-1", propsData: "PRIVATE" } },
+    request: { url: "https://flexdrive.ge/profile/orders/PRIVATE" },
+    exception: { values: [{ type: "TypeError", mechanism: { type: "auto.function.nuxt.vue-error", handled: false } }] },
+  };
+  const result = sentry.storefrontErrorOptions.beforeSend(event, { originalException: error });
+  assert.equal(result.tags.page, "checkout/credo");
+  assert.equal(result.tags.vue_component, "ProductCard");
+  assert.equal(result.tags.vue_stage, "render function");
+  assert.equal(result.exception.values[0].value, "Cannot read property of null");
+  assert.equal(result.exception.values[0].mechanism.handled, false);
+  assert.equal("stacktrace" in result.exception.values[0], false);
+  assert.equal(JSON.stringify(result).includes("PRIVATE"), false);
+  const other = sentry.storefrontErrorOptions.beforeSend(event, {});
+  assert.equal(other.tags.page, "profile");
+  assert.equal(other.tags.vue_component, undefined);
+});
+
+test("only safe stack locations survive, with a fallback for missing SDK frames", () => {
+  const error = new Error("PRIVATE");
+  error.stack = "Error: PRIVATE\n    at f (https://flexdrive.ge/_nuxt/Test_23.js?PRIVATE:3:41)";
+  const file = "https://flexdrive.ge/_nuxt/Test_23.js";
+  for (const frames of [undefined, [], [
+    { filename: "https://private.example/PRIVATE.js" },
+    { filename: file + "?PRIVATE", lineno: 3, colno: 41, vars: { token: "PRIVATE" } },
+  ]]) {
+    const result = sentry.storefrontErrorOptions.beforeSend({
+      exception: { values: [{ value: "PRIVATE", stacktrace: { frames } }] },
+      request: { url: "https://flexdrive.ge/en/catalog/PRIVATE?q=PRIVATE" },
+      breadcrumbs: [{ message: "PRIVATE" }], extra: { token: "PRIVATE" },
+    }, { originalException: error });
+    assert.equal(result.tags.page, "catalog/detail");
+    const trace = result.exception.values[0].stacktrace.frames;
+    assert.equal(trace.length, 1);
+    assert.equal(trace[0].filename, file);
+    assert.equal(trace[0].lineno, 3);
+    assert.equal(trace[0].colno, 41);
+    assert.equal(JSON.stringify(result).includes("PRIVATE"), false);
+  }
+});
 
 test("product load failures preserve only validated diagnostics in Sentry", () => {
   const id = "a1b2c3d4-1234-4abc-8def-123456789abc";
@@ -56,6 +105,7 @@ test("product load failures preserve only validated diagnostics in Sentry", () =
     const diagnostic = diagnostics.productRequestDiagnostics({ statusCode: 500, cause }, id);
     const result = sentry.storefrontErrorOptions.beforeSend(event, { originalException: { cause: diagnostic } });
     assert.deepEqual(result.tags, {
+      runtime: "server", page: "unknown",
       operation: "product_detail", product_request_id: id, failure, ...(status ? { http_status: status } : {}),
     });
     assert.equal(JSON.stringify(result).includes("PRIVATE"), false);
