@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import titleFont from "~/assets/fonts/NotoSansGeorgian-ExtraBold.woff2?url";
 import { catalogLocalePath } from "~/utils/catalogLocale";
 import { sanitizeText } from "~/composables/helpers";
 import type { HeroSectionData } from "~/types/page";
@@ -8,6 +9,13 @@ const props = defineProps<{
   data: HeroSectionData;
   locale?: HeroPreviewLocale;
 }>();
+
+useHead({
+  link: [{
+    key: "hero-title-font", rel: "preload", as: "font", type: "font/woff2",
+    href: titleFont, crossorigin: "anonymous", media: "(max-width: 767px)",
+  }],
+});
 
 const translated = computed(() => props.locale ? props.data.translations?.[props.locale] : undefined);
 const copy = computed(() => props.locale ? heroInterfaceCopy[props.locale] : undefined);

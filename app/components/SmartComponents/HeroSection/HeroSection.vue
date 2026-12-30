@@ -103,6 +103,12 @@ onBeforeUnmount(() => { media?.removeEventListener("change", syncMotion); });
 </template>
 
 <style scoped>
+@media (max-width: 767px) {
+  /* Reserve the same box before Swiper initializes and after slide changes. */
+  .hero-carousel :deep(.swiper) { width: 100%; aspect-ratio: 375 / 500; }
+  .hero-carousel :deep(.swiper-slide) { min-width: 100%; }
+}
+
 .hero-carousel :deep(.swiper-wrapper) { align-items: stretch; }
 .hero-carousel :deep(.swiper-slide) { display: flex; height: auto; }
 .hero-carousel :deep(.swiper-slide > *) { flex: 1 1 100%; }

@@ -12,11 +12,11 @@ const ohashUrl = pathToFileURL(require.resolve("ohash"));
 const ohash = await import(ohashUrl.href);
 const { digest: browserDigest } = await import(new URL("./crypto/js/index.mjs", ohashUrl));
 const source = readFileSync(resolve(root, "app/composables/apiFetch.ts"), "utf8");
-const compiled = ts.transpileModule(source, {
+const compiled = ts.transpileModule(source.replaceAll("import.meta.server", "true"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 
-function context(hashing = ohash) {
+function context(hashing = ohash, homeReads) {
   const asyncCalls = [], secureCalls = [], fetchCalls = [];
   const response = { results: [{ slug: "radiator-fd-07-0001" }] };
   const securedOptions = { credentials: "include", headers: { "X-Test": "secured" } };
@@ -35,7 +35,8 @@ function context(hashing = ohash) {
     "./useAuth": { useAuth: () => assert.fail("unexpected logout") },
     "~/utils/authRouting": {},
   };
-  const api = new Function("require", "exports", "$fetch", `${compiled}\nreturn exports;`)(
+  const api = new Function("useRequestEvent", "useNuxtApp", "require", "exports", "$fetch", `${compiled}\nreturn exports;`)(
+    () => ({context: {homeReads}}), () => ({runWithContext: (fn) => fn()}),
     (name) => mocks[name] ?? require(name), {},
     async (url, options) => { fetchCalls.push({ url, options }); return response; },
   );
@@ -111,4 +112,17 @@ test("raw API calls continue to bypass async-data caching", async () => {
   assert.equal(c.asyncCalls.length, 0);
   assert.deepEqual(c.secureCalls, [{ url: "/pages/getCurrentContent/", options }]);
   assert.deepEqual(c.fetchCalls, [{ url: "/pages/getCurrentContent/", options: c.securedOptions }]);
+});
+
+test("only the matching public home request consumes a speculative read, once", async () => {
+  const main = "/pages/getCurrentContent/";
+  const c = context(ohash, new Map([[main, Promise.resolve({ home: true })],
+    ["/pages/menu/", Promise.resolve(undefined)]]));
+  const options = { method: "POST", body: { slug: "main" } };
+  await c.apiFetchRaw(main, { ...options, body: { slug: "main", preview: true } });
+  await c.apiFetchRaw(main, { ...options, headers: { "X-Test": "extra" } });
+  assert.deepEqual(await c.apiFetchRaw(main, options), { home: true });
+  await c.apiFetchRaw(main, options);
+  await c.apiFetchRaw("/pages/menu/");
+  assert.equal(c.fetchCalls.length, 4);
 });

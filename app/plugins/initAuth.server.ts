@@ -69,6 +69,15 @@ export default defineNuxtPlugin(async () => {
   const event = useRequestEvent();
   const requestHeaders = useRequestHeaders(["cookie"]);
   const cookieHeader = requestHeaders.cookie;
+  // Guests cannot pass /me. Keep the existing session request for a
+  // first visit so Django can issue its CSRF cookie before any POST.
+  const guest = !/(?:^|;\s*)(?:access_token|refresh_token|sessionid)=/.test(cookieHeader || "");
+  if (guest && /(?:^|;\s*)csrftoken=[a-zA-Z0-9]{32}(?:;|$)/.test(cookieHeader || "")) {
+    globalStore.currentUser = null;
+    globalStore.authSession = null;
+    globalStore.authResolved = true;
+    return;
+  }
   let resolvedCookieHeader = cookieHeader;
   let csrfToken = extractRequestCookieValue(cookieHeader, "csrftoken");
 
@@ -78,12 +87,14 @@ export default defineNuxtPlugin(async () => {
       headers: resolvedCookieHeader ? { cookie: resolvedCookieHeader } : undefined,
     });
 
-  try {
-    globalStore.currentUser = await resolveUser(cookieHeader);
-    globalStore.authResolved = true;
-    return;
-  } catch {
-    // Fall through to refresh recovery below.
+  if (!guest) {
+    try {
+      globalStore.currentUser = await resolveUser(cookieHeader);
+      globalStore.authResolved = true;
+      return;
+    } catch {
+      // Fall through to refresh recovery below.
+    }
   }
 
   let hasRefresh = false;

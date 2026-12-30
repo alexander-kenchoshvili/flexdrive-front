@@ -20,7 +20,7 @@ const source = (path) => readFileSync(resolve(root, path), "utf8");
 const stub = vue.defineComponent({ render: () => null });
 function execute(code, globals = {}, mocks = {}) {
   const exports = {};
-  const compiled = ts.transpileModule(code.replaceAll("import.meta.client", "false").replaceAll("import.meta.dev", "false"), {
+  const compiled = ts.transpileModule(code.replaceAll("import.meta.server", "true").replaceAll("import.meta.client", "false").replaceAll("import.meta.dev", "false"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   return new Function("require", "exports", "useState", ...Object.keys(globals), `${compiled}\nreturn exports;`)(
@@ -44,6 +44,27 @@ const storefront = execute(source("app/utils/storefrontDiagnostics.ts"));
 const sentry = execute(source("sentry.options.ts"), {}, {
   "./app/utils/productRequestDiagnostics": diagnostics,
   "./app/utils/storefrontDiagnostics": storefront,
+});
+
+test("Sentry keeps the failed Nuxt asset only, even for wrapped or stackless imports", () => {
+  const url = "https://flexdrive.ge/_nuxt/BxP42SqA.js";
+  const send = (value, originalException) => sentry.storefrontErrorOptions.beforeSend({
+    exception: { values: [{ type: "TypeError", value }] },
+  }, { originalException });
+  for (const event of [
+    send("Failed to fetch dynamically imported module: " + url + "?token=PRIVATE"),
+    send("error loading dynamically imported module: /_nuxt/BxP42SqA.js#PRIVATE"),
+    send("Wrapper", { cause: new TypeError("Importing a module script failed: " + url) }),
+    send("Loading chunk 42 failed", { name: "ChunkLoadError", request: url }),
+  ]) {
+    assert.equal(event.extra.failed_module_url, url);
+    assert.doesNotMatch(JSON.stringify(event), /PRIVATE/);
+  }
+  for (const value of ["Module load failed", "Failed to fetch " + url,
+    "Loading chunk failed: https://other.example/_nuxt/other.js",
+    "Loading chunk failed: /_nuxt/style.css", "Loading chunk failed: /_nuxt/a.js.html"]) {
+    assert.equal(send(value).extra, undefined);
+  }
 });
 
 test("Vue diagnostics keep only the component, stage and page group without a stack", () => {
@@ -351,6 +372,12 @@ test("real ofetch failures reach the Sentry browser transport with per-request e
   });
   const id = "a1b2c3d4-1234-4abc-8def-123456789abc";
   try {
+    client.captureException(new TypeError("Failed to fetch dynamically imported module: https://flexdrive.ge/_nuxt/demo.js?token=PRIVATE"));
+    await client.flush(2000);
+    const moduleEvent = sent.pop();
+    assert.equal(moduleEvent.extra.failed_module_url, "https://flexdrive.ge/_nuxt/demo.js");
+    assert.equal(moduleEvent.exception.values.at(-1).value, "Module load failed");
+    assert.doesNotMatch(JSON.stringify(moduleEvent), /PRIVATE/);
     for (const [failure, response, reason] of [
       ["http", () => new Response("bad gateway", { status: 502 }), /HTTP 502/],
       ["network", () => { throw new TypeError("Failed to fetch"); }, /Failed to fetch/],

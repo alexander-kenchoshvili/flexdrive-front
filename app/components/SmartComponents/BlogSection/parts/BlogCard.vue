@@ -12,6 +12,8 @@ import BlogCardMetaRow from "./BlogCardMetaRow.vue";
 const props = defineProps<{
   locale?: HomeLocale;
   post: BlogListItem;
+  lazy?: boolean;
+  deferPhone?: boolean;
 }>();
 const copy = computed(() => homeInterface[props.locale ?? "ka"]);
 
@@ -67,6 +69,11 @@ const pictureData = computed(() => {
         :data="pictureData"
         :alt="sanitizeText(title) || categoryLabel"
         preset="blog"
+        :width="640"
+        :height="360"
+        :lazy="lazy"
+        :fetchpriority="lazy ? 'low' : 'auto'"
+        :defer-phone="deferPhone"
         class="relative z-[1] h-full w-full transition-transform duration-500 group-hover:scale-[1.04]"
       />
 

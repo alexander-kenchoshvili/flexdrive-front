@@ -35,9 +35,14 @@ const props = withDefaults(
     widths?: BasePictureWidthOverrides;
     productImage?: boolean;
     preloadMobile?: boolean;
+    deferPhone?: boolean;
+    width?: number;
+    height?: number;
   }>(),
   {
     data: null,
+    width: undefined,
+    height: undefined,
     alt: "",
     lazy: false,
     fit: "cover",
@@ -134,11 +139,20 @@ if (props.preloadMobile) {
 
 <template>
   <picture v-if="hasSource" class="block h-full w-full">
+    <!-- Native lazy loading can still fetch an entire horizontal carousel.
+         Keep the original img URL for crawlers and no-script browsers. -->
+    <source
+      v-if="deferPhone && lazy"
+      media="(max-width: 639px) and (scripting: enabled)"
+      srcset="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
+    />
     <source v-if="mobileSrc" :srcset="mobileSrc" :media="mobileMedia" />
     <source v-if="tabletSrc" :srcset="tabletSrc" :media="tabletMedia" />
     <img
       :src="desktopSrc"
       :alt="altValue"
+      :width="width"
+      :height="height"
       :loading="loading"
       :decoding="decoding"
       :fetchpriority="fetchpriority"

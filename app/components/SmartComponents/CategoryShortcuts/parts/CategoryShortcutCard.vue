@@ -9,6 +9,7 @@ import { buildCatalogCategoryPath } from "~/utils/routePaths";
 const props = defineProps<{
   locale?: HomeLocale;
   category: CatalogCategoryItem;
+  deferPhone?: boolean;
 }>();
 const copy = computed(() => homeInterface[props.locale ?? "ka"]);
 
@@ -45,6 +46,10 @@ const imageAlt = computed(
         :data="imageAsset"
         :alt="imageAlt"
         preset="card"
+        :width="400"
+        :height="300"
+        fetchpriority="low"
+        :defer-phone="deferPhone"
         fit="cover"
         class="h-full w-full scale-[1.18] transition-transform duration-200 group-hover:scale-[1.22]"
         lazy

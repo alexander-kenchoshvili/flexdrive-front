@@ -55,6 +55,7 @@ let desktopMenuMediaQuery: MediaQueryList | null = null;
 
 const isMobileMenuOpen = ref(false);
 const isAccountDialogOpen = ref(false);
+const accountDialogRequested = ref(false);
 
 const menuItems = computed(() =>
   menuStore.menu
@@ -189,6 +190,7 @@ const closeAccountDialog = () => {
 const openAccountDialog = () => {
   if (!isAuthResolved.value) return;
   closeMobileMenu();
+  accountDialogRequested.value = true;
   isAccountDialogOpen.value = true;
 };
 
@@ -263,9 +265,11 @@ onBeforeUnmount(() => {
 <template>
   <header
     data-site-header
+    :class="{ 'home-header': isHome }"
     :lang="locale"
     class="sticky top-0 z-40 border-b border-header-border bg-header-bg shadow-[0_14px_34px_-24px_var(--shadow-color)]"
   >
+    <div class="header-bar">
     <div class="container-fluid px-3 py-1.5 sm:px-4 md:py-2.5">
       <div class="flex min-h-[48px] flex-wrap items-center gap-2 sm:gap-3 md:min-h-[58px] md:flex-nowrap max-[768px]:!flex-wrap lg:gap-4">
         <NuxtLink
@@ -414,8 +418,9 @@ onBeforeUnmount(() => {
 
     </div>
     <div id="header-mobile-suggestions" class="relative min-[1089px]:hidden" />
+    </div>
     <component :is="searchContent">
-      <Teleport to="#header-mobile-filters" :disabled="!headerMounted || !filtersInMobileFlow">
+      <Teleport to="#header-mobile-filters" :disabled="isHome || !headerMounted || !filtersInMobileFlow">
         <div
           class="relative z-30 border-t border-header-border bg-header-bg"
           :class="isCatalogListing && !filtersInMobileFlow
@@ -447,7 +452,8 @@ onBeforeUnmount(() => {
 
   <div id="header-mobile-filters" class="relative z-30 min-[769px]:hidden" />
 
-  <HeaderAccountDialog
+  <LazyHeaderAccountDialog
+    v-if="accountDialogRequested"
     :locale="locale"
     :show="isAccountDialogOpen"
     :is-resolved="isAuthResolved"
@@ -566,6 +572,23 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.header-bar { display: contents; }
+
+/* Keep the home filters in normal flow from SSR through hydration.
+   Only the toolbar sticks, without moving the form between DOM parents. */
+@media (max-width: 768px) {
+  .home-header { display: contents; }
+  .home-header > .header-bar {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background-color: inherit;
+    border-bottom: inherit;
+    box-shadow: inherit;
+  }
+}
+
 .site-logo-link {
   min-width: 85px;
 }

@@ -1,0 +1,43 @@
+// Start independent public reads before auth and route loading. The promises
+// live on this request only. Never cache HTML, cookies or catalog responses.
+const shell = new Map<string, { expires: number; body: Promise<string> }>();
+const sharedPaths = ["/pages/menu/", "/pages/footer/", "/pages/site-settings/"];
+
+function readShell(baseURL: string, path: string) {
+  const key = baseURL + path;
+  const cached = shell.get(key);
+  if (cached && cached.expires > Date.now()) return cached.body.then(JSON.parse);
+  const body = $fetch<unknown>(path, { baseURL, credentials: "omit" }).then((data) => {
+    if (!data || typeof data !== "object") throw new Error("Invalid public shell response");
+    return JSON.stringify(data);
+  });
+  shell.set(key, { expires: Date.now() + 30_000, body });
+  void body.catch(() => {
+    if (shell.get(key)?.body === body) shell.delete(key);
+  });
+  // Each Pinia instance gets its own copy, including concurrent requests.
+  return body.then(JSON.parse);
+}
+
+export default defineNuxtPlugin(() => {
+  const event = useRequestEvent();
+  if (!event || event.method !== "GET" || !/^\/(?:en\/?|ru\/?)?$/.test(event.path.split("?")[0] || "")) return;
+  const { cookie, authorization } = useRequestHeaders(["cookie", "authorization"]);
+  if (authorization || event.context.storefrontPreviewOnly ||
+      /(?:^|;\s*)(?:fd_preview_access|access_token|refresh_token|sessionid)=/.test(cookie || "")) return;
+
+  const baseURL = useApiBaseUrl();
+  const reads = new Map<string, Promise<unknown>>();
+  const start = (path: string, request: Promise<unknown>) => {
+    // Speculative reads can be unused. A failure falls back to the normal
+    // loader and its error handling; never turn it into an empty page.
+    reads.set(path, request.catch(() => undefined));
+  };
+  for (const path of sharedPaths) start(path, readShell(baseURL, path));
+  for (const path of ["/catalog/categories/", "/pages/blog/posts/?placement=home&page=1"]) {
+    start(path, $fetch<unknown>(path, { baseURL, credentials: "omit" }));
+  }
+  const main = "/pages/getCurrentContent/";
+  start(main, $fetch<unknown>(main, { baseURL, method: "POST", body: { slug: "main" }, credentials: "omit" }));
+  event.context.homeReads = reads;
+});

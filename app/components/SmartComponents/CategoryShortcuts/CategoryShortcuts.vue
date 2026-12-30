@@ -25,6 +25,8 @@ const categoriesError = ref<unknown>(null);
 const swiperInstance = ref<SwiperInstance | null>(null);
 const activeDotIndex = ref(0);
 const dotCount = ref(1);
+// Two full cards and up to one partial card, plus one swipe ahead.
+const loadedThrough = ref(3);
 
 const sectionTitle = computed(() => {
   const title = String(props.data?.title || "").trim();
@@ -61,6 +63,7 @@ const handleSwiperChange = (swiper: SwiperInstance) => {
 };
 
 const updateSwiperDots = (swiper: SwiperInstance) => {
+  loadedThrough.value = Math.max(loadedThrough.value, (swiper.activeIndex || 0) + 3);
   const snaps = Array.isArray(swiper.snapGrid) ? swiper.snapGrid.length : 1;
   dotCount.value = Math.max(1, snaps);
   activeDotIndex.value = Math.min(
@@ -167,19 +170,19 @@ await loadCategories();
                 1536: { slidesPerView: 7, spaceBetween: 14 },
               }"
             >
-              <SwiperSlide v-for="category in categories" :key="category.id">
-                <CategoryShortcutCard :locale="locale" :category="category" />
+              <SwiperSlide v-for="(category, index) in categories" :key="category.id">
+                <CategoryShortcutCard :defer-phone="index > loadedThrough" :locale="locale" :category="category" />
               </SwiperSlide>
             </Swiper>
 
             <template #fallback>
               <div class="flex gap-3 overflow-hidden">
                 <div
-                  v-for="category in categories.slice(0, 8)"
+                  v-for="(category, index) in categories.slice(0, 8)"
                   :key="category.id"
                   class="w-[42%] shrink-0 sm:w-[23%] lg:w-[13%]"
                 >
-                  <CategoryShortcutCard :locale="locale" :category="category" />
+                  <CategoryShortcutCard :defer-phone="index > loadedThrough" :locale="locale" :category="category" />
                 </div>
               </div>
             </template>

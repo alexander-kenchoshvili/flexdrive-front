@@ -43,8 +43,10 @@ const posts = computed<BlogListItem[]>(() => {
 
 const swiperInstance = ref<SwiperInstance | null>(null);
 const dotCount = ref(1);
+const loadedThrough = ref(2);
 const activeDotIndex = ref(0);
 const updateSwiperDots = (swiper: SwiperInstance) => {
+  loadedThrough.value = Math.max(loadedThrough.value, (swiper.activeIndex || 0) + 2);
   dotCount.value = Math.max(1, swiper.snapGrid.length);
   activeDotIndex.value = Math.min(swiper.snapIndex ?? 0, dotCount.value - 1);
 };
@@ -128,8 +130,8 @@ const goToDot = (index: number) => { swiperInstance.value?.slideTo(index); };
           1200: { slidesPerView: 3.2, spaceBetween: 16 },
         }"
       >
-        <SwiperSlide v-for="post in posts" :key="post.id" class="h-auto">
-          <BlogCard :locale="locale" :post="post" />
+        <SwiperSlide v-for="(post, index) in posts" :key="post.id" class="h-auto">
+          <BlogCard lazy :defer-phone="index > loadedThrough" :locale="locale" :post="post" />
         </SwiperSlide>
       </Swiper>
       <div v-if="!pending && !error && posts.length && dotCount > 1" class="mt-4 flex justify-center gap-2" role="group" :aria-label="copy.blogSlides">

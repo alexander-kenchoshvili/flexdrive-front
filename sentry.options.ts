@@ -1,5 +1,5 @@
 import type { ErrorEvent, EventHint } from "@sentry/nuxt";
-import { diagnosticTags, safeException } from "./app/utils/storefrontDiagnostics";
+import { diagnosticTags, failedModuleUrl, safeException } from "./app/utils/storefrontDiagnostics";
 import { productErrorTags, productEventDetails } from "./app/utils/productRequestDiagnostics";
 
 export const storefrontSentryDsn =
@@ -10,11 +10,13 @@ const errorOnly = (event: ErrorEvent, hint: EventHint): ErrorEvent | null => {
   if (!exceptions?.length) return null;
 
   const request = productEventDetails(hint.originalException);
+  const moduleUrl = failedModuleUrl(exceptions, hint.originalException);
   const values = exceptions.map((exception, index) =>
     safeException(exception, index === exceptions.length - 1 ? hint.originalException : undefined));
   if (request) values[values.length - 1]!.value = request.title;
   return {
     ...(request ? { extra: request.extra, breadcrumbs: request.breadcrumbs } : {}),
+    ...(moduleUrl ? { extra: { ...request?.extra, failed_module_url: moduleUrl } } : {}),
     debug_meta: event.debug_meta,
     type: event.type,
     event_id: event.event_id,

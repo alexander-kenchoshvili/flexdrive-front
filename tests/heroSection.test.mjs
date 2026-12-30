@@ -20,9 +20,10 @@ const russianPreview=execute(read('app/utils/russianHeroPreview.ts'));
 function component(name,mocks={}){
   const {descriptor}=parse(read('app/components/SmartComponents/HeroSection/'+name+'.vue'));
   return execute(compileScript(descriptor,{id:name,inlineTemplate:true}).content,{
+    '~/assets/fonts/NotoSansGeorgian-ExtraBold.woff2?url':{default:'/title.woff2'},
     '~/composables/helpers':{sanitizeText:v=>v?.trim()||''},
     '~/utils/hero':heroUtils,'~/utils/russianHeroPreview':russianPreview,'swiper/vue':swiper,'swiper/modules':swiperModules,'swiper/css':{},...mocks,
-  }, {...vue, useRoute: () => ({ path: '/' })}).default;
+  }, {...vue, useHead: () => {}, useRoute: () => ({ path: '/' })}).default;
 }
 const legacy=component('HeroLegacySlide');
 const catalog=component('HeroCatalogSlide');

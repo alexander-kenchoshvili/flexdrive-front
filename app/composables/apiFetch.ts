@@ -35,7 +35,7 @@ const fetchWithAuth = async <T>(
       }
 
       const { logout } = useAuth();
-      const currentPath = useNuxtApp().$router.currentRoute.value.fullPath;
+      const currentPath = useRouter().currentRoute.value.fullPath;
       await logout({
         redirectTo: buildLoginRedirectLocation(currentPath),
       });
@@ -46,6 +46,22 @@ const fetchWithAuth = async <T>(
 };
 
 const performApiFetch = async <T>(url: string, options: Record<string, any>, trace?: ProductTrace) => {
+  if (import.meta.server && !trace) {
+    const reads: Map<string, Promise<unknown>> | undefined = useRequestEvent()?.context.homeReads;
+    const matches = url === "/pages/getCurrentContent/"
+      ? options.method === "POST" && Object.keys(options).length === 2 &&
+        options.body?.slug === "main" && Object.keys(options.body).length === 1
+      : Object.keys(options).length === 0;
+    if (matches && reads?.has(url)) {
+      const pending = reads.get(url);
+      reads.delete(url);
+      // Capture Nuxt context before yielding so a retry can resolve config.
+      const app = useNuxtApp();
+      const result = await pending;
+      if (result !== undefined) return result as T;
+      return app.runWithContext(() => fetchWithAuth<T>(url, options));
+    }
+  }
   if (!trace) return fetchWithAuth<T>(url, options);
   try {
     return await fetchWithAuth<T>(url, { ...options, ...trace.hooks });

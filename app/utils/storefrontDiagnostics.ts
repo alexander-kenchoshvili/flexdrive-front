@@ -56,6 +56,30 @@ export function diagnosticTags(event: ErrorEvent, error: unknown) {
   return tags;
 }
 
+// Read the failed import before the message is normalized. Stack frames
+// identify the caller, not necessarily the asset that failed to download.
+const moduleFailure = /dynamically imported module|loading chunk|importing a module script|module load failed/i;
+const moduleAsset = /(?:^|[\s("'=])(?:https:\/\/flexdrive\.ge)?(\/_nuxt\/[\w.-]{1,128}\.m?js)(?=$|[\s?#)"'])/;
+
+export function failedModuleUrl(exceptions: Exception[], original: unknown) {
+  let current = original;
+  for (let depth = 0; depth < 5 && current && typeof current === "object"; depth++) {
+    const { message, request, name, cause } = current as Record<string, unknown>;
+    const text = typeof message === "string" ? message.slice(0, 2048) : "";
+    if (name === "ChunkLoadError" || moduleFailure.test(text)) {
+      const path = (typeof request === "string" && request.match(moduleAsset)?.[1]) || text.match(moduleAsset)?.[1];
+      if (path) return "https://flexdrive.ge" + path;
+    }
+    current = cause;
+  }
+  for (const exception of exceptions) {
+    const text = exception.value?.slice(0, 2048);
+    if (!text || !moduleFailure.test(text)) continue;
+    const path = text.match(moduleAsset)?.[1];
+    if (path) return "https://flexdrive.ge" + path;
+  }
+}
+
 // Match known engine messages, but never forward arbitrary text, property names or URLs.
 const reasons: [RegExp, string][] = [
   [/cannot read propert(?:y|ies) (?:of null|.* of null)|null is not an object/i, "Cannot read property of null"],
@@ -64,7 +88,7 @@ const reasons: [RegExp, string][] = [
   [/is not a function/i, "Value is not a function"],
   [/is not iterable/i, "Value is not iterable"],
   [/is not defined/i, "Undefined identifier"],
-  [/dynamically imported module|loading chunk|importing a module script/i, "Module load failed"],
+  [moduleFailure, "Module load failed"],
   [/failed to fetch|networkerror|network request failed|load failed/i, "Network request failed"],
   [/maximum call stack/i, "Maximum call stack exceeded"],
   [/invalid json|unexpected token.*json|unexpected end of json/i, "Invalid JSON"],
