@@ -17,7 +17,7 @@ import { useVehicleInterestTracking } from "~/composables/catalog/useVehicleInte
 import { useCatalogSearchText } from "~/composables/catalog/useCatalogSearchText";
 import { useCatalogSearchAnalytics } from "~/composables/catalog/useCatalogSearchAnalytics";
 import { languageAlternateLinks, localizedCanonical } from "~/utils/seoIndexing";
-import { resolveCmsCollectionSeoPolicy } from "~/utils/cmsCollectionSeo";
+import { categoryMetadata, resolveCmsCollectionSeoPolicy, vehicleMetadata } from "~/utils/cmsCollectionSeo";
 import {
   buildCatalogCategoryPath,
   getCatalogCategorySlugFromPath,
@@ -248,7 +248,9 @@ const pageSubtitle = computed(() => {
     return copy.value.searchDescription.replace("{query}", normalizedSearchQuery.value);
   }
 
-  return onModelPage.value ? subtitle.value : selectedCategory.value?.seo?.description || subtitle.value;
+  if (onModelPage.value) return subtitle.value;
+  const category = selectedCategory.value;
+  return (category?.catalog_subtitle ?? category?.seo?.description) || subtitle.value;
 });
 
 const findCategoryByValue = (value: string) => categoriesResponse.value.find(
@@ -387,35 +389,17 @@ const siteUrl = computed(() =>
   normalizeUrl(String(config.public.siteUrl || "https://localhost:3000")),
 );
 const categoryCanonicalUrl = computed(() => localizedCanonical(siteUrl.value, categoryCanonicalPath.value, locale.value));
+const listingSeo = computed(() => {
+  if (onModelPage.value && modelContext.value) return vehicleMetadata(modelContext.value, locale.value);
+  if (selectedCategory.value) return categoryMetadata(selectedCategory.value, locale.value);
+  return undefined;
+});
 const categorySeoTitle = computed(() => {
-  if (onModelPage.value) return currentPage.value > 1 ? `${title.value} - ${copy.value.page} ${currentPage.value}` : undefined;
-  if (selectedCategory.value) {
-    const baseTitle =
-      (locale.value ? selectedCategory.value.name : selectedCategorySeo.value?.title) ||
-      `${selectedCategory.value.name} კატეგორია`;
-    return currentPage.value > 1
-      ? `${baseTitle} - ${copy.value.page} ${currentPage.value}`
-      : baseTitle;
-  }
-
-  if (currentPage.value > 1) {
-    return `${title.value} - ${copy.value.page} ${currentPage.value}`;
-  }
-
-  return locale.value ? title.value : undefined;
+  const base = listingSeo.value?.title;
+  if (currentPage.value > 1) return `${base || title.value} - ${copy.value.page} ${currentPage.value}`;
+  return base || (locale.value && !onModelPage.value ? title.value : undefined);
 });
-const categorySeoDescription = computed(() => {
-  if (onModelPage.value) return undefined;
-  if (!selectedCategory.value) {
-    return undefined;
-  }
-
-  return (
-    selectedCategorySeo.value?.description ||
-    (locale.value ? copy.value.catalogSubtitle
-      : `დაათვალიერე ${selectedCategory.value.name} კატეგორიის ხარისხიანი ავტონაწილები FlexDrive-ზე.`)
-  );
-});
+const categorySeoDescription = computed(() => listingSeo.value?.description);
 const indexableCategoryLocales = computed(() => selectedCategory.value?.indexable_locales ?? []);
 const categoryNoindex = computed(() => Boolean(selectedCategory.value && (
   selectedCategorySeo.value?.noindex || selectedCategory.value.product_count === 0

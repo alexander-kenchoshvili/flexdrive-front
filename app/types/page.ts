@@ -50,7 +50,10 @@ export interface VehicleModelCardData {
   url?: string | null;
 }
 
+export type ListingSeo = Partial<Record<"ka" | "en" | "ru", Pick<SeoPayload, "title" | "description">>>;
+
 export interface VehicleModelCatalogContext {
+  listing_seo?: ListingSeo;
   year?: number | null;
   part?: string;
   part_name?: string;
@@ -63,6 +66,7 @@ export interface VehicleModelCatalogContext {
 }
 
 export interface VehicleMakePageData {
+  listing_seo?: ListingSeo;
   make: { id: number; name: string; slug: string };
   url: string;
   catalog_url: string;

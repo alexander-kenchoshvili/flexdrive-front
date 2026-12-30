@@ -14,7 +14,9 @@ function execute(path, globals = {}, mocks = {}, client = false, dev = false) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   return new Function("require", "exports", ...Object.keys(globals), `${code}\nreturn exports;`)(
-    (name) => mocks[name] ?? catalogLocaleModules[name] ?? require(name), {}, ...Object.values(globals),
+    (name) => name === "./categorySeoCopy.json"
+      ? { __esModule: true, default: require("../app/utils/categorySeoCopy.json") }
+      : mocks[name] ?? catalogLocaleModules[name] ?? require(name), {}, ...Object.values(globals),
   );
 }
 const indexing = execute("app/utils/seoIndexing.ts");
@@ -185,5 +187,110 @@ test("localized filtered and paginated URLs use the Georgian indexing rules", ()
         });
       }
     }
+  }
+});
+
+test("collection metadata stays separate from visible category names and editorial titles", () => {
+  const { categoryMetadata } = execute("app/utils/cmsCollectionSeo.ts", {}, { "~/utils/seoIndexing": indexing, "~/utils/routePaths": paths });
+  const category = Object.freeze({ name: "სტაბილიზატორის დეტალები", slug: "stabilizatoris-detalebi",
+    seo: Object.freeze({ title: "სტაბილიზატორის დეტალები — ავტონაწილები | FlexDrive" }) });
+  assert.match(categoryMetadata(category).title, /^სტერჟინები .*ავტონაწილები$/);
+  assert.match(categoryMetadata(category).description, /სტერჟინა/);
+  assert.match(categoryMetadata(category, "en").title, /Sway Bar Links/);
+  assert.match(categoryMetadata(category, "ru").title, /Стойки/);
+  assert.equal(categoryMetadata({ ...category, seo: { title: "Custom" } }).title, "Custom");
+});
+
+test("make, model and part SEO use real available models, translated labels and explicit years", () => {
+  const { vehicleMetadata } = execute("app/utils/cmsCollectionSeo.ts", {}, { "~/utils/seoIndexing": indexing, "~/utils/routePaths": paths });
+  const make = { name: "Subaru" };
+  const brand = { make, models: [{ name: "Forester", product_count: 1 }, { name: "Legacy", product_count: 0 }] };
+  const model = { make, model: { name: "Forester" } };
+  const part = { ...model, year: 2011, part: "hood", part_name: "კაპოტი (რკინა)", localized_part_names: { en: "Steel Hood", ru: "Стальной капот" } };
+  assert.match(vehicleMetadata(brand).title, /სუბარუს ავტონაწილები/);
+  assert.match(vehicleMetadata(brand, "ru").description, /Forester/);
+  assert.doesNotMatch(vehicleMetadata(brand, "en").description, /Legacy/);
+  assert.match(vehicleMetadata(model).title, /ფორესტერის/);
+  for (const lang of [undefined, "en", "ru"]) {
+    const copy = vehicleMetadata(part, lang);
+    assert.ok(copy.title.includes(lang ? part.localized_part_names[lang] : part.part_name));
+    assert.match(copy.description, /Subaru Forester 2011/);
+    assert.ok(vehicleMetadata(model, lang).title.includes("Subaru Forester"));
+  }
+  assert.equal(vehicleMetadata({ ...part, localized_part_names: {} }, "ru"), undefined);
+});
+
+test("saved metadata overrides each field independently, leaving visible copy alone", () => {
+  const { categoryMetadata, vehicleMetadata } = execute("app/utils/cmsCollectionSeo.ts", {}, { "~/utils/seoIndexing": indexing, "~/utils/routePaths": paths });
+  const listing_seo = {
+    ka: { title: "ახალი | FlexDrive", description: "სხვა აღწერა" },
+    en: { title: "Editable", description: "" },
+    ru: { description: "Новое описание" },
+  };
+  const category = { slug: "frtebi", name: "ფრთები", catalog_subtitle: "Visible", listing_seo };
+  const model = { make: { name: "Subaru" }, model: { name: "Forester" }, listing_seo };
+  for (const [fn, item] of [[categoryMetadata, category], [vehicleMetadata, model], [vehicleMetadata, { make: model.make, models: [], listing_seo }]]) {
+    assert.deepEqual(fn(item), { title: "ახალი", description: "სხვა აღწერა" });
+    assert.equal(fn(item, "en").title, "Editable");
+    assert.ok(fn(item, "en").description.length > 20);
+    assert.equal(fn(item, "ru").description, "Новое описание");
+    assert.ok(fn(item, "ru").title.length > 5);
+  }
+  assert.equal(category.catalog_subtitle, "Visible");
+});
+
+test("all 35 reviewed catalog categories have distinct localized metadata", () => {
+  const { categoryMetadata } = execute("app/utils/cmsCollectionSeo.ts", {}, { "~/utils/seoIndexing": indexing, "~/utils/routePaths": paths });
+  const categories = {
+    "amreklebi": "ამრეკლები",
+    "sanisle-farebi": "სანისლე ფარები",
+    "ukana-farebi-da-stopebi": "უკანა ფარები და სტოპები",
+    "tsina-farebi": "წინა ფარები",
+    "gverditi-sarkeebi": "გვერდითი სარკეები",
+    "sarkis-khufebi": "სარკის ხუფები",
+    "balkebi": "ბალკები",
+    "ekranebi-da-mati-detalebi": "ეკრანები და მათი დეტალები",
+    "kapotis-anjamebi-da-saketebi": "კაპოტის ანჯამები და საკეტები",
+    "salonisa-da-sabargulis-detalebi": "სალონისა და საბარგულის დეტალები",
+    "dzaris-samagrebi-da-breketebi": "სამაგრები და ბრეკეტები",
+    "padkrilnikebi-da-shida-safarebi": "ძარის საფარები და დამცავები",
+    "dzravis-damtsavebi": "ძრავის დამცავები",
+    "haeris-mimmartvelebi-da-shemkrebi": "ჰაერის მიმმართველები და შემკრებები",
+    "bamperis-detalebi": "ბამპერის დეტალები",
+    "karebi-da-sabarguli": "კარები და საბარგული",
+    "moldingebi-da-dekoratiuli-detalebi": "მოლდინგები და დეკორატიული დეტალები",
+    "sanisle-faris-charchoebi": "სანისლე ფარის ჩარჩოები",
+    "frtebi": "ფრთები",
+    "tskhaurebi-da-badeebi": "ცხაურები და ბადეები",
+    "gadacemis-kolofis-natsilebi": "გადაცემათა კოლოფის ნაწილები",
+    "filtrebi": "ფილტრები",
+    "dzravis-detalebi": "ძრავის დეტალები",
+    "haeris-filtris-korpusebi-da-khufebi": "ჰაერის ფილტრის კორპუსები და ხუფები",
+    "gafartoebis-avzebi": "გაფართოების ავზები",
+    "ventilatorebi-da-difuzorebi": "ვენტილატორები და დიფუზორები",
+    "minis-saretskhi-sistema": "მინის სარეცხი სისტემა",
+    "radiatorebi": "რადიატორები",
+    "radiatoris-zhaluzebi": "რადიატორის ჟალუზები",
+    "tsylis-pompebi-da-milebi": "წყლის პომპები და მილები",
+    "amortizatorebi-da-saqrdenebi": "ამორტიზატორები და საყრდენები",
+    "gitarebi-da-berketebi": "გიტარები და ბერკეტები",
+    "samukhruche-natsilebi": "სამუხრუჭე ნაწილები",
+    "qumbarebi-da-nakhevargherdzebi": "ყუმბარები და ნახევარღერძები",
+    "tsabkebi-da-borblis-detalebi": "ცაბკები და ბორბლის დეტალები"
+  };
+  for (const lang of [undefined, "en", "ru"]) {
+    const descriptions = new Set();
+    const titles = new Set();
+    for (const [slug, name] of Object.entries(categories)) {
+      const category = { slug, name, seo: { title: name + " — ავტონაწილები | FlexDrive", description: "Old text" } };
+      const { title, description } = categoryMetadata(category, lang);
+      assert.match(title, lang === "ru" ? /[а-я]/i : lang === "en" ? /[a-z]/i : /[ა-ჰ]/);
+      assert.ok(description.length > 50 && !title.includes("FlexDrive"), slug);
+      if (lang) assert.doesNotMatch(title + description, /[ა-ჰ]/);
+      titles.add(title);
+      descriptions.add(description);
+    }
+    assert.equal(titles.size, 35);
+    assert.equal(descriptions.size, 35);
   }
 });

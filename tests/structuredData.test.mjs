@@ -21,7 +21,9 @@ const transpile = (code) => ts.transpileModule(
   code.replaceAll("import.meta.dev", "false").replaceAll("import.meta.client", "false").replaceAll("import.meta.server", "true"),
   { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
 ).outputText;
-const load = (mocks) => (name) => mocks[name] ?? catalogLocaleModules[name] ?? (
+const load = (mocks) => (name) => name === "./categorySeoCopy.json"
+      ? { __esModule: true, default: require("./app/utils/categorySeoCopy.json") }
+      : mocks[name] ?? catalogLocaleModules[name] ?? (
   name.endsWith(".vue") || name.endsWith(".css") ? {} : require(name)
 );
 function execute(path, globals = {}, mocks = {}) {
@@ -329,10 +331,9 @@ test("home, catalog/search, categories, blog listing and ordinary pages share th
   }
 });
 
-test("category component cannot replace the common banner with a category photo", async (t) => {
-  const c = context(t, "/catalog/category/lights");
+async function renderCategoryHead(t, category, prefix = "") {
+  const c = context(t, prefix + "/catalog/category/" + category.slug);
   addSocialDefaults(c);
-  const category = { id: 1, slug: "lights", name: "ფარები", product_count: 1, seo: { image: "/old-category.jpg" } };
   c.mocks["~/composables/catalog/useCatalogSearchAnalytics"] = { useCatalogSearchAnalytics: () => ({ captureSearch: () => ({}), recordSearchResults() {} }) };
   c.mocks["~/composables/catalog/useCatalogApi"] = { useCatalogApi: () => ({
     getCatalogProducts: async () => ({ data: vue.ref({ count: 1, results: [], total_pages: 1, page_size: 15, facets: {} }), error: vue.ref(null) }),
@@ -341,7 +342,27 @@ test("category component cannot replace the common banner with a category photo"
     getVehicleMakes: async () => [],
   }) };
   await setup("app/components/SmartComponents/ProductCatalog/ProductCatalog.vue", c.globals, c.mocks);
-  const { headTags } = await schemas(c.head);
+  return (await schemas(c.head)).headTags;
+}
+
+test("category SEO renders singular and plural search terms without changing the category", async (t) => {
+  for (const [slug, name, plural, singular] of [
+    ["frtebi", "ფრთები", "კრილოები", "ფრთა (კრილო)"],
+    ["balkebi", "ბალკები", "ბალკები", "ბამპერის ბალკა"],
+  ]) {
+    const category = { id: 1, slug, name, product_count: 1, seo: { title: name + " — ავტონაწილები | FlexDrive", description: "Original subtitle" } };
+    const head = await renderCategoryHead(t, category);
+    const title = head.match(/<title>(.*?)<\/title>/)?.[1] ?? "";
+    assert.ok(title.includes(plural) && title.endsWith(" — ავტონაწილები | FlexDrive"), title);
+    assert.ok(head.match(/<meta [^>]*name="description"[^>]*>/)?.[0].includes(singular));
+    assert.equal(category.name, name);
+    assert.equal(category.seo.description, "Original subtitle");
+  }
+});
+
+test("category component cannot replace the common banner with a category photo", async (t) => {
+  const category = { id: 1, slug: "lights", name: "ფარები", product_count: 1, seo: { image: "/old-category.jpg" } };
+  const headTags = await renderCategoryHead(t, category);
   assertSocialPreview(headTags, `https://flexdrive.ge${socialImages.DEFAULT_SOCIAL_IMAGE.path}`, true);
   assert.doesNotMatch(headTags, /old-category/);
 });
@@ -436,4 +457,25 @@ test("localized published article renders indexable SSR with its own canonical a
   assert.match(headTags, /rel="canonical" href="https:\/\/flexdrive.ge\/en\/blogs\/1-article"/);
   assert.match(headTags, /hreflang="ru" href="https:\/\/flexdrive.ge\/ru\/blogs\/1-article"/);
   assert.match(headTags, /hreflang="ka" href="https:\/\/flexdrive.ge\/blogs\/1-article"/);
+});
+
+test("rendered vehicle titles keep a single brand and localized part names", async (t) => {
+  const url = "/parts/subaru/forester/2011/hood";
+  for (const [prefix, label] of [["", "კაპოტი"], ["/en", "Steel Hood"], ["/ru", "Стальной капот"]]) {
+    const c = context(t, prefix + url);
+    c.globals.useGlobalStore = () => ({
+      pageSeo: vue.ref({ title: "Original", canonical: url }),
+      components: { listing: { conf: { componentName: "ProductCatalog" }, data: { vehicle_model: {
+        make: { name: "Subaru" }, model: { name: "Forester" }, url, part: "hood", year: 2011,
+        part_name: "კაპოტი", localized_part_names: { en: "Steel Hood", ru: "Стальной капот" },
+      } } } },
+    });
+    addSocialDefaults(c);
+    await setup("app/pages/[...slug].vue", c.globals, c.mocks);
+    const { headTags } = await schemas(c.head);
+    const title = headTags.match(/<title>(.*?)<\/title>/)?.[1] ?? "";
+    assert.ok(title.includes(label) && title.includes("Forester 2011"), title);
+    assert.equal(title.split("FlexDrive").length, 2);
+    assert.ok(title.endsWith(" | FlexDrive"));
+  }
 });

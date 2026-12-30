@@ -11,7 +11,9 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const execute = (source, globals = {}, mocks = {}) => {
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
   return new Function("require", "exports", ...Object.keys(globals), `${outputText}\nreturn exports;`)(
-    (name) => mocks[name] ?? catalogLocaleModules[name] ?? require(name), {}, ...Object.values(globals));
+    (name) => name === "./categorySeoCopy.json"
+      ? { __esModule: true, default: require("../app/utils/categorySeoCopy.json") }
+      : mocks[name] ?? catalogLocaleModules[name] ?? require(name), {}, ...Object.values(globals));
 };
 const utils = execute(read("app/utils/vehiclePages.ts"));
 const structured = execute(read("app/utils/structuredData.ts"));
@@ -101,7 +103,7 @@ test("existing brand card renders landing for Subaru and unchanged catalog fallb
 test("model collection SEO keeps its own canonical and noindexes filtered variants", () => {
   const policy = execute(read("app/utils/cmsCollectionSeo.ts"), {}, {
     "~/utils/routePaths": { getCatalogCategorySlugFromPath: () => null },
-    "~/utils/seoIndexing": { normalizeSeoPath: (p) => p.replace(/\/+$/, "") },
+    "~/utils/seoIndexing": { sourceSeoPath: (p) => p, normalizeSeoPath: (p) => p.replace(/\/+$/, "") },
   }).resolveCmsCollectionSeoPolicy;
   assert.deepEqual(policy("/subaru-forester", {}, true), { canonicalPath: "/subaru-forester", robots: "index, follow" });
   assert.deepEqual(policy("/subaru-forester", { page: "2" }, true), { canonicalPath: "/subaru-forester?page=2", robots: "index, follow" });

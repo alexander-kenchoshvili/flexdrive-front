@@ -1,4 +1,4 @@
-import type { SeoPayload } from "./page";
+import type { ListingSeo, SeoPayload } from "./page";
 
 export type CatalogSort =
   | "recommended"
@@ -150,6 +150,8 @@ export interface CatalogListResponse {
 }
 
 export interface CatalogCategoryItem {
+  listing_seo?: ListingSeo;
+  catalog_subtitle?: string | null;
   localized_names?: Partial<Record<"en" | "ru", string>>;
   available_locales?: Array<"en" | "ru">;
   indexable_locales?: Array<"en" | "ru">;

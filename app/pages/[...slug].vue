@@ -5,7 +5,7 @@ import { isSupportPath, supportLocale } from "~/utils/supportLocale";
 import { accountLocale, accountSourcePath } from "~/utils/accountLocale";
 import { useSocialImage } from "~/composables/useSocialImage";
 import { storeToRefs } from "pinia";
-import { resolveCmsCollectionSeoPolicy } from "~/utils/cmsCollectionSeo";
+import { resolveCmsCollectionSeoPolicy, vehicleMetadata } from "~/utils/cmsCollectionSeo";
 import { useIndexingPolicy } from "~/composables/useIndexingPolicy";
 import { enabledStorefrontLocales, uiLocaleFromPath, uiText } from "~/utils/uiLocale";
 import { homeHeroTranslations } from "~/utils/russianHeroPreview";
@@ -94,7 +94,15 @@ const localizedVehicleTitle = computed(() => {
   return data?.vehicle?.make.name ? copy.heading.replace("{name}", data.vehicle.make.name)
     : data?.home_translations?.[locale]?.title;
 });
+const vehicleSeo = computed(() => {
+  for (const { data } of Object.values(globalStore.components || {})) {
+    const vehicle = data?.vehicle_model || data?.vehicle;
+    if (vehicle && vehicle.url === sourcePath.value) return vehicleMetadata(vehicle, locale.value);
+  }
+  return undefined;
+});
 const seoTitle = computed(() => {
+  if (vehicleSeo.value) return vehicleSeo.value.title;
   const language = locale.value;
   const source = pageSeo.value?.title;
   if (!language) return source || undefined;
@@ -105,6 +113,7 @@ const seoTitle = computed(() => {
   return localizedTitle ? localizedTitle + suffix : undefined;
 });
 const seoDescription = computed(() => {
+  if (vehicleSeo.value) return vehicleSeo.value.description;
   const language = locale.value;
   const source = pageSeo.value?.description;
   if (!language) return source || undefined;

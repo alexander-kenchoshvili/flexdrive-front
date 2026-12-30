@@ -18,7 +18,9 @@ const source = (path) => readFileSync(resolve(root, path), "utf8");
 const compiled = (code) => ts.transpileModule(code.replaceAll("import.meta.dev", "false").replaceAll("import.meta.client", "false"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const loader = (mocks) => (name) => mocks[name] ?? catalogLocaleModules[name] ?? (name.endsWith(".vue") || name.endsWith(".css") ? {} : require(name));
+const loader = (mocks) => (name) => name === "./categorySeoCopy.json"
+      ? { __esModule: true, default: require("./app/utils/categorySeoCopy.json") }
+      : mocks[name] ?? catalogLocaleModules[name] ?? (name.endsWith(".vue") || name.endsWith(".css") ? {} : require(name));
 function execute(path, globals = {}, mocks = {}) {
   return new Function("require", "exports", "useState", ...Object.keys(globals), `${compiled(source(path))}\nreturn exports;`)(loader(mocks), {}, (_key, initial) => vue.ref(initial()), ...Object.values(globals));
 }

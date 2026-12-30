@@ -21,7 +21,9 @@ const transpile = (code) => ts.transpileModule(code.replaceAll("import.meta.dev"
 function execute(code, globals = {}, mocks = {}) {
   const exports = {};
   return new Function("require", "exports", "useState", ...Object.keys(globals), `${transpile(code)}\nreturn exports;`)(
-    (name) => mocks[name] ?? catalogLocaleModules[name] ?? (name.endsWith(".vue") ? { default: vue.defineComponent({ render: () => null }) } : require(name)),
+    (name) => name === "./categorySeoCopy.json"
+      ? { __esModule: true, default: require("./app/utils/categorySeoCopy.json") }
+      : mocks[name] ?? catalogLocaleModules[name] ?? (name.endsWith(".vue") ? { default: vue.defineComponent({ render: () => null }) } : require(name)),
     exports, (_key, initial) => vue.ref(initial()), ...Object.values(globals),
   );
 }
