@@ -12,6 +12,7 @@ const parseBoolean = (value: string | undefined, fallback: boolean) => {
 };
 
 const isProduction = env.NODE_ENV === "production";
+const uploadMaps = isProduction && Boolean(env.SENTRY_AUTH_TOKEN?.trim());
 const devHost = env.NUXT_DEV_HOST || "localhost";
 const devPort = Number(env.NUXT_DEV_PORT || "3000");
 const devUseHttps = parseBoolean(env.NUXT_DEV_USE_HTTPS, true);
@@ -59,9 +60,12 @@ export default defineNuxtConfig({
     "@nuxt/eslint",
     "@sentry/nuxt/module",
   ],
+  ...(uploadMaps ? { sourcemap: { client: "hidden" as const, server: "hidden" as const } } : {}),
   sentry: {
     telemetry: false,
-    sourcemaps: { upload: false, injectDebugIds: false },
+    org: "flexdrive",
+    project: "javascript-nuxt",
+    sourcemaps: { upload: uploadMaps, injectDebugIds: uploadMaps, delete: true },
   },
   css: ["~/assets/css/main.css", "~/assets/css/design-system.css"],
   routeRules: {

@@ -1,3 +1,4 @@
+import type { ProductTrace } from "~/utils/productRequestDiagnostics";
 import { useAsyncData } from "#app";
 import { hash } from "ohash";
 import { useTokenRefreshHandler } from "./useTokenRefreshHandler";
@@ -5,7 +6,7 @@ import { useAuth } from "./useAuth";
 import { buildSecureFetchOptions } from "./secureFetch";
 import { buildLoginRedirectLocation } from "~/utils/authRouting";
 
-const performApiFetch = async <T>(
+const fetchWithAuth = async <T>(
   url: string,
   options: Record<string, any> = {},
 ): Promise<T> => {
@@ -44,16 +45,26 @@ const performApiFetch = async <T>(
   }
 };
 
-export const apiFetchRaw = <T>(url: string, options: Record<string, any> = {}) => {
-  return performApiFetch<T>(url, options);
+const performApiFetch = async <T>(url: string, options: Record<string, any>, trace?: ProductTrace) => {
+  if (!trace) return fetchWithAuth<T>(url, options);
+  try {
+    return await fetchWithAuth<T>(url, { ...options, ...trace.hooks });
+  } catch (error) {
+    trace.failed(error);
+    throw error;
+  }
 };
 
-export const apiFetch = <T>(url: string, options: Record<string, any> = {}) => {
+export const apiFetchRaw = <T>(url: string, options: Record<string, any> = {}, trace?: ProductTrace) => {
+  return performApiFetch<T>(url, options, trace);
+};
+
+export const apiFetch = <T>(url: string, options: Record<string, any> = {}, trace?: ProductTrace) => {
   // Preserve the request identity without URL-shaped keys in the SSR payload.
   const key = `api-data:${hash(`${url}-${JSON.stringify(options.body)}`)}`;
   return useAsyncData<T, unknown, T, never[], null>(
     key,
-    () => performApiFetch<T>(url, options),
+    () => performApiFetch<T>(url, options, trace),
     {
       default: () => null,
     },

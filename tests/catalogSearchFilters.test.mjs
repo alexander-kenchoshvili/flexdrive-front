@@ -32,7 +32,7 @@ async function catalog(t, location, facets = {}, options = {}) {
   };
   const mocks = {
     "@sentry/nuxt": { captureException() {} },
-    "~/utils/productRequestDiagnostics": { productRequestDiagnostics() {} },
+    "~/utils/productRequestDiagnostics": { createProductTrace: () => ({ diagnostic() {} }) },
     "~/utils/pageScrollCoordinator": { markPagePending() {}, markPageReady() {} },
     "@vueuse/core": { useMediaQuery: () => vue.ref(false) },
     pinia: { storeToRefs: () => ({ settings: vue.ref({}) }) },

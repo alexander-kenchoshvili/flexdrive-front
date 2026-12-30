@@ -118,7 +118,7 @@ async function renderListing(path, componentPath, kind, options = {}) {
     "~/composables/blog/useBlogApi": { useBlogApi: () => api },
     "~/composables/catalog/useCatalogSearchAnalytics": { useCatalogSearchAnalytics: () => ({ captureSearch: () => ({}), recordSearchResults() {} }) },
     "@sentry/nuxt": { captureException() {} },
-    "~/utils/productRequestDiagnostics": {},
+    "~/utils/productRequestDiagnostics": { createProductTrace: () => ({ diagnostic() {} }) },
     "~/utils/pageScrollCoordinator": { markPagePending() {}, markPageReady() {} },
     "~/utils/publicPageError": publicErrors,
     "~/utils/routePaths": paths, "~/utils/cmsCollectionSeo": seo, "~/utils/structuredData": structured,

@@ -11,6 +11,7 @@ import type {
   CatalogVehicleYear,
 } from "~/types/catalog";
 import type { HomeLocale } from "~/utils/homeCopy";
+import type { ProductTrace } from "~/utils/productRequestDiagnostics";
 import { apiFetchRaw } from "~/composables/apiFetch";
 import { useCatalogVehicleMakes } from "~/composables/catalog/useCatalogVehicleMakes";
 
@@ -97,16 +98,16 @@ const listOptions = (requestId?: string) => ({
 
 export const useCatalogApi = () => {
   const { getVehicleMakes } = useCatalogVehicleMakes();
-  const getCatalogProducts = async (params: CatalogListParams = {}, requestId?: string) => {
+  const getCatalogProducts = async (params: CatalogListParams = {}, requestId?: string, trace?: ProductTrace) => {
     const query = buildListQuery(params);
     const endpoint = query ? `/catalog/products/?${query}` : "/catalog/products/";
-    return apiFetch<CatalogListResponse>(endpoint, listOptions(requestId));
+    return apiFetch<CatalogListResponse>(endpoint, listOptions(requestId), trace);
   };
 
-  const getCatalogProductsRaw = async (params: CatalogListParams = {}, requestId?: string) => {
+  const getCatalogProductsRaw = async (params: CatalogListParams = {}, requestId?: string, trace?: ProductTrace) => {
     const query = buildListQuery(params);
     const endpoint = query ? `/catalog/products/?${query}` : "/catalog/products/";
-    return apiFetchRaw<CatalogListResponse>(endpoint, listOptions(requestId));
+    return apiFetchRaw<CatalogListResponse>(endpoint, listOptions(requestId), trace);
   };
 
   const getCatalogCategory = (slug: string, locale?: HomeLocale) =>
@@ -183,11 +184,11 @@ export const useCatalogApi = () => {
   };
 
   const getCatalogProduct = async (
-    slug: string, context?: CatalogVinContext, locale?: HomeLocale, requestId?: string,
+    slug: string, context?: CatalogVinContext, locale?: HomeLocale, requestId?: string, trace?: ProductTrace,
   ) => {
     return apiFetch<CatalogProductDetail>(catalogProductEndpoint(slug, context, locale), {
       headers: requestId ? { "X-FlexDrive-Request-Id": requestId } : {},
-    });
+    }, trace);
   };
 
   // Event-driven POST: VIN is not a search URL, SSR payload or analytics term.

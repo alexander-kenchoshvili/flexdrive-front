@@ -8,7 +8,7 @@ import { useMediaQuery } from "@vueuse/core";
 import type { LocationQuery, LocationQueryValue } from "vue-router";
 import AppBreadcrumbs from "~/components/common/AppBreadcrumbs.vue";
 import { captureException } from "@sentry/nuxt";
-import { productRequestDiagnostics } from "~/utils/productRequestDiagnostics";
+import { createProductTrace } from "~/utils/productRequestDiagnostics";
 import { publicPageError } from "~/utils/publicPageError";
 import AppPagination from "~/components/common/AppPagination.vue";
 import { useIndexingPolicy } from "~/composables/useIndexingPolicy";
@@ -1109,6 +1109,7 @@ const loadProducts = async () => {
   const vinKey = selectedVinKey.value;
   const requestId = ++latestProductsRequestId.value;
   const traceId = globalThis.crypto?.randomUUID?.();
+  const trace = createProductTrace();
   productsPending.value = true;
   productsError.value = null;
 
@@ -1117,13 +1118,13 @@ const loadProducts = async () => {
 
   if (hasInitialized.value) {
     try {
-      responseData = await getCatalogProductsRaw(params, traceId);
+      responseData = await getCatalogProductsRaw(params, traceId, trace);
     } catch (error) {
       requestError = error;
     }
   } else {
     try {
-      const request = await getCatalogProducts(params, traceId);
+      const request = await getCatalogProducts(params, traceId, trace);
       responseData = (request.data.value as CatalogListResponse | null) ?? null;
       requestError = request.error.value;
     } catch (error) { requestError = error; }
@@ -1136,7 +1137,7 @@ const loadProducts = async () => {
   if (requestError || !responseData) {
     const error = createError({
       ...publicPageError(requestError, "კატალოგის ჩატვირთვა დროებით ვერ მოხერხდა"),
-      cause: productRequestDiagnostics(requestError, traceId, "product_list"),
+      cause: trace.diagnostic(requestError, traceId, "product_list"),
     });
     productsError.value = error;
     if (import.meta.client) captureException(error);

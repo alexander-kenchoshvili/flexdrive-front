@@ -32,7 +32,7 @@ import { normalizeApiErrorMessage } from "~/composables/commerce/errorUtils";
 import { useCatalogPlaceholderMedia } from "~/composables/catalog/useCatalogPlaceholderMedia";
 import { sanitizeText } from "~/composables/helpers";
 import { useBuyNowStore } from "~/stores/useBuyNowStore";
-import { productRequestDiagnostics } from "~/utils/productRequestDiagnostics";
+import { createProductTrace } from "~/utils/productRequestDiagnostics";
 import { publicPageError } from "~/utils/publicPageError";
 import { productSchemaImage } from "~/utils/productSchemaImage";
 import { buildCatalogCategoryPath } from "~/utils/routePaths";
@@ -126,7 +126,8 @@ const resolveStatusCode = (error: unknown): number | null => {
 };
 
 let productRequestId: string | undefined;
-const loadProduct = async () => {
+const productTrace = createProductTrace(slug.value);
+const loadProduct = async (trace = createProductTrace(slug.value)) => {
   pending.value = true;
   loadError.value = null;
   product.value = null;
@@ -143,7 +144,7 @@ const loadProduct = async () => {
   let request;
   try {
     productRequestId = globalThis.crypto?.randomUUID?.();
-    request = await getCatalogProduct(slug.value, vinContext.value, locale.value, productRequestId);
+    request = await getCatalogProduct(slug.value, vinContext.value, locale.value, productRequestId, trace);
   } catch (error) {
     loadError.value = error;
     pending.value = false;
@@ -167,7 +168,7 @@ if (preparedProduct.value?.fullPath === route.fullPath) {
   pending.value = false;
   globalStore.setCurrentMenu("catalog");
 } else {
-  await loadProduct();
+  await loadProduct(productTrace);
 }
 
 if (!product.value && resolveStatusCode(loadError.value) === 404) {
@@ -181,12 +182,15 @@ if (!product.value && resolveStatusCode(loadError.value) === 404) {
 if (!product.value && loadError.value) {
   throw createError({
     ...publicPageError(loadError.value, "პროდუქტის ჩატვირთვა დროებით ვერ მოხერხდა"),
-    cause: productRequestDiagnostics(loadError.value, productRequestId),
+    cause: productTrace.diagnostic(loadError.value, productRequestId),
   });
 }
 
 if (!product.value && !loadError.value) {
-  throw createError(publicPageError(null, "პროდუქტის ჩატვირთვა დროებით ვერ მოხერხდა"));
+  throw createError({
+    ...publicPageError(null, "პროდუქტის ჩატვირთვა დროებით ვერ მოხერხდა"),
+    cause: productTrace.diagnostic(null, productRequestId),
+  });
 }
 
 if (product.value) {

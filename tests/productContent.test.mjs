@@ -332,3 +332,80 @@ test("product SSR registers only the main gallery mobile image as a high priorit
   assert.match(html, /<img[^>]*src="\/main-desktop\.webp"[^>]*loading="eager"[^>]*fetchpriority="high"/);
   assert.match(html, /<img[^>]*src="\/second-desktop\.webp"[^>]*loading="lazy"[^>]*fetchpriority="auto"/);
 });
+
+test("real ofetch failures reach the Sentry browser transport with per-request evidence", async () => {
+  const sdk = require("@sentry/browser");
+  const { createFetch } = require("ofetch");
+  const { createError } = await import("h3");
+  const sent = [];
+  const client = sdk.init({
+    ...sentry.storefrontErrorOptions, dsn: "https://test@example.invalid/1",
+    defaultIntegrations: false, autoSessionTracking: false,
+    transport: () => ({
+      send: async ([, items]) => {
+        for (const [header, data] of items) if (header.type === "event") sent.push(data);
+        return { statusCode: 200 };
+      },
+      flush: async () => true,
+    }),
+  });
+  const id = "a1b2c3d4-1234-4abc-8def-123456789abc";
+  try {
+    for (const [failure, response, reason] of [
+      ["http", () => new Response("bad gateway", { status: 502 }), /HTTP 502/],
+      ["network", () => { throw new TypeError("Failed to fetch"); }, /Failed to fetch/],
+      ["timeout", () => { throw new DOMException("Too slow", "TimeoutError"); }, /Too slow/],
+      ["aborted", () => { throw new DOMException("Cancelled", "AbortError"); }, /Cancelled/],
+      ["parse", () => { throw new SyntaxError("Unexpected token in JSON"); }, /Unexpected token/],
+      ["network", () => { throw new Error("Catalog adapter exploded"); }, /adapter exploded/],
+      ["empty", () => new Response(null, { status: 204 }), /empty/],
+    ]) {
+      const trace = diagnostics.createProductTrace("lamp-fd-01-0001");
+      const api = execute(source("app/composables/apiFetch.ts"), {
+        $fetch: createFetch({ fetch: response }),
+      }, {
+        "#app": { useAsyncData: async (_, handler) => {
+          try { await handler(); return null; } catch { return new Error("Wrapped error"); }
+        } },
+        "./secureFetch": { buildSecureFetchOptions: async (_, options) => options },
+        "./useTokenRefreshHandler": {}, "./useAuth": {}, "~/utils/authRouting": {}, ohash: { hash: () => "test" },
+      });
+      const error = await api.apiFetch("/catalog/products/lamp-fd-01-0001/?vin=PRIVATE", { retry: 0 }, trace);
+      const wrapped = createError({ statusCode: 503, message: "Temporary", cause: trace.diagnostic(error, id) });
+      const before = sent.length;
+      sdk.captureException(wrapped);
+      await client.flush(2000);
+      assert.equal(sent.length, before + 1);
+      const event = sent.at(-1);
+      assert.equal(event.tags.product_sku, "FD-01-0001");
+      assert.equal(event.tags.product_request_id, id);
+      assert.equal(event.tags.failure, failure);
+      assert.match(event.exception.values.at(-1).value, reason);
+      assert.equal(event.extra.product_request.attempts, 1);
+      assert.ok(event.extra.product_request.duration_ms >= 0);
+      assert.equal(event.breadcrumbs.at(-1).message, "failed");
+      assert.doesNotMatch(JSON.stringify(event), /PRIVATE/);
+    }
+  } finally {
+    await client.close();
+  }
+});
+
+test("unknown original errors, retries and debug IDs survive a wrapped Nuxt exception", () => {
+  const trace = diagnostics.createProductTrace("lamp-fd-01-0002");
+  trace.hooks.onRequest();
+  trace.hooks.onResponse({ response: { status: 504 } });
+  trace.hooks.onRequest();
+  trace.failed(new Error("Product adapter missing price token=PRIVATE"));
+  const error = { cause: trace.diagnostic(new Error("Nuxt wrapper"), undefined) };
+  const debug_meta = { images: [{ type: "sourcemap", debug_id: "a1b2c3d4-1234-4abc-8def-123456789abc", code_file: "/_nuxt/test.js" }] };
+  const event = sentry.storefrontErrorOptions.beforeSend({
+    debug_meta, exception: { values: [{ value: "Generic failure" }] },
+  }, { originalException: error });
+  assert.deepEqual(event.debug_meta, debug_meta);
+  assert.match(event.exception.values[0].value, /Product adapter missing price/);
+  assert.equal(event.extra.product_request.attempts, 2);
+  assert.equal(event.breadcrumbs[2].data.status, 504);
+  assert.equal(event.extra.product_request.response_status, undefined);
+  assert.doesNotMatch(JSON.stringify(event), /PRIVATE/);
+});
