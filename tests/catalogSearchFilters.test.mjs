@@ -21,7 +21,7 @@ async function catalog(t, location, facets = {}, options = {}) {
   const api = {
     getCatalogCategory: async (slug) => ({ data: vue.ref(categories.find((item) => item.slug === slug)), error: vue.ref(null) }),
     getCatalogCategoryRaw: async (slug) => categories.find((item) => item.slug === slug),
-    getCatalogProducts: async (params) => { requests.push(params); return { data: vue.ref(response), error: vue.ref(null) }; },
+    getCatalogProducts: async (params) => { requests.push(params); return { data: vue.ref(response), error: vue.ref(options.listError || null) }; },
     getCatalogProductsRaw: async (params) => { requests.push(params); return options.getCatalogProductsRaw ? options.getCatalogProductsRaw(params) : response; },
     getCatalogCategories: async (includeEmpty = false) => { categoryRequests.push(includeEmpty); return { data: vue.ref(categories), error: vue.ref(null) }; },
     getCatalogCategoriesRaw: async (includeEmpty = false) => { categoryRequests.push(includeEmpty); return categories; },
@@ -32,7 +32,7 @@ async function catalog(t, location, facets = {}, options = {}) {
   };
   const mocks = {
     "@sentry/nuxt": { captureException() {} },
-    "~/utils/productRequestDiagnostics": { createProductTrace: () => ({ diagnostic() {} }) },
+    "~/utils/productRequestDiagnostics": { createProductTrace: () => ({ diagnostic() {}, rejectedField: () => options.rejectedField }) },
     "~/utils/pageScrollCoordinator": { markPagePending() {}, markPageReady() {} },
     "@vueuse/core": { useMediaQuery: () => vue.ref(false) },
     pinia: { storeToRefs: () => ({ settings: vue.ref({}) }) },
@@ -46,7 +46,7 @@ async function catalog(t, location, facets = {}, options = {}) {
   const stops = [];
   const unmountCallbacks = [];
   const globals = {
-    createError: require("h3").createError,
+    setResponseStatus: code => { options.status = code; }, createError: require("h3").createError,
     ...vue, defineProps: () => ({ data: options.data }), useRoute: () => new Proxy({}, { get: (_, key) => router.currentRoute.value[key] }), useRouter: () => router,
     useRuntimeConfig: () => ({ public: {} }), useSiteSettings: () => ({}),
     watch: (...args) => { const stop = vue.watch(...args); stops.push(stop); return stop; },
@@ -58,7 +58,7 @@ async function catalog(t, location, facets = {}, options = {}) {
   const { descriptor } = parse(readFileSync(new URL("../app/components/SmartComponents/ProductCatalog/ProductCatalog.vue", import.meta.url), "utf8"));
   const output = ts.transpileModule(descriptor.scriptSetup.content.replaceAll("import.meta.dev", "false").replaceAll("import.meta.client", String(Boolean(options.client))), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  const controls = await new AsyncFunction("require", "exports", "useState", ...Object.keys(globals), `${output}\nreturn { title, breadcrumbItems, handleRemoveSearch, handleRemoveActiveFilter, buildParamsFromControls, buildRouteQueryFromControls, buildRoutePathFromControls, selectedCategoryLabel, setSelectedCategorySlugs, selectedSort, handleMobileFilterApply, handleResetFilters, loadCategories, activeFilterChips, hasActiveMobileSheetControls, vehicleMakesResponse, vehicleMakesPending, vehicleMakesError, vehicleMakesRequest, handleDesktopVehicleMakeUpdate, handleDesktopVehicleModelUpdate, handleDesktopVehicleYearUpdate, handleDraftVehicleMakeUpdate, handleDraftVehicleModelUpdate, handleDraftVehicleYearUpdate, draftVehicle, loadVehicleOptionsForDraft, vehicleModelsResponse, vehicleYearsResponse, vehicleOptionsError, desktopFiltersDisabled, canRefineVehicle, productsResponse, linksToCategoryPages };`)(
+  const controls = await new AsyncFunction("require", "exports", "useState", ...Object.keys(globals), `${output}\nreturn { invalidFilter, title, breadcrumbItems, handleRemoveSearch, handleRemoveActiveFilter, buildParamsFromControls, buildRouteQueryFromControls, buildRoutePathFromControls, selectedCategoryLabel, setSelectedCategorySlugs, selectedSort, handleMobileFilterApply, handleResetFilters, loadCategories, activeFilterChips, hasActiveMobileSheetControls, vehicleMakesResponse, vehicleMakesPending, vehicleMakesError, vehicleMakesRequest, handleDesktopVehicleMakeUpdate, handleDesktopVehicleModelUpdate, handleDesktopVehicleYearUpdate, handleDraftVehicleMakeUpdate, handleDraftVehicleModelUpdate, handleDraftVehicleYearUpdate, draftVehicle, loadVehicleOptionsForDraft, vehicleModelsResponse, vehicleYearsResponse, vehicleOptionsError, desktopFiltersDisabled, canRefineVehicle, productsResponse, linksToCategoryPages };`)(
     (name) => mocks[name] ?? catalogLocaleModules[name] ?? (name.endsWith(".vue") ? {} : require(name)), {}, (_key, initial) => vue.ref(initial()), ...Object.values(globals),
   );
   return { ...controls, requests, categoryRequests, router, useSearchText, unmount: () => unmountCallbacks.forEach((callback) => callback()) };
@@ -585,4 +585,27 @@ test("changing year or removing the part leaves the fixed SEO landing using the 
   assert.equal(other.router.currentRoute.value.path, "/catalog/category/lights");
   assert.equal(other.buildParamsFromControls().part, undefined);
   assert.equal(other.buildParamsFromControls().year, 2010);
+});
+
+test("SSR rejects malformed search and reversed price ranges before fetching", async (t) => {
+  for (const [query, field] of [["q=ა", "q"], ["q=" + "ა".repeat(256), "q"], ["min_price=50&max_price=12", "max_price"]]) {
+    const options = {};
+    const c = await catalog(t, "/catalog?" + query, {}, options);
+    assert.equal(c.requests.length, 0);
+    assert.equal(c.invalidFilter.value, field);
+    assert.equal(options.status, 400);
+  }
+});
+test("field validation stays recoverable, unrelated API failures still surface", async (t) => {
+  const options = { listError: { statusCode: 500, cause: { response: { status: 400, _data: { categories: "Unknown" } } } } };
+  const c = await catalog(t, "/catalog?categories=obsolete", {}, options);
+  assert.equal(c.invalidFilter.value, "categories");
+  assert.equal(options.status, 400);
+  await c.router.push("/catalog");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(c.invalidFilter.value, "");
+  assert.ok(c.productsResponse.value);
+  for (const listError of [{ statusCode: 400, data: { detail: "proxy" } }, { statusCode: 502, data: { q: "error" } }]) {
+    await assert.rejects(catalog(t, "/catalog?q=mirror", {}, { listError }), { statusCode: 503 });
+  }
 });

@@ -5,7 +5,7 @@ import { businessPreset, businessToday, reportDate, reportNumber, type BusinessP
 import { analyticsHasData, analyticsInsight, analyticsSource } from "~/utils/businessAnalytics";
 
 const route = useRoute();
-const tabs = [{ key: "audience", label: "მომხმარებლები" }, { key: "acquisition", label: "შემოსვლის წყაროები" }, { key: "pages", label: "გვერდები და მოწყობილობები" }, { key: "search", label: "საიტის შიდა ძიება" }, { key: "journey", label: "ყიდვის გზა" }];
+const tabs = [{ key: "audience", label: "მომხმარებლები · GA4" }, { key: "acquisition", label: "შემოსვლის წყაროები" }, { key: "pages", label: "გვერდები და მოწყობილობები" }, { key: "search", label: "საიტის შიდა ძიება" }, { key: "journey", label: "ყიდვის გზა" }];
 const selected = computed(() => tabs.some((tab) => tab.key === route.query.tab) ? String(route.query.tab) : route.hash === "#audience-search-title" ? "search" : "audience");
 const { report, loading, errorMessage, load } = useBusinessAnalytics();
 const readPeriod = (): BusinessPeriod => typeof route.query.start === "string" && typeof route.query.end === "string"
@@ -17,10 +17,9 @@ const today = businessToday();
 const hasData = computed(() => analyticsHasData(report.value));
 const insight = computed(() => analyticsInsight(report.value));
 const updated = computed(() => report.value?.fetched_at ? new Intl.DateTimeFormat("ka-GE", { timeZone: "Asia/Tbilisi", dateStyle: "short", timeStyle: "short" }).format(new Date(report.value.fetched_at)) : "");
-const hasChart = computed(() => report.value?.daily?.some((day) => day.sessions || day.users));
 const scrollClass = "[scrollbar-width:thin] [scrollbar-color:var(--accent-primary)_transparent] [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-2 [&::-webkit-scrollbar-thumb]:border-surface [&::-webkit-scrollbar-thumb]:bg-accent-primary [&::-webkit-scrollbar-thumb:hover]:bg-accent-hover [&::-webkit-scrollbar-button]:hidden";
 const metrics = computed(() => [
-  { label: "ვიზიტები", value: report.value?.summary?.sessions, note: "საიტზე ვიზიტები; ერთ ადამიანს რამდენიმე ვიზიტი შეიძლება ჰქონდეს." },
+  { label: "ვიზიტები · GA4", value: report.value?.summary?.sessions, note: "საიტზე ვიზიტები; ერთ ადამიანს რამდენიმე ვიზიტი შეიძლება ჰქონდეს." },
   { label: "მომხმარებლები", value: report.value?.summary?.totalUsers, note: "Google-ის მიერ აღრიცხული მომხმარებლები; მაღაზიაში რეგისტრირებულთა რაოდენობა არ არის." },
   { label: "ძიების შედეგების ნახვა", value: report.value?.search?.total, note: "წარმატებით ჩატვირთული ძიების შედეგების ნახვები, განმეორებითი ნახვების ჩათვლით." },
   { label: "უშედეგო ძიების ნახვა", value: report.value?.search?.no_results, note: "შედეგების ნახვები, რომლებშიც ვერცერთი პროდუქტი მოიძებნა." },
@@ -47,7 +46,7 @@ watch(() => [route.query.start, route.query.end], () => {
     <div class="mb-6">
       <p class="mb-2 text-[11px] font-bold leading-[18px] text-accent-primary">GOOGLE ANALYTICS · საიტის ანალიტიკა</p>
       <h1 id="business-page-title" class="text-[28px] font-extrabold leading-9 min-[1440px]:text-4xl min-[1440px]:leading-[44px]">Google · საიტის ანალიტიკა</h1>
-      <p class="mt-2 text-[13px] leading-5 text-text-muted">ვინ შემოდის საიტზე და რას აკეთებს · წყარო: GA4. Google-ის ძიებაში გამოჩენა ცალკე განყოფილებაშია.</p>
+      <p class="mt-2 text-[13px] leading-5 text-text-muted">ვინ შემოდის საიტზე და რას აკეთებს · წყაროები: FlexDrive და GA4. Google-ის ძიებაში გამოჩენა ცალკე განყოფილებაშია.</p>
     </div>
     <form class="rounded-xl border border-border-default bg-surface p-4 md:p-5" @submit.prevent="applyPeriod()">
       <div class="business-period-controls flex flex-wrap items-end gap-3">
@@ -63,6 +62,7 @@ watch(() => [route.query.start, route.query.end], () => {
     </form>
     <p v-if="end === businessToday()" class="my-3 text-xs leading-6 text-text-muted">დღევანდელი დღე ჯერ არ დასრულებულა. წყაროს დამუშავებაც შეიძლება დაგვიანდეს; თითოეულ ანგარიშთან დროის სარტყელი მითითებულია.</p>
     <BusinessTabs :tabs="tabs" :selected="selected" />
+    <BusinessStoreActivity v-if="['audience', 'acquisition', 'journey'].includes(selected)" :period="searchPeriod" :section="selected" :google="report" :google-loading="loading" />
     <BusinessAudience v-if="selected === 'audience'" :period="searchPeriod" />
     <template v-if="selected === 'pages'"><BusinessPagePerformance :period="searchPeriod" /><BusinessDevices :period="searchPeriod" /></template>
     <BusinessDecisionPanel v-if="selected === 'acquisition' || selected === 'journey'" :period="searchPeriod" source="google" :view="selected === 'journey' ? 'journey' : 'acquisition'" />
@@ -89,12 +89,6 @@ watch(() => [route.query.start, route.query.end], () => {
           <h2 id="audience-analysis-title" class="flex items-center gap-2 text-base font-bold"><InformationCircleIcon class="h-5 w-5 shrink-0 text-accent-primary" aria-hidden="true" /> მომხმარებლების მოკლე ანალიზი</h2>
           <p class="mt-3 text-sm leading-7 text-text-secondary">{{ insight }}</p>
           <p class="mt-3 text-[11px] leading-5 text-text-muted">არჩეული პერიოდის ავტომატური შეჯამება. ეფუძნება Google-ის მიღებულ მონაცემებს.</p>
-        </section>
-        <section v-if="selected === 'audience'" class="mb-6 overflow-hidden rounded-xl border border-border-default bg-surface" aria-labelledby="audience-chart-title">
-          <div class="p-5 pb-2"><h2 id="audience-chart-title" class="text-base font-bold">ვიზიტები და მომხმარებლები დღეების მიხედვით</h2><p class="mt-2 text-xs leading-5 text-text-muted">დღიური მომხმარებლები არ ჯამდება პერიოდის უნიკალურ მომხმარებლებად: ერთი ადამიანი რამდენიმე დღეს შეიძლება გვესტუმროს.</p></div>
-          <ClientOnly v-if="hasChart"><LazyBusinessAudienceChart :daily="report.daily || []" /></ClientOnly>
-          <p v-else class="py-10 text-center text-sm text-text-muted">არჩეული პერიოდის გრაფიკისთვის მონაცემები არ არის.</p>
-          <details class="p-5 pt-3"><summary class="cursor-pointer text-xs font-semibold text-text-secondary">დღიური მონაცემების ნახვა ცხრილში</summary><div class="mt-4 max-h-[320px] overflow-auto rounded-lg" :class="scrollClass"><table class="w-full text-left text-xs"><thead class="sticky top-0 bg-surface-2 text-text-secondary"><tr><th class="p-3">თარიღი</th><th class="p-3 text-right">ვიზიტები</th><th class="p-3 text-right">მომხმარებლები</th></tr></thead><tbody><tr v-for="day in report.daily" :key="day.date" class="border-t border-border-default"><td class="p-3">{{ reportDate(day.date) }}</td><td class="p-3 text-right tabular-nums">{{ reportNumber(day.sessions) }}</td><td class="p-3 text-right tabular-nums">{{ reportNumber(day.users) }}</td></tr></tbody></table></div></details>
         </section>
         <section v-if="selected === 'acquisition'" class="mb-6 overflow-hidden rounded-xl border border-border-default bg-surface" aria-labelledby="audience-sources-title">
           <div class="p-5"><h2 id="audience-sources-title" class="text-base font-bold">საიდან მოდიან მომხმარებლები</h2><p class="mt-2 text-xs leading-5 text-text-muted">პირველი 20 წყარო ვიზიტების რაოდენობით · სულ {{ reportNumber(report.source_row_count) }} წყარო. წყაროსთან წერია შემოსვლის ტიპიც: organic — საძიებო სისტემა, referral — სხვა საიტის ბმული, cpc — ფასიანი რეკლამა.</p></div>

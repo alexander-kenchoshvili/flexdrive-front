@@ -411,6 +411,7 @@ const selectPaymentMethod = (method: CheckoutPaymentMethod) => {
     clearKey();
   }
   setFieldValue("payment_method", method);
+  window.dispatchEvent(new CustomEvent("fd:stage", { detail: "method" }));
   clearFormError();
 };
 

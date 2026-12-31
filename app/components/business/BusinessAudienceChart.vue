@@ -27,8 +27,8 @@ const draw = () => {
     xAxis: { type: "category", boundaryGap: false, data: props.daily.map((day) => reportDate(day.date)), axisLine: { lineStyle: { color: color("--border-default") } }, axisTick: { show: false }, axisLabel: { fontSize: 10, hideOverlap: true, formatter: (value: string) => value.slice(0, 5) } },
     yAxis: { type: "value", minInterval: 1, axisLabel: { fontSize: 10 }, splitLine: { lineStyle: { color: color("--border-default"), type: "dashed" } } },
     series: [
-      { name: "ვიზიტები", type: "line", showSymbol: false, smooth: false, data: props.daily.map((day) => day.sessions), lineStyle: { width: 2 } },
-      { name: "მომხმარებლები", type: "line", showSymbol: false, smooth: false, data: props.daily.map((day) => day.users), lineStyle: { width: 2, type: "dashed" } },
+      { name: "ვიზიტები", type: "line", showSymbol: props.daily.length === 1, smooth: false, data: props.daily.map((day) => day.sessions), lineStyle: { width: 2 } },
+      { name: "მომხმარებლები", type: "line", showSymbol: props.daily.length === 1, smooth: false, data: props.daily.map((day) => day.users), lineStyle: { width: 2, type: "dashed" } },
     ],
   }, { notMerge: true });
 };

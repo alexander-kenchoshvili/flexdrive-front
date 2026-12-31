@@ -195,14 +195,21 @@ const sideModel = computed({
     emit("apply");
   },
 });
-const minPriceModel = computed({
-  get: () => props.minPrice,
-  set: (value: string) => emit("update:minPrice", value),
+const minPriceModel = ref(props.minPrice);
+const maxPriceModel = ref(props.maxPrice);
+const invalidPrice = computed(() => Boolean(minPriceModel.value.trim() && maxPriceModel.value.trim())
+  && Number(minPriceModel.value) > Number(maxPriceModel.value));
+
+watch(() => [props.minPrice, props.maxPrice], () => {
+  minPriceModel.value = props.minPrice;
+  maxPriceModel.value = props.maxPrice;
 });
-const maxPriceModel = computed({
-  get: () => props.maxPrice,
-  set: (value: string) => emit("update:maxPrice", value),
-});
+
+const resetFilters = () => {
+  minPriceModel.value = "";
+  maxPriceModel.value = "";
+  emit("reset");
+};
 
 const hasVehicleDraft = computed(() =>
   Boolean(
@@ -227,6 +234,9 @@ const vehicleHelperText = computed(() => {
 });
 
 const emitApplyDebounced = useDebounceFn(() => {
+  if (invalidPrice.value || (minPriceModel.value === props.minPrice && maxPriceModel.value === props.maxPrice)) return;
+  emit("update:minPrice", minPriceModel.value);
+  emit("update:maxPrice", maxPriceModel.value);
   emit("apply");
 }, 500);
 
@@ -272,7 +282,7 @@ watch([minPriceModel, maxPriceModel], () => {
         type="button"
         class="text-xs font-semibold text-accent-primary transition-colors duration-200 hover:text-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
         :disabled="disabled"
-        @click="emit('reset')"
+        @click="resetFilters"
       >
         {{ copy.clear }}
       </button>
@@ -427,6 +437,7 @@ watch([minPriceModel, maxPriceModel], () => {
           min="0"
         />
       </div>
+      <p v-if="invalidPrice" role="status" class="mt-2 text-xs text-error">{{ copy.invalidPrice }}</p>
     </section>
   </aside>
 </template>

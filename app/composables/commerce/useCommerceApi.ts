@@ -1,4 +1,5 @@
-import { isProductionTrackingHost } from "~/utils/trackingHost";
+import { checkoutHeader } from "~/utils/storeActivity";
+import { internalTraffic, isProductionTrackingHost } from "~/utils/trackingHost";
 import { metaBrowserIdentifierHeaders } from "~/utils/metaBrowserIdentifiers";
 import { apiFetchRaw } from "~/composables/apiFetch";
 import type {
@@ -49,15 +50,21 @@ export const useCommerceApi = () => {
     ) as Record<string, string>;
   };
 
-  const resolveMarketingConsentHeaders = () =>
-    resolveHeaders({
+  const resolveMarketingConsentHeaders = () => {
+    const internal = import.meta.client && (Boolean(businessUser.value) || internalTraffic());
+    const analytics = import.meta.client && isProductionTrackingHost(window.location.hostname)
+      ? checkoutHeader(internal, !!analyticsConsentGranted?.value, marketingConsentGranted.value) : "";
+    return resolveHeaders({
       headers: {
-        ...metaBrowserIdentifierHeaders(marketingConsentGranted.value),
-        "X-FlexDrive-Marketing-Consent": marketingConsentGranted.value
+        ...metaBrowserIdentifierHeaders(!internal && marketingConsentGranted.value),
+        "X-FlexDrive-Analytics": analytics,
+        "X-FlexDrive-Marketing-Consent": !internal && marketingConsentGranted.value
           ? "granted"
           : "denied",
       },
     });
+
+  };
 
   const getCart = async (options?: CommerceRequestOptions) => {
     return apiFetchRaw<CommerceCart>("/commerce/cart/", {

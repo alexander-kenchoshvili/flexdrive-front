@@ -18,6 +18,7 @@ import BasePicture from "~/components/common/BasePicture.vue";
 import ProductCompatibilityBadge from "~/components/catalog/ProductCompatibilityBadge.vue";
 import ProductDetailSkeleton from "~/components/catalog/ProductDetailSkeleton.vue";
 import FinancingNotice from "~/components/common/FinancingNotice.vue";
+import ProductCodeCopy from "~/components/catalog/ProductCodeCopy.vue";
 import ProductFitments from "~/components/catalog/ProductFitments.vue";
 import ProductImageLightbox from "~/components/catalog/ProductImageLightbox.vue";
 import WishlistToggleButton from "~/components/commerce/WishlistToggleButton.vue";
@@ -1052,9 +1053,10 @@ const handleBuyNow = async () => {
 
                 <span
                   v-if="productSku"
-                  class="inline-flex rounded-full border border-border-default bg-surface-2 px-3 py-1 text-xs font-medium text-text-secondary"
+                  class="inline-flex min-w-0 max-w-full items-center rounded-full border border-border-default bg-surface-2 px-3 py-1 text-xs font-medium text-text-secondary"
                 >
-                  SKU: {{ productSku }}
+                  <span class="min-w-0 [overflow-wrap:anywhere]">SKU: {{ productSku }}</span>
+                  <ProductCodeCopy :key="productSku" kind="SKU" :code="productSku" :locale="locale" />
                 </span>
 
                 <WishlistToggleButton
@@ -1345,8 +1347,15 @@ const handleBuyNow = async () => {
                     <span class="text-sm font-medium text-text-muted [overflow-wrap:anywhere]">
                       {{ spec.key }}
                     </span>
-                    <span class="min-w-0 text-sm font-semibold text-text-primary [overflow-wrap:anywhere]">
-                      {{ spec.value }}
+                    <span class="flex min-w-0 items-center text-sm font-semibold text-text-primary">
+                      <span class="min-w-0 [overflow-wrap:anywhere]">{{ spec.value }}</span>
+                      <ProductCodeCopy
+                        v-if="spec.key.trim().toUpperCase() === 'OEM' && spec.value.trim()"
+                        :key="spec.value"
+                        kind="OEM"
+                        :code="spec.value"
+                        :locale="locale"
+                      />
                     </span>
                   </div>
                 </div>

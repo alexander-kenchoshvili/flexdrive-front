@@ -1,5 +1,5 @@
 import { isBusinessPath } from "~/utils/businessRouting";
-import { isProductionTrackingHost } from "~/utils/trackingHost";
+import { internalTraffic, isProductionTrackingHost } from "~/utils/trackingHost";
 
 type AnalyticsWindow = Window & {
   dataLayer?: unknown[];
@@ -22,7 +22,7 @@ export default defineNuxtPlugin({
   name: "google-tag-manager",
   setup() {
     if (isBusinessPath(window.location.pathname)) return;
-    if (!isProductionTrackingHost(window.location.hostname)) return;
+    if (!(isProductionTrackingHost(window.location.hostname) && !internalTraffic())) return;
     const config = useRuntimeConfig();
     const gtmId = normalizeGtmId(config.public.gtmId);
 

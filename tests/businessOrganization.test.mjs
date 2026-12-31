@@ -9,6 +9,9 @@ const execute = (source, globals = {}, mocks = {}) => {
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
   return new Function("require", "exports", ...Object.keys(globals), `${outputText}\nreturn exports;`)((name) => mocks[name] ?? require(name), {}, ...Object.values(globals));
 };
+const codeButton = execute(compileScript(parse(read("app/components/catalog/ProductCodeCopy.vue")).descriptor, {
+  id: "business-copy-test", inlineTemplate: true,
+}).content, {});
 const utils = {};
 for (const name of ["businessReport", "businessAnalytics", "businessMarketing", "businessRouting", "businessDecisions", "businessInsights", "httpError"]) {
   const mocks = Object.fromEntries(Object.entries(utils).flatMap(([key, value]) => [[key, value], ["./" + key.split("/").pop(), value]]));
@@ -20,7 +23,7 @@ const render = async (name, props, resources = {}) => {
   const { descriptor } = parse(read(`app/components/business/${name}.vue`));
   const source = compileScript(descriptor, { id: name, inlineTemplate: true }).content;
   const resource = (endpoint) => state(resources[endpoint] ?? null);
-  const component = execute(source, { ...vue, shallowRef: (value) => vue.shallowRef(name === "BusinessCheckout" && resources.checkout ? resources.checkout : value), ref: (value) => vue.ref(name === "BusinessCheckout" && value === undefined ? resources.checkout?.detail?.id : value), useBusinessAuth: () => ({ user: vue.ref({ id: 1 }) }), $fetch: { create: () => async () => resources.checkout }, useRoute: () => ({ path: "/business/carts", query: period, hash: "" }), useApiBaseUrl: () => "https://api.flexdrive.ge/api", useBusinessAnalytics: () => state(resources.google), useBusinessMarketing: () => state(resources.meta), navigateTo() {} }, { ...utils, "~/composables/useBusinessResource": { useBusinessResource: resource } }).default;
+  const component = execute(source, { ...vue, shallowRef: (value) => vue.shallowRef(name === "BusinessCheckout" && resources.checkout ? resources.checkout : value), ref: (value) => vue.ref(name === "BusinessCheckout" && value === undefined ? resources.checkout?.detail?.id : value), useBusinessAuth: () => ({ user: vue.ref({ id: 1 }) }), $fetch: { create: () => async () => resources.checkout }, useRoute: () => ({ path: "/business/carts", query: period, hash: "" }), useApiBaseUrl: () => "https://api.flexdrive.ge/api", useBusinessAnalytics: () => state(resources.google), useBusinessMarketing: () => state(resources.meta), navigateTo() {} }, { ...utils, "~/components/catalog/ProductCodeCopy.vue": codeButton, "~/composables/useBusinessResource": { useBusinessResource: resource } }).default;
   const app = vue.createSSRApp(component, props);
   app.component("NuxtLink", { props: ["to"], setup: (p, { slots }) => () => vue.h("a", { href: p.to.path || p.to }, slots.default?.()) });
   app.component("BaseButton", { setup: (_, { slots }) => () => vue.h("button", slots.default?.()) });
@@ -76,6 +79,9 @@ test("checkout renders concrete field reasons, origin, payment and unknown legac
       ] }] },
   };
   const html = await render("BusinessCheckout", {}, { checkout });
+  assert.ok(html.includes("FD-TEST-1"));
+  assert.equal(html.match(/aria-label="SKU-ის კოპირება"/g)?.length, 1);
+  assert.ok(html.indexOf('aria-label="SKU-ის კოპირება"') < html.indexOf('aria-expanded="true"'));
   for (const text of ["საჭიროა 11-ნიშნა პირადი ნომერი", "ბრაუზერში ველების შემოწმება", "ბარათით გადახდა", "კრედოს დაყავი", "HTTP 400",
     "სერვერის პასუხში დაბრუნებული ველის შეცდომა", "ამ შეცდომაზე ველისა და მიზეზის დეტალები არ აღრიცხულა", "გადახდის მოთხოვნის გაგზავნა შეაჩერა"])
     assert.ok(html.includes(text), text);
@@ -189,6 +195,7 @@ test("cart observation requires consent, production host and external traffic", 
       globalThis: { crypto: { randomUUID: () => "observation-id" } },
     }, {
       "~/utils/trackingHost": { isProductionTrackingHost: (host) => host === "flexdrive.ge" },
+      "~/utils/storeActivity": execute(read("app/utils/storeActivity.ts")),
       "~/utils/metaBrowserIdentifiers": { metaBrowserIdentifierHeaders: () => ({}) },
       "~/composables/apiFetch": { apiFetchRaw: async (path, options) => { requests.push({ path, ...options }); return {}; } },
     }).useCommerceApi();

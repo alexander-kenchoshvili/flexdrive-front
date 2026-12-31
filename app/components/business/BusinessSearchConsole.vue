@@ -17,9 +17,33 @@ const cards: { key: keyof SearchMetrics; label: string; note: string }[] = [
   { key: "ctr", label: "დაწკაპუნების წილი", note: "გამოჩენების რამდენ პროცენტს მოჰყვა დაწკაპუნება. მაგალითად, 2% ნიშნავს 2 დაწკაპუნებას 100 გამოჩენაზე." },
   { key: "position", label: "საშუალო პოზიცია", note: "რა ადგილას ჩანდა ჩვენი საუკეთესო შედეგი საშუალოდ. მცირე რიცხვი უკეთესია; ეს ყოველთვის ერთსა და იმავე ადგილს არ ნიშნავს." },
 ];
+const segment = ref("all");
+const queryPage = ref(0), urlPage = ref(0);
+const term = ref("");
+const size = 50;
+watch([report, segment, term], () => { queryPage.value = 0; urlPage.value = 0; });
+const filtered = computed(() => {
+  const needle = term.value.trim().toLowerCase();
+  const rows = (report.value?.queries?.rows ?? []).filter(row => {
+    if (needle && !row.query?.toLowerCase().includes(needle)) return false;
+    if (segment.value === "brand") return row.brand;
+    if (segment.value === "other") return row.brand === false;
+    if (segment.value === "up") return (row.change ?? 0) > 0;
+    if (segment.value === "down") return (row.change ?? 0) < 0;
+    if (segment.value === "potential") return row.opportunity;
+    return true;
+  });
+  if (segment.value === "potential") rows.sort((a,b) => b.impressions - a.impressions);
+  if (["up", "down"].includes(segment.value)) rows.sort((a,b) => Math.abs(b.change ?? 0) - Math.abs(a.change ?? 0));
+  return rows;
+});
+function shift(key: string, delta: number) {
+  if (key === "queries") queryPage.value += delta;
+  else urlPage.value += delta;
+}
 const lists = computed(() => [
-  { key: "queries", title: "რა სიტყვებით გვპოულობენ Google-ში", column: "საძიებო სიტყვა", block: report.value?.queries },
-  { key: "pages", title: "რომელი გვერდები ჩანს Google-ში", column: "გვერდის მისამართი", block: report.value?.pages },
+  { key: "queries", title: "რა სიტყვებით გვპოულობენ Google-ში", column: "საძიებო სიტყვა", page: queryPage.value, rows: filtered.value, block: report.value?.queries },
+  { key: "pages", title: "რომელი გვერდები ჩანს Google-ში", column: "გვერდის მისამართი", page: urlPage.value, rows: report.value?.pages?.rows ?? [], block: report.value?.pages },
 ]);
 </script>
 
@@ -46,10 +70,28 @@ const lists = computed(() => [
             <template v-else-if="report.daily.rows?.length"><ClientOnly><LazyBusinessSearchChart :daily="report.daily.rows" /></ClientOnly><details class="mt-3"><summary class="cursor-pointer text-xs font-semibold">დღიური მონაცემები ცხრილში</summary><div class="mt-3 max-h-[320px] overflow-auto [scrollbar-width:thin]"><table class="w-full text-left text-xs"><thead class="sticky top-0 bg-surface-2"><tr><th class="p-3">PT თარიღი</th><th class="p-3 text-right">გამოჩენები</th><th class="p-3 text-right">დაწკაპუნებები</th><th class="p-3 text-right">წილი</th><th class="p-3 text-right">პოზიცია</th></tr></thead><tbody><tr v-for="day in report.daily.rows" :key="day.date" class="border-t border-border-default"><td class="whitespace-nowrap p-3">{{ day.date ? reportDate(day.date) : '—' }}</td><td class="p-3 text-right">{{ reportNumber(day.impressions) }}</td><td class="p-3 text-right">{{ reportNumber(day.clicks) }}</td><td class="p-3 text-right">{{ searchMetric(day.ctr, true) }}</td><td class="p-3 text-right">{{ searchMetric(day.position) }}</td></tr></tbody></table></div></details></template>
             <p v-else class="mt-3 text-sm text-text-muted">ამ პერიოდში დღიური ჩანაწერები ჯერ არ არის.</p>
           </section>
-          <section v-for="list in lists" :key="list.key" class="mt-6 min-w-0 rounded-lg border border-border-default p-4"><h3 class="font-bold">{{ list.title }}</h3><p class="mt-2 text-xs leading-6 text-text-muted">პირველი {{ report.row_limit }} ჩანაწერი, დაწკაპუნებების მიხედვით. Google ყველა მოთხოვნას არ აჩვენებს; იშვიათი/დაფარული მოთხოვნები შეიძლება სიაში არ იყოს. ზედა ჯამები ამ ცხრილის შეკრებით არ ითვლება.</p>
+          <section v-if="report.insights" class="mt-6 rounded-lg bg-surface-2 p-4 text-sm leading-6">
+            <h3 class="font-bold">საიდან მივიღეთ {{ reportNumber(report.summary?.clicks) }} დაწკაპუნება</h3>
+            <p>FlexDrive-ის სახელით {{ reportNumber(report.insights.brand) }} · სხვა ფრაზებით {{ reportNumber(report.insights.other) }} · სხვაობა საერთო ჯამთან {{ reportNumber(report.insights.gap) }}</p>
+            <p class="text-xs text-text-muted">Google ზოგიერთი ფრაზის დეტალებს არ აბრუნებს. პოზიციები შედარებულია წინა თანაბარ პერიოდთან. ტირე ნიშნავს, რომ შედარება ვერ მოხერხდა.</p>
+            <div class="mt-3 flex flex-wrap gap-3">
+              <input v-model="term" aria-label="მოძებნე ფრაზა" placeholder="მოძებნე ფრაზა" class="min-w-0 rounded border border-border-default bg-surface p-2">
+              <select v-model="segment" aria-label="ფრაზების ფილტრი" class="max-w-full rounded border border-border-default bg-surface p-2">
+                <option value="all">ყველა ფრაზა</option><option value="brand">FlexDrive-ის სახელით</option><option value="other">სხვა ფრაზები</option>
+                <option value="up" :disabled="!report.insights.compared">პოზიცია გაუმჯობესდა</option><option value="down" :disabled="!report.insights.compared">პოზიცია გაუარესდა</option>
+                <option value="potential">20+ გამოჩენა · 2%-ზე ნაკლები დაწკაპუნება</option>
+              </select>
+            </div>
+          </section>
+          <section v-for="list in lists" :key="list.key" class="mt-6 min-w-0 rounded-lg border border-border-default p-4"><h3 class="font-bold">{{ list.title }}</h3><p class="mt-2 text-xs leading-6 text-text-muted">{{ list.key === 'pages' ? 'მაქსიმუმ ' + report.row_limit + ' გვერდი.' : 'ნაპოვნია ' + list.rows.length + ' ფრაზა.' }} Google ყველა მოთხოვნას არ აჩვენებს; იშვიათი/დაფარული მოთხოვნები შეიძლება სიაში არ იყოს. ზედა ჯამები ამ ცხრილის შეკრებით არ ითვლება.</p>
             <p v-if="list.block?.status !== 'ready'" class="mt-3 text-sm text-text-muted">ეს დეტალური ანგარიში დროებით მიუწვდომელია.</p>
-            <div v-else-if="list.block.rows?.length" class="mt-3 max-h-[420px] overflow-auto [scrollbar-width:thin]"><table class="w-full text-left text-xs"><thead class="sticky top-0 bg-surface-2"><tr><th class="p-3">{{ list.column }}</th><th class="p-3 text-right">გამოჩენები</th><th class="p-3 text-right">დაწკაპუნებები</th><th class="p-3 text-right">წილი</th><th class="p-3 text-right">პოზიცია</th></tr></thead><tbody><tr v-for="row in list.block.rows" :key="row.query || row.page" class="border-t border-border-default"><td class="min-w-[190px] max-w-[360px] break-words p-3 font-semibold"><a v-if="row.page" :href="row.page" target="_blank" rel="noopener noreferrer" class="underline underline-offset-4">{{ row.page }}</a><template v-else>{{ row.query }}</template></td><td class="p-3 text-right tabular-nums">{{ reportNumber(row.impressions) }}</td><td class="p-3 text-right tabular-nums">{{ reportNumber(row.clicks) }}</td><td class="p-3 text-right tabular-nums">{{ searchMetric(row.ctr, true) }}</td><td class="p-3 text-right tabular-nums">{{ searchMetric(row.position) }}</td></tr></tbody></table></div>
-            <p v-else class="mt-3 text-sm text-text-muted">ამ პერიოდში Google-ს ჩანაწერები არ დაუბრუნებია.</p>
+            <div v-else-if="list.rows.length" class="mt-3 max-h-[420px] overflow-auto [scrollbar-width:thin]"><table class="w-full text-left text-xs"><thead class="sticky top-0 bg-surface-2"><tr><th class="p-3">{{ list.column }}</th><th class="p-3 text-right">გამოჩენები</th><th class="p-3 text-right">დაწკაპუნებები</th><th class="p-3 text-right">წილი</th><th class="p-3 text-right">პოზიცია</th><th v-if="list.key === 'queries'" class="p-3 text-right">ცვლილება</th></tr></thead><tbody><tr v-for="row in list.rows.slice(list.page * size, (list.page + 1) * size)" :key="row.query || row.page" class="border-t border-border-default"><td class="min-w-[190px] max-w-[360px] break-words p-3 font-semibold"><a v-if="row.page" :href="row.page" target="_blank" rel="noopener noreferrer" class="underline underline-offset-4">{{ row.page }}</a><template v-else>{{ row.query }}</template></td><td class="p-3 text-right tabular-nums">{{ reportNumber(row.impressions) }}</td><td class="p-3 text-right tabular-nums">{{ reportNumber(row.clicks) }}</td><td class="p-3 text-right tabular-nums">{{ searchMetric(row.ctr, true) }}</td><td class="p-3 text-right tabular-nums">{{ searchMetric(row.position) }}</td><td v-if="list.key === 'queries'" class="whitespace-nowrap p-3 text-right">{{ row.change == null ? '—' : (row.change > 0 ? '↑ ' : row.change < 0 ? '↓ ' : '') + searchMetric(Math.abs(row.change)) }}</td></tr></tbody></table></div>
+            <p v-else class="mt-3 text-sm text-text-muted">შესაბამისი ჩანაწერები არ არის.</p>
+            <div v-if="list.rows.length > size" class="mt-3 flex items-center gap-4 text-sm">
+              <button type="button" :disabled="!list.page" class="disabled:opacity-40" @click="shift(list.key, -1)">წინა</button>
+              {{ list.page + 1 }} / {{ Math.ceil(list.rows.length / size) }}
+              <button type="button" :disabled="(list.page + 1) * size >= list.rows.length" class="disabled:opacity-40" @click="shift(list.key, 1)">შემდეგი</button>
+            </div>
           </section>
         </template>
         <NuxtLink v-else :to="{ path: '/business/google-search', query: report.requested_period, hash: '#google-search-results' }" class="mt-4 inline-flex min-h-[44px] items-center text-sm font-semibold underline underline-offset-4">საძიებო სიტყვებისა და გვერდების ნახვა</NuxtLink>

@@ -1,11 +1,12 @@
 import type { BusinessPeriod } from "./businessReport";
 
 export type SearchMetrics = { clicks: number; impressions: number; ctr: number; position: number | null };
-export type SearchBlock = { status: string; rows?: (SearchMetrics & { query?: string; page?: string; date?: string })[]; summary?: SearchMetrics };
+export type SearchBlock = { status: string; rows?: (SearchMetrics & { brand?: boolean; change?: number | null; opportunity?: boolean; query?: string; page?: string; date?: string })[]; summary?: SearchMetrics };
 export type SearchConsoleReport = {
   status: string; message?: string; property: string; requested_period: BusinessPeriod; period: BusinessPeriod | null;
   previous_period?: BusinessPeriod; available_from: string; available_through: string; fetched_at: string | null;
   timezone: string; data_state: string; refresh_seconds: number; row_limit: number;
+  insights?: { brand: number; other: number; gap: number; visible: number; compared: boolean };
   summary?: SearchMetrics; previous?: SearchBlock; daily?: SearchBlock; queries?: SearchBlock; pages?: SearchBlock;
 };
 export const searchConsoleHasData = (report: SearchConsoleReport | null) => !!report?.summary && ["ready", "empty", "partial", "stale"].includes(report.status);

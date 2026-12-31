@@ -1,3 +1,4 @@
+import { catalogLocaleModules } from "./helpers/catalogLocale.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -15,19 +16,39 @@ function controls(t, name, supplied = {}) {
   t.after(() => scope.stop());
   const emitted = [];
   const globals = {
-    ...vue,
+    ...vue, emitted,
     defineProps: () => supplied,
     withDefaults: (props, defaults) => ({ ...Object.fromEntries(Object.entries(defaults).map(([key, value]) => [key, typeof value === "function" ? value() : value])), ...props }),
     defineEmits: () => (...args) => emitted.push(args),
     onMounted() {}, onBeforeUnmount() {},
   };
-  return scope.run(() => new Function("require", "exports", ...Object.keys(globals), `${output}\nreturn { brandOptions, placementOptions, sideOptions, brandModel, placementModel, sideModel };`)(
-    (id) => id.endsWith(".vue") ? {} : id === "@vueuse/core" ? { useDebounceFn: (fn) => fn } : require(id),
+  return scope.run(() => new Function("require", "exports", ...Object.keys(globals), `${output}\nreturn { brandOptions, placementOptions, sideOptions, brandModel, placementModel, sideModel, emitted, invalidPrice, ${name === "CatalogFilters" ? "minPriceModel, maxPriceModel, resetFilters" : "minPriceModel: draftMinPrice, maxPriceModel: draftMaxPrice, applyFilters"} };`)(
+    (id) => id.endsWith(".vue") ? {} : id === "@vueuse/core" ? { useDebounceFn: (fn) => fn } : catalogLocaleModules[id] ?? require(id),
     {}, ...Object.values(globals),
   ));
 }
 
 for (const name of ["CatalogFilters", "CatalogMobileFilterSheet"]) {
+  test(`${name}: incomplete price range does not apply until corrected`, async (t) => {
+    const c = controls(t, name, { minPrice: "100" });
+    for (const value of ["5", "50"]) {
+      c.maxPriceModel.value = value;
+      await vue.nextTick();
+      c.applyFilters?.();
+      assert.equal(c.invalidPrice.value, true);
+      assert.deepEqual(c.emitted, []);
+    }
+    c.maxPriceModel.value = "500";
+    await vue.nextTick();
+    c.applyFilters?.();
+    assert.equal(c.invalidPrice.value, false);
+    assert.equal(c.emitted.filter(([key]) => key === "apply").length, 1);
+    for (const value of ["100", ""]) {
+      c.maxPriceModel.value = value;
+      assert.equal(c.invalidPrice.value, false);
+    }
+  });
+
   test(`${name}: empty facet lists still offer an explicit All choice`, (t) => {
     const c = controls(t, name);
     assert.deepEqual(c.brandOptions.value, [{ label: "ყველა ბრენდი", value: "" }]);

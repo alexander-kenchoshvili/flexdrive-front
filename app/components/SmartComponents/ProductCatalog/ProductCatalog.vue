@@ -153,6 +153,30 @@ let catalogDisposed = false;
 onBeforeUnmount(() => { catalogDisposed = true; });
 
 const productsError = ref<unknown>(null);
+const invalidFilter = ref("");
+const validationFields = ["q", "min_price", "max_price", "categories", "category", "make", "model",
+  "year", "engine", "variant", "placement", "side", "brand", "ordering", "part"] as const;
+
+function rejectedFilter(error: unknown, params: CatalogListParams) {
+  // useAsyncData wraps ofetch errors. Only treat field-specific API validation as user input.
+  let current = error;
+  for (let depth = 0; depth < 4 && current && typeof current === "object"; depth++) {
+    const e = current as { cause?: unknown; statusCode?: number; status?: number; data?: unknown;
+      response?: { status?: number; _data?: unknown } };
+    const body = e.response?._data ?? e.data;
+    if ((e.response?.status ?? e.statusCode ?? e.status) === 400 && body && typeof body === "object") {
+      return validationFields.find(field => params[field] != null && Object.hasOwn(body, field));
+    }
+    current = e.cause;
+  }
+}
+
+function showInvalidFilter(field: string) {
+  productsPending.value = false;
+  productsResponse.value = null;
+  loadedSearch = null;
+  invalidFilter.value = field;
+}
 const categoriesError = ref<unknown>(null);
 const vehicleOptionsError = ref<unknown>(null);
 const latestProductsRequestId = ref(0);
@@ -1093,9 +1117,17 @@ const loadProducts = async () => {
   const vinKey = selectedVinKey.value;
   const requestId = ++latestProductsRequestId.value;
   const traceId = globalThis.crypto?.randomUUID?.();
-  const trace = createProductTrace();
+  const trace = createProductTrace(undefined, params);
   productsPending.value = true;
   productsError.value = null;
+  invalidFilter.value = "";
+  const queryLength = params.q ? Array.from(params.q).length : 0;
+  if (queryLength === 1 || queryLength > 255) {
+    return showInvalidFilter("q");
+  }
+  if (params.min_price != null && params.max_price != null && params.min_price > params.max_price) {
+    return showInvalidFilter("max_price");
+  }
 
   let responseData: CatalogListResponse | null = null;
   let requestError: unknown = null;
@@ -1119,6 +1151,10 @@ const loadProducts = async () => {
   productsPending.value = false;
 
   if (requestError || !responseData) {
+    const field = rejectedFilter(requestError, params);
+    const rawField = trace.rejectedField();
+    if (field) return showInvalidFilter(field);
+    if (rawField && validationFields.some(key => key === rawField)) return showInvalidFilter(rawField);
     const error = createError({
       ...publicPageError(requestError, "კატალოგის ჩატვირთვა დროებით ვერ მოხერხდა"),
       cause: trace.diagnostic(requestError, traceId, "product_list"),
@@ -1492,6 +1528,9 @@ await Promise.all([
   loadProducts(),
   loadRouteCategory(),
 ]);
+if (invalidFilter.value && !import.meta.client) {
+  setResponseStatus(400);
+}
 if (productsError.value && !import.meta.client) {
   throw productsError.value;
 }
@@ -1594,7 +1633,7 @@ useHead(() => {
 useSeoMeta({
   title: () => categorySeoTitle.value,
   description: () => categorySeoDescription.value,
-  robots: () =>
+  robots: () => invalidFilter.value ? "noindex, follow" :
     !onModelPage.value && categoryNoindex.value ? categoryRobots.value : undefined,
   ogTitle: () => categorySeoTitle.value,
   ogDescription: () => categorySeoDescription.value,
@@ -1640,6 +1679,20 @@ useSeoMeta({
       class="rounded-xl border border-border-default bg-surface p-6 text-sm text-text-secondary"
     >
       {{ copy.loading }}
+    </div>
+
+    <div
+      v-else-if="invalidFilter"
+      role="alert"
+      class="rounded-xl border border-border-default bg-surface p-6 text-sm text-text-primary"
+    >
+      <p>{{ invalidFilter === "q" ? copy.invalidQuery : invalidFilter.endsWith("_price") ? copy.invalidPrice : copy.invalidFilter }}</p>
+      <NuxtLink
+        :to="localizedPath('/catalog')"
+        class="mt-3 inline-flex min-h-10 items-center rounded-lg bg-accent-primary px-4 font-semibold text-text-invert hover:bg-accent-hover"
+      >
+        {{ copy.clearAll }}
+      </NuxtLink>
     </div>
 
     <div

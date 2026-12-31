@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductCodeCopy from "~/components/catalog/ProductCodeCopy.vue";
 import { businessPreset, businessToday, reportDate, reportMoney, reportNumber } from "~/utils/businessReport";
 import { resolveHttpStatusCode } from "~/utils/httpError";
 
@@ -195,20 +196,26 @@ onBeforeUnmount(() => controller?.abort());
       <p v-if="!visibleProducts.length" class="mt-4 rounded-xl border border-border-default bg-surface p-5 text-text-secondary">ამ ფილტრებით დაწყებული ყიდვები ვერ მოიძებნა.</p>
 
       <section v-for="product in visibleProducts" :key="product.id" class="mt-4 overflow-hidden rounded-xl border border-border-default bg-surface">
-        <button
-          type="button"
-          class="flex w-full flex-wrap items-start justify-between gap-3 p-4 text-left hover:bg-surface-2 md:p-5"
-          :aria-expanded="selectedProduct === product.id"
-          :disabled="loading"
-          @click="toggleProduct(product.id)"
-        >
-          <span class="min-w-0 [overflow-wrap:anywhere]">
+        <div class="relative flex w-full flex-wrap items-start justify-between gap-3 p-4 text-left hover:bg-surface-2 md:p-5">
+          <div class="min-w-0 [overflow-wrap:anywhere]">
             <span class="block text-base font-bold">{{ product.name }}</span>
-            <span v-if="product.sku" class="text-xs text-text-muted">{{ product.sku }}</span>
+            <span v-if="product.sku?.trim()" class="mt-1 flex min-w-0 items-center text-xs text-text-muted">
+              <span class="min-w-0">{{ product.sku }}</span>
+              <ProductCodeCopy :key="product.sku" class="relative z-10" kind="SKU" :code="product.sku" />
+            </span>
             <span v-if="product.last_activity_at" class="mt-1 block text-xs text-text-muted">ბოლო აქტივობა: {{ time(product.last_activity_at) }} · თბილისის დრო</span>
-          </span>
-          <span class="min-h-[24px] font-semibold text-accent-primary">{{ selectedProduct === product.id ? "დახურვა" : "ნაბიჯების ნახვა" }}</span>
-        </button>
+          </div>
+          <button
+            type="button"
+            class="min-h-[24px] font-semibold text-accent-primary after:absolute after:inset-0"
+            :aria-label="product.name + ' · ' + (selectedProduct === product.id ? 'დახურვა' : 'ნაბიჯების ნახვა')"
+            :aria-expanded="selectedProduct === product.id"
+            :disabled="loading"
+            @click="toggleProduct(product.id)"
+          >
+            {{ selectedProduct === product.id ? "დახურვა" : "ნაბიჯების ნახვა" }}
+          </button>
+        </div>
         <p class="border-t border-border-default px-4 py-3 text-xs text-text-muted md:px-5">
           {{ reportNumber(unfinishedCount(product)) }} დაუმთავრებელი შეძენა
         </p>

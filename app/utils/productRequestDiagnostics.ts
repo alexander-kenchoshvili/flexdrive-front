@@ -78,7 +78,13 @@ export const productErrorTags = (error: unknown) => {
 const stages = ["prepare", "fetch", "response", "network_error", "failed"] as const;
 type Stage = typeof stages[number];
 type Step = { stage: Stage; time: number; status?: number };
+const listKeys = ["q", "min_price", "max_price", "categories", "category", "make", "model",
+  "year", "engine", "variant", "placement", "side", "brand", "ordering", "part", "in_stock",
+  "on_sale", "is_new", "is_featured", "page", "page_size", "locale"];
+
 type ProductDetails = {
+  parameters?: string[];
+  responseFields?: string[];
   stage: Stage;
   sku?: string;
   slug?: string;
@@ -106,7 +112,9 @@ function technicalCauses(error: unknown) {
 }
 
 // One trace per load, never shared across SSR users or concurrent navigations.
-export function createProductTrace(slug?: string) {
+export function createProductTrace(slug?: string, params?: object) {
+  const parameters = params ? listKeys.filter(key => Object.hasOwn(params, key)) : undefined;
+  let responseFields: string[] | undefined;
   const start = Date.now();
   const steps: Step[] = [];
   const mark = (stage: Stage, status?: number) => {
@@ -118,11 +126,18 @@ export function createProductTrace(slug?: string) {
   let causes: string[] = [];
   const hooks = {
     onRequest: () => mark("fetch"),
-    onResponse: ({ response }: { response: { status: number } }) => mark("response", response.status),
+    onResponse: ({ response }: { response: { status: number; _data?: unknown } }) => {
+      mark("response", response.status);
+      const body = response._data;
+      responseFields = parameters && response.status >= 400 && body && typeof body === "object"
+        ? [...listKeys, "detail", "non_field_errors"].filter(key => Object.hasOwn(body, key)) : undefined;
+    },
     onRequestError: () => mark("network_error"),
   };
   return {
     hooks,
+    rejectedField: () => steps.at(-1)?.status === 400
+      ? responseFields?.find(key => parameters?.includes(key)) : undefined,
     failed(error: unknown) {
       // Capture the original failure before useAsyncData wraps it.
       try {
@@ -140,7 +155,7 @@ export function createProductTrace(slug?: string) {
         ...(failure && failure.failure !== "unknown" ? { failure: failure.failure, status: failure.status } : {}),
         details: {
           sku: product?.match(/fd-\d{2}-\d{4,8}$/i)?.[0].toUpperCase(),
-          slug: product, stage, duration_ms: Date.now() - start, steps: [...steps],
+          parameters, responseFields, slug: product, stage, duration_ms: Date.now() - start, steps: [...steps],
           causes: causes.length ? causes : technicalCauses(error),
         },
       };
@@ -158,6 +173,9 @@ export function productEventDetails(error: unknown) {
   return {
     title: [diagnostic.operation, details.stage, reason, details.causes.at(-1)].filter(Boolean).join(" · "),
     extra: { product_request: {
+      ...(diagnostic.operation === "product_list" ? {
+        parameters: details.parameters, response_fields: details.responseFields,
+      } : {}),
       product: details.slug, duration_ms: details.duration_ms, causes: details.causes,
       response_status: last?.status, attempts: details.steps.filter(step => step.stage === "fetch").length,
     } },

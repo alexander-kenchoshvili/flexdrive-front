@@ -245,9 +245,12 @@ const hasDraftControls = computed(
         props.vehicleEngine,
     ),
 );
+const invalidPrice = computed(() => Boolean(draftMinPrice.value.trim() && draftMaxPrice.value.trim())
+  && Number(draftMinPrice.value) > Number(draftMaxPrice.value));
 const canApplyFilters = computed(
   () =>
     !props.disabled &&
+    !invalidPrice.value &&
     !props.hasInvalidVehicle &&
     !props.vehicleOptionsPending,
 );
@@ -574,6 +577,7 @@ onBeforeUnmount(() => {
                 :disabled="disabled"
               />
             </div>
+            <p v-if="invalidPrice" role="status" class="mt-2 text-xs text-error">{{ copy.invalidPrice }}</p>
           </section>
         </div>
 

@@ -1,6 +1,6 @@
 import { useMetaMarketing } from "~/composables/useMetaMarketing";
 import { isBusinessPath } from "~/utils/businessRouting";
-import { isProductionTrackingHost } from "~/utils/trackingHost";
+import { internalTraffic, isProductionTrackingHost } from "~/utils/trackingHost";
 import { normalizeSearchAnalyticsTerm } from "~/utils/searchAnalytics";
 
 export type EcommerceAnalyticsItemInput = {
@@ -144,7 +144,7 @@ export const useEcommerceAnalytics = () => {
   const { trackingConsentGranted } = useCookieConsent();
   const isEnabled =
     import.meta.client && Boolean(gtmId) &&
-    isProductionTrackingHost(window.location.hostname);
+    (isProductionTrackingHost(window.location.hostname) && !internalTraffic());
 
   if (import.meta.client) {
     watch(
@@ -220,7 +220,12 @@ export const useEcommerceAnalytics = () => {
     return true;
   };
 
+  const stage = (name: string) => {
+    if (import.meta.client && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function")
+      window.dispatchEvent(new CustomEvent("fd:stage", { detail: name }));
+  };
   const trackViewItem = (item: EcommerceAnalyticsItemInput) => {
+    stage("product");
     pushEcommerceEvent("view_item", [{ ...item, quantity: 1 }]);
   };
 
@@ -228,6 +233,7 @@ export const useEcommerceAnalytics = () => {
     item: EcommerceAnalyticsItemInput,
     quantity: number,
   ) => {
+    stage("cart");
     pushEcommerceEvent("add_to_cart", [{ ...item, quantity }]);
   };
 
@@ -244,6 +250,7 @@ export const useEcommerceAnalytics = () => {
   };
 
   const trackBeginCheckout = (items: EcommerceAnalyticsItemInput[]) => {
+    stage("checkout");
     pushEcommerceEvent("begin_checkout", items);
   };
 
@@ -251,6 +258,7 @@ export const useEcommerceAnalytics = () => {
     items: EcommerceAnalyticsItemInput[],
     paymentType: string,
   ) => {
+    stage("submit");
     pushEcommerceEvent("add_payment_info", items, {
       payment_type: normalizeText(paymentType),
     });

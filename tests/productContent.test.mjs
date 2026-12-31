@@ -139,6 +139,46 @@ test("product load failures preserve only validated diagnostics in Sentry", () =
 const schemaImages = execute(source("app/utils/productSchemaImage.ts"));
 const indexing = execute(source("app/utils/seoIndexing.ts"));
 const paths = execute(source("app/utils/routePaths.ts"), {}, { "~/utils/seoIndexing": indexing });
+test("code buttons copy the exact trimmed value, signal success or rejection and reset", async () => {
+  const writes = [];
+  let reset;
+  const button = component("app/components/catalog/ProductCodeCopy.vue", {
+    navigator: { clipboard: { writeText: async (text) => {
+      writes.push(text);
+      if (text === "000-13") throw new Error("denied");
+    } } },
+    setTimeout: (fn) => { reset = fn; },
+  });
+  const renderer = vue.createRenderer({
+    createElement: tag => ({ tag, children: [] }),
+    createText: text => ({ text }), createComment: () => ({}),
+    insert: (node, parent) => { node.parent = parent; parent.children.push(node); },
+    patchProp: (node, key, old, value) => { node[key] = value; },
+    setElementText: (node, text) => { node.text = text; },
+    remove: node => { node.parent.children.splice(node.parent.children.indexOf(node), 1); }, parentNode: node => node.parent, nextSibling: () => null,
+  });
+  for (const [kind, code, locale, label, feedback] of [
+    ["SKU", " FD-04-0755 ", "en", "Copy SKU", "Copied"],
+    ["OEM", "53112-48420", "ru", "Скопировать OEM", "Скопировано"],
+    ["OEM", "000-13", undefined, "OEM-ის კოპირება", "კოპირება ვერ მოხერხდა"],
+  ]) {
+    const root = { children: [] };
+    const app = renderer.createApp(button, { kind, code, locale });
+    app.mount(root);
+    const el = root.children[0];
+    assert.equal(el["aria-label"], label);
+    await el.onClick();
+    await vue.nextTick();
+    assert.equal(el.title, feedback);
+    reset();
+    await vue.nextTick();
+    assert.equal(el.title, label);
+    app.unmount();
+  }
+  assert.deepEqual(writes, ["FD-04-0755", "53112-48420", "000-13"]);
+});
+
+const codeCopy = component("app/components/catalog/ProductCodeCopy.vue");
 const fitmentsComponent = component("app/components/catalog/ProductFitments.vue", {}, { "~/composables/helpers": helpers });
 const fitment = (overrides = {}) => ({
   id: 1, make: { id: 1, name: "Subaru", slug: "subaru" }, model: { id: 1, name: "Forester", slug: "forester" },
@@ -207,6 +247,7 @@ async function page(overrides = {}, initialTab, query = {}, usePreloadedProduct 
     "~/components/common/BasePicture.vue": { default: picture },
     "~/composables/useSocialImage": socialImageRuntime(globals),
     pinia: { storeToRefs: (store) => store }, "swiper/css": {}, "swiper/vue": { Swiper: stub, SwiperSlide: stub },
+    "~/components/catalog/ProductCodeCopy.vue": { default: codeCopy },
     "~/components/catalog/ProductFitments.vue": { default: fitmentsComponent },
     "~/components/catalog/ProductCompatibilityBadge.vue": {
       default: component("app/components/catalog/ProductCompatibilityBadge.vue"),
@@ -259,6 +300,8 @@ test("default product view opens specifications above delivery and preserves SEO
   const { html, headTags, productSchema } = await page();
   assert.doesNotMatch(html, /OEM \/ ნაწილის ნომერი:/);
   assert.match(html, /91059-SG000/);
+  assert.equal(html.match(/aria-label="SKU-ის კოპირება"/g)?.length, 1);
+  assert.equal(html.match(/aria-label="OEM-ის კოპირება"/g)?.length, 1);
   assert.match(html, /product-fitments-title/);
   assert.match(html, /Subaru Forester/);
   assert.match(headTags, /2012–2018/);
@@ -283,6 +326,7 @@ test("default product view opens specifications above delivery and preserves SEO
 
 test("missing OEM and fitments produce no invented number, compatibility section or metadata", async () => {
   const { html, productSchema } = await page({ manufacturer_part_number: "   ", fitments: [], specs: [] });
+  assert.doesNotMatch(html, /aria-label="OEM-ის კოპირება"/);
   assert.doesNotMatch(html, /OEM \/ ნაწილის ნომერი:|მანქანასთან შესაბამისობა/);
   assert.equal("mpn" in productSchema, false);
   assert.equal(productSchema.sku, "FD-02-0001");
@@ -434,5 +478,20 @@ test("unknown original errors, retries and debug IDs survive a wrapped Nuxt exce
   assert.equal(event.extra.product_request.attempts, 2);
   assert.equal(event.breadcrumbs[2].data.status, 504);
   assert.equal(event.extra.product_request.response_status, undefined);
+  assert.doesNotMatch(JSON.stringify(event), /PRIVATE/);
+});
+
+test("catalog diagnostics retain validation keys before Nuxt wraps errors and omit values", () => {
+  const trace = diagnostics.createProductTrace(undefined, { q: "PRIVATE", make: "PRIVATE", PRIVATE: "x" });
+  trace.hooks.onRequest();
+  trace.hooks.onResponse({ response: { status: 400, _data: { make: "PRIVATE", PRIVATE: "x" } } });
+  trace.failed({ response: { status: 400 } });
+  assert.equal(trace.rejectedField(), "make");
+  const error = { cause: trace.diagnostic({}, undefined, "product_list") };
+  const event = sentry.storefrontErrorOptions.beforeSend({
+    exception: { values: [{ value: "Generic failure" }] },
+  }, { originalException: error });
+  assert.deepEqual(event.extra.product_request.parameters, ["q", "make"]);
+  assert.deepEqual(event.extra.product_request.response_fields, ["make"]);
   assert.doesNotMatch(JSON.stringify(event), /PRIVATE/);
 });
