@@ -91,7 +91,12 @@ const listOptions = (requestId?: string) => ({
   headers: requestId ? { "X-FlexDrive-Request-Id": requestId } : {},
   timeout: 10000,
   retry: 1,
-  retryDelay: 350,
+  retryDelay: ({ options }: { options: { signal?: AbortSignal | null } }) => {
+    // List reads have no caller signal. ofetch copies its internal timeout
+    // signal into retries, so reset it before the next timer is created.
+    delete options.signal;
+    return 350;
+  },
   // ofetch uses 500 when a network failure has no HTTP response.
   retryStatusCodes: [500, 502, 503, 504],
 });

@@ -104,6 +104,7 @@ export interface ContentData {
 }
 
 export interface SmartComponentData {
+  listing_seo?: ListingSeo;
   home_translations?: HomeTranslations;
   displayLocale?: HomeLocale;
   vehicle?: VehicleMakePageData | null;
@@ -157,6 +158,7 @@ export type SmartComponentRenderData = SmartComponentData & {
 };
 
 export interface SeoPayload {
+  listing_seo?: ListingSeo;
   title?: string | null;
   description?: string | null;
   image?: string | null;

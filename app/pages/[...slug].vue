@@ -104,6 +104,8 @@ const vehicleSeo = computed(() => {
 const seoTitle = computed(() => {
   if (vehicleSeo.value) return vehicleSeo.value.title;
   const language = locale.value;
+  const saved = pageSeo.value?.listing_seo?.[language ?? "ka"]?.title;
+  if (saved) return saved;
   const source = pageSeo.value?.title;
   if (!language) return source || undefined;
   const suffix = ` | ${siteName.value}`;
@@ -115,6 +117,8 @@ const seoTitle = computed(() => {
 const seoDescription = computed(() => {
   if (vehicleSeo.value) return vehicleSeo.value.description;
   const language = locale.value;
+  const saved = pageSeo.value?.listing_seo?.[language ?? "ka"]?.description;
+  if (saved) return saved;
   const source = pageSeo.value?.description;
   if (!language) return source || undefined;
   const model = Object.values(globalStore.components || {}).find(({ data }) => data.vehicle_model);

@@ -392,11 +392,11 @@ const categoryCanonicalUrl = computed(() => localizedCanonical(siteUrl.value, ca
 const listingSeo = computed(() => {
   if (onModelPage.value && modelContext.value) return vehicleMetadata(modelContext.value, locale.value);
   if (selectedCategory.value) return categoryMetadata(selectedCategory.value, locale.value);
-  return undefined;
+  return props.data?.listing_seo?.[locale.value ?? "ka"];
 });
 const categorySeoTitle = computed(() => {
   const base = listingSeo.value?.title;
-  if (currentPage.value > 1) return `${base || title.value} - ${copy.value.page} ${currentPage.value}`;
+  if (currentPage.value > 1) return `${base?.replace(/\s*\|\s*FlexDrive$/i, "") || title.value} - ${copy.value.page} ${currentPage.value}`;
   return base || (locale.value && !onModelPage.value ? title.value : undefined);
 });
 const categorySeoDescription = computed(() => listingSeo.value?.description);

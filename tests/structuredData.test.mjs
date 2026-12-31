@@ -331,18 +331,42 @@ test("home, catalog/search, categories, blog listing and ordinary pages share th
   }
 });
 
+test("storefront metadata follows the CMS locale including catalog child head", async (t) => {
+  const listing_seo = Object.fromEntries(["ka", "en", "ru"].map((lang) =>
+    [lang, { title: lang + " saved | FlexDrive", description: lang + " description" }]));
+  for (const lang of Object.keys(listing_seo)) {
+    for (const path of ["/", "/catalog", "/installments", "/payment-methods"]) {
+      const c = context(t, (lang === "ka" ? "" : "/" + lang) + path, { props: { data: { listing_seo } } });
+      c.globals.useGlobalStore = () => ({
+        pageSeo: vue.ref({ title: "Fallback", listing_seo }), components: {}, isSingleView: false,
+      });
+      c.mocks["~/composables/useSocialImage"] = socialImageRuntime(c.globals);
+      addSocialDefaults(c);
+      await setup("app/pages/[...slug].vue", c.globals, c.mocks);
+      if (path === "/catalog") await setupCatalogHead(c);
+      const { headTags } = await schemas(c.head);
+      assert.ok(headTags.includes("<title>" + lang + " saved | FlexDrive</title>"), path + headTags);
+      assert.ok(headTags.includes('name="description" content="' + lang + ' description"'), path + headTags);
+    }
+  }
+});
+
 async function renderCategoryHead(t, category, prefix = "") {
   const c = context(t, prefix + "/catalog/category/" + category.slug);
   addSocialDefaults(c);
+  await setupCatalogHead(c, category);
+  return (await schemas(c.head)).headTags;
+}
+
+async function setupCatalogHead(c, category) {
   c.mocks["~/composables/catalog/useCatalogSearchAnalytics"] = { useCatalogSearchAnalytics: () => ({ captureSearch: () => ({}), recordSearchResults() {} }) };
   c.mocks["~/composables/catalog/useCatalogApi"] = { useCatalogApi: () => ({
     getCatalogProducts: async () => ({ data: vue.ref({ count: 1, results: [], total_pages: 1, page_size: 15, facets: {} }), error: vue.ref(null) }),
-    getCatalogCategories: async () => ({ data: vue.ref([category]), error: vue.ref(null) }),
+    getCatalogCategories: async () => ({ data: vue.ref(category ? [category] : []), error: vue.ref(null) }),
     getCatalogCategory: async () => ({ data: vue.ref(category), error: vue.ref(null) }),
     getVehicleMakes: async () => [],
   }) };
   await setup("app/components/SmartComponents/ProductCatalog/ProductCatalog.vue", c.globals, c.mocks);
-  return (await schemas(c.head)).headTags;
 }
 
 test("category SEO renders singular and plural search terms without changing the category", async (t) => {

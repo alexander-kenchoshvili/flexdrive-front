@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 
+import { createFetch } from "ofetch";
+
 const require = createRequire(import.meta.url);
 const { ref } = require("vue");
 const ts = require("typescript");
@@ -35,6 +37,27 @@ function context(fetch) {
     advance(ms) { now += ms; },
   };
 }
+
+test("product list retry gets a fresh timeout and keeps its request ID", async () => {
+  for (const recover of [true, false]) {
+    const signals = [];
+    const http = createFetch({ fetch: async (_, { signal, headers }) => {
+      assert.equal(headers.get("X-FlexDrive-Request-Id"), "test-id");
+      signals.push(signal);
+      signal.throwIfAborted();
+      if (signals.length === 2 && recover) return Response.json({ count: 1 });
+      return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+    } });
+    const c = context((url, options) => http(url, { ...options, timeout: 30 }));
+    const request = c.api(c.app()).getCatalogProductsRaw({}, "test-id");
+    if (recover) assert.deepEqual(await request, { count: 1 });
+    else await assert.rejects(request, (error) => error.cause?.name === "TimeoutError");
+    assert.equal(signals.length, 2);
+    assert.notEqual(signals[0], signals[1]);
+    assert.equal(signals[0].aborted, true);
+    assert.equal(signals[1].aborted, !recover);
+  }
+});
 
 test("one make request supplies header, catalog, deep links and model-specific years", async () => {
   const calls = [], pending = deferred();
