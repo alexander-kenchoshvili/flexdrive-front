@@ -5,7 +5,7 @@ export const isProductRequestId = (value: unknown): value is string =>
 const failureTypes = ["parse", "http", "timeout", "aborted", "network", "empty", "unknown"] as const;
 type Failure = (typeof failureTypes)[number];
 type Diagnostic = {
-  operation: "product_detail" | "product_list";
+  operation: "product_detail" | "product_list" | "catalog_category";
   failure: Failure;
   requestId?: string;
   status?: number;
@@ -57,7 +57,7 @@ export const productRequestDiagnostics = (error: unknown, requestId?: string, op
 
 export const productErrorTags = (error: unknown) => {
   const diagnostic = (error as { cause?: Diagnostic } | undefined)?.cause;
-  if ((diagnostic?.operation !== "product_detail" && diagnostic?.operation !== "product_list") ||
+  if ((diagnostic?.operation !== "product_detail" && diagnostic?.operation !== "product_list" && diagnostic?.operation !== "catalog_category") ||
     !failureTypes.includes(diagnostic.failure)) {
     return undefined;
   }
@@ -176,7 +176,8 @@ export function productEventDetails(error: unknown) {
       ...(diagnostic.operation === "product_list" ? {
         parameters: details.parameters, response_fields: details.responseFields,
       } : {}),
-      product: details.slug, duration_ms: details.duration_ms, causes: details.causes,
+      ...(diagnostic.operation === "catalog_category" ? { category: details.slug } : { product: details.slug }),
+      duration_ms: details.duration_ms, causes: details.causes,
       response_status: last?.status, attempts: details.steps.filter(step => step.stage === "fetch").length,
     } },
     breadcrumbs: details.steps.map(step => ({

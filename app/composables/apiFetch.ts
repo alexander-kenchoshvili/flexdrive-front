@@ -48,18 +48,21 @@ const fetchWithAuth = async <T>(
 const performApiFetch = async <T>(url: string, options: Record<string, any>, trace?: ProductTrace) => {
   if (import.meta.server && !trace) {
     const reads: Map<string, Promise<unknown>> | undefined = useRequestEvent()?.context.homeReads;
-    const matches = url === "/pages/getCurrentContent/"
+    const cms = url === "/pages/getCurrentContent/";
+    const matches = cms
       ? options.method === "POST" && Object.keys(options).length === 2 &&
-        options.body?.slug === "main" && Object.keys(options.body).length === 1
+        (options.body?.slug === "main" || options.body?.slug === "catalog") && Object.keys(options.body).length === 1
       : Object.keys(options).length === 0;
-    if (matches && reads?.has(url)) {
-      const pending = reads.get(url);
-      reads.delete(url);
+    const key = cms && options.body?.slug === "catalog" ? "layout:catalog" : url;
+    if (matches && reads?.has(key)) {
+      const pending = reads.get(key);
+      reads.delete(key);
       // Capture Nuxt context before yielding so a retry can resolve config.
       const app = useNuxtApp();
       const result = await pending;
       if (result !== undefined) return result as T;
-      return app.runWithContext(() => fetchWithAuth<T>(url, options));
+      return app.runWithContext(() => fetchWithAuth<T>(url, key === "layout:catalog"
+        ? { ...options, timeout: 8000, retry: 0 } : options));
     }
   }
   if (!trace) return fetchWithAuth<T>(url, options);

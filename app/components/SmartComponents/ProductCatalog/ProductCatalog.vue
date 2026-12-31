@@ -1211,19 +1211,23 @@ const loadRouteCategory = async () => {
   const categorySlug = getCatalogCategorySlugFromPath(route.path || "/");
   if (!categorySlug) { routeCategory.value = null; return; }
   if (routeCategory.value?.slug === categorySlug) return;
+  const trace = createProductTrace(categorySlug);
   try {
     const request = hasInitialized.value
-      ? { data: { value: await getCatalogCategoryRaw(categorySlug, locale.value) }, error: { value: null } }
-      : await getCatalogCategory(categorySlug, locale.value);
+      ? { data: { value: await getCatalogCategoryRaw(categorySlug, locale.value, trace) }, error: { value: null } }
+      : await getCatalogCategory(categorySlug, locale.value, trace);
     if (revision !== categoryDetailRevision || requestedPath !== route.path) return;
     if (request.error.value || !request.data.value) {
-      throw createError(publicPageError(request.error.value, "კატეგორიის ჩატვირთვა დროებით ვერ მოხერხდა"));
+      throw request.error.value ?? new Error("Empty category response");
     }
     routeCategory.value = request.data.value;
     previewAvailability.value = { path: requestedPath, locales: routeCategory.value.available_locales ?? [] };
   } catch (error) {
     if (revision !== categoryDetailRevision || requestedPath !== route.path) return;
-    throw createError(publicPageError(error, "კატეგორიის ჩატვირთვა დროებით ვერ მოხერხდა"));
+    throw createError({
+      ...publicPageError(error, "კატეგორიის ჩატვირთვა დროებით ვერ მოხერხდა"),
+      cause: trace.diagnostic(error, undefined, "catalog_category"),
+    });
   }
 };
 

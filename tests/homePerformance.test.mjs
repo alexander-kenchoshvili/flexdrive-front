@@ -22,7 +22,7 @@ function setup() {
     $fetch: async (path, options) => {
       calls.push(path);
       assert.equal(options.credentials, "omit");
-      return { nested: { value: calls.length } };
+      return { secondary: { layout: options.body?.slug }, nested: { value: calls.length } };
     },
   });
   return { calls, headers, start(path = "/", method = "GET", preview = false) {
@@ -45,7 +45,7 @@ test("parallel home requests share only public shell reads and never mutable sta
 
 test("no speculative calls for preview, signed-in requests or other routes", () => {
   const c = setup();
-  c.start("/catalog"); c.start("/checkout"); c.start("/", "POST"); c.start("/", "GET", true);
+  c.start("/profile"); c.start("/checkout"); c.start("/", "POST"); c.start("/", "GET", true);
   for (const key of ["access_token", "refresh_token", "fd_preview_access", "sessionid"]) {
     c.headers.cookie = "theme=dark; " + key + "=test";
     c.start();
@@ -70,4 +70,21 @@ test("guest skips me, preserves first CSRF seed and retains account lookup for a
     assert.deepEqual(calls, !cookie ? ["/accounts/session/"] :
       cookie.startsWith("csrftoken") ? [] : ["/accounts/me/"]);
   }
+});
+
+test("catalog SSR shares navigation and generic layout only, excluding auth and previews", async () => {
+  const c = setup();
+  const listing = c.start("/catalog?q=part");
+  const category = c.start("/en/catalog/category/hoods");
+  const product = c.start("/ru/catalog/hood-fd-04-0001");
+  assert.equal(c.calls.length, 4);
+  assert.equal(product.size, 3);
+  assert.equal(product.has("layout:catalog"), false);
+  const layout = await listing.get("layout:catalog");
+  assert.equal(layout.secondary.layout, "catalog");
+  layout.secondary.layout = "changed";
+  assert.equal((await category.get("layout:catalog")).secondary.layout, "catalog");
+  assert.equal(c.start("/catalog", "GET", true), undefined);
+  c.headers.cookie = "access_token=private";
+  assert.equal(c.start("/catalog/category/hoods"), undefined);
 });

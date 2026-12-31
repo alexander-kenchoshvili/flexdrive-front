@@ -495,3 +495,15 @@ test("catalog diagnostics retain validation keys before Nuxt wraps errors and om
   assert.deepEqual(event.extra.product_request.response_fields, ["make"]);
   assert.doesNotMatch(JSON.stringify(event), /PRIVATE/);
 });
+
+test("Sentry identifies category API failures without losing the gateway status", () => {
+  const trace = diagnostics.createProductTrace("lights");
+  trace.hooks.onRequest();
+  trace.hooks.onResponse({ response: { status: 504 } });
+  trace.failed({ response: { status: 504 } });
+  const originalException = { cause: trace.diagnostic(new Error("wrapper"), undefined, "catalog_category") };
+  const event = sentry.storefrontErrorOptions.beforeSend({ exception: { values: [{ value: "error" }] } }, { originalException });
+  assert.equal(event.tags.operation, "catalog_category");
+  assert.equal(event.extra.product_request.category, "lights");
+  assert.equal(event.tags.http_status, "504");
+});

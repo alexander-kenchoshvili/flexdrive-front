@@ -87,15 +87,15 @@ export const prepareCatalogProduct = (
   signal: AbortSignal,
 ) => apiFetchRaw<CatalogProductDetail>(catalogProductEndpoint(slug, context, locale), { signal, timeout: 10000, retry: 0 });
 
-const listOptions = (requestId?: string) => ({
+const catalogReadOptions = (requestId?: string) => ({
   headers: requestId ? { "X-FlexDrive-Request-Id": requestId } : {},
   timeout: 10000,
   retry: 1,
   retryDelay: ({ options }: { options: { signal?: AbortSignal | null } }) => {
-    // List reads have no caller signal. ofetch copies its internal timeout
+    // These reads have no caller signal. ofetch copies its internal timeout
     // signal into retries, so reset it before the next timer is created.
     delete options.signal;
-    return 350;
+    return 450 + Math.floor(Math.random() * 400);
   },
   // ofetch uses 500 when a network failure has no HTTP response.
   retryStatusCodes: [500, 502, 503, 504],
@@ -106,19 +106,19 @@ export const useCatalogApi = () => {
   const getCatalogProducts = async (params: CatalogListParams = {}, requestId?: string, trace?: ProductTrace) => {
     const query = buildListQuery(params);
     const endpoint = query ? `/catalog/products/?${query}` : "/catalog/products/";
-    return apiFetch<CatalogListResponse>(endpoint, listOptions(requestId), trace);
+    return apiFetch<CatalogListResponse>(endpoint, catalogReadOptions(requestId), trace);
   };
 
   const getCatalogProductsRaw = async (params: CatalogListParams = {}, requestId?: string, trace?: ProductTrace) => {
     const query = buildListQuery(params);
     const endpoint = query ? `/catalog/products/?${query}` : "/catalog/products/";
-    return apiFetchRaw<CatalogListResponse>(endpoint, listOptions(requestId), trace);
+    return apiFetchRaw<CatalogListResponse>(endpoint, catalogReadOptions(requestId), trace);
   };
 
-  const getCatalogCategory = (slug: string, locale?: HomeLocale) =>
-    apiFetch<CatalogCategoryItem>(`/catalog/categories/${encodeURIComponent(slug)}/${locale ? `?locale=${locale}` : ""}`);
-  const getCatalogCategoryRaw = (slug: string, locale?: HomeLocale) =>
-    apiFetchRaw<CatalogCategoryItem>(`/catalog/categories/${encodeURIComponent(slug)}/${locale ? `?locale=${locale}` : ""}`);
+  const getCatalogCategory = (slug: string, locale?: HomeLocale, trace?: ProductTrace) =>
+    apiFetch<CatalogCategoryItem>(`/catalog/categories/${encodeURIComponent(slug)}/${locale ? `?locale=${locale}` : ""}`, catalogReadOptions(), trace);
+  const getCatalogCategoryRaw = (slug: string, locale?: HomeLocale, trace?: ProductTrace) =>
+    apiFetchRaw<CatalogCategoryItem>(`/catalog/categories/${encodeURIComponent(slug)}/${locale ? `?locale=${locale}` : ""}`, catalogReadOptions(), trace);
 
   const getCatalogCategories = async (includeEmpty = false, locale?: HomeLocale) => {
     const query = buildQuery({ include_empty: includeEmpty ? "true" : undefined, locale });
@@ -191,9 +191,7 @@ export const useCatalogApi = () => {
   const getCatalogProduct = async (
     slug: string, context?: CatalogVinContext, locale?: HomeLocale, requestId?: string, trace?: ProductTrace,
   ) => {
-    return apiFetch<CatalogProductDetail>(catalogProductEndpoint(slug, context, locale), {
-      headers: requestId ? { "X-FlexDrive-Request-Id": requestId } : {},
-    }, trace);
+    return apiFetch<CatalogProductDetail>(catalogProductEndpoint(slug, context, locale), catalogReadOptions(requestId), trace);
   };
 
   // Event-driven POST: VIN is not a search URL, SSR payload or analytics term.

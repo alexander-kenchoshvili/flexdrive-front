@@ -126,3 +126,17 @@ test("only the matching public home request consumes a speculative read, once", 
   await c.apiFetchRaw("/pages/menu/");
   assert.equal(c.fetchCalls.length, 4);
 });
+
+test("only the exact generic catalog POST can consume shared layout data", async () => {
+  const url = "/pages/getCurrentContent/";
+  const reads = new Map([["layout:catalog", Promise.resolve({ catalog: true })]]);
+  const c = context(ohash, reads);
+  for (const body of [{ slug: "main" }, { catalog_path: "/parts/a/b/c" }, { slug: "catalog", preview: true }]) {
+    assert.equal(await c.apiFetchRaw(url, { method: "POST", body }), c.response);
+  }
+  const opts = { method: "POST", body: { slug: "catalog" } };
+  assert.deepEqual(await c.apiFetchRaw(url, opts), { catalog: true });
+  reads.set("layout:catalog", Promise.resolve(undefined));
+  assert.equal(await c.apiFetchRaw(url, opts), c.response);
+  assert.equal(c.secureCalls.at(-1).options.retry, 0);
+});

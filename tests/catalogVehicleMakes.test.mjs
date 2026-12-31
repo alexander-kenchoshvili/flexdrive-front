@@ -27,8 +27,8 @@ function context(fetch) {
     () => ({ apiFetchRaw: fetch }), exports, () => app, useState, { now: () => now },
   );
   const apiExports = {};
-  new Function("require", "exports", apiOutput)(
-    () => ({ apiFetchRaw: fetch, useCatalogVehicleMakes: exports.useCatalogVehicleMakes }), apiExports,
+  new Function("require", "exports", "apiFetch", apiOutput)(
+    () => ({ apiFetch: fetch, apiFetchRaw: fetch, useCatalogVehicleMakes: exports.useCatalogVehicleMakes }), apiExports, fetch,
   );
   return {
     api(target) { app = target; return apiExports.useCatalogApi(); },
@@ -175,4 +175,19 @@ test("hydration uses serialized SSR data and separate Nuxt apps never share requ
   const hydratedApp = c.app(Object.fromEntries(Object.entries(hydrationState).map(([key, value]) => [key, ref(value)])));
   assert.deepEqual(await c.use(hydratedApp).getVehicleMakes(), makes);
   assert.equal(calls, 2);
+});
+
+test("product and category reads retry a gateway failure once and never retry a 404", async () => {
+  for (const method of ["getCatalogCategoryRaw", "getCatalogProduct"]) for (const status of [504, 404]) {
+    let calls = 0;
+    const http = createFetch({ fetch: async () => {
+      calls++;
+      return calls === 1 ? Response.json({}, { status }) : Response.json({ id: 1 });
+    } });
+    const c = context(http);
+    const load = c.api(c.app())[method]("lights");
+    if (status === 404) await assert.rejects(load);
+    else assert.deepEqual(await load, { id: 1 });
+    assert.equal(calls, status === 404 ? 1 : 2);
+  }
 });
